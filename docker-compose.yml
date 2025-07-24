@@ -1,0 +1,9 @@
+services:
+  bank-scraper:
+    image: rumsan/bank-scraper
+    container_name: bank-scraper
+    ports:
+      - '4000:4000'
+    env_file:
+      - .env
+    restart: unless-stopped
