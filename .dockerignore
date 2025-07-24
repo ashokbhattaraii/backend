@@ -2,5 +2,11 @@ node_modules
 dist
 .git
 Dockerfile
+Dockerfile.dev
 docker-compose.yml
 .env
+.github/
+.gitignore
+.env.*
+.dockerignore
+.prettierrc
