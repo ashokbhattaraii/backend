@@ -1,0 +1,235 @@
+// Prisma schema for RAG AI Agent
+// Run `npx prisma generate` after editing
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+// Core entity for multi-tenant architecture
+model Organization {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(255)
+  slug        String   @unique @db.VarChar(100)
+  description String?  @db.Text
+  isActive    Boolean  @default(true)
+  isPersonal  Boolean  @default(false) // Marks personal workspaces
+  ownerId     String?  // Direct reference to personal owner
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  settings    OrgSettings?
+  users       UserOrganizationRole[]
+  documents   Document[]
+  queries     QueryHistory[]
+  apiKeys     OrganizationApiKey[]
+
+  @@map("organizations")
+}
+
+
+// Organization-specific configuration
+model OrgSettings {
+  id                    String   @id @default(cuid())
+  orgId                 String   @unique
+  
+  // Drive Integration
+  driveFolderId         String?  @db.VarChar(255)
+  driveServiceAccountKey Json?
+  
+  // AI Configuration
+  embeddingModel        String   @default("nomic-embed-text:latest") @db.VarChar(100)
+  llmModel             String   @default("llama3.1:latest") @db.VarChar(100)
+  maxTokensPerQuery    Int      @default(4000)
+  temperature          Float    @default(0.7) @db.Real
+  createdAt            DateTime  @default(now()) @db.Timestamptz
+  updatedAt            DateTime  @updatedAt @db.Timestamptz
+
+  // Relations
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("org_settings")
+}
+
+
+// User management with proper security
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @db.VarChar(255)
+  firstName    String?  @db.VarChar(100)
+  lastName     String?  @db.VarChar(100)
+  
+  // Security & State
+  isActive     Boolean  @default(true)
+  emailVerified Boolean @default(false)
+  lastLoginAt  DateTime? @db.Timestamptz
+  
+  // Metadata
+  createdAt    DateTime @default(now()) @db.Timestamptz
+  updatedAt    DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  roles        UserOrganizationRole[]
+  queries      QueryHistory[]
+  sessions     UserSession[]
+
+  @@index([email])
+  @@map("users")
+}
+
+
+// Many-to-many relationship with role-based access
+model UserOrganizationRole {
+  id        String   @id @default(cuid())
+  userId    String
+  orgId     String
+  role      UserRole @default(VIEWER)
+  invitedBy String? // User ID who invited this user
+  joinedAt  DateTime @default(now()) @db.Timestamptz
+  isActive  Boolean  @default(true)
+
+  // Relations
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@index([orgId, role])
+  @@map("user_organization_roles")
+}
+
+// User session management
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique @db.VarChar(255)
+  expiresAt DateTime @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  ipAddress String?  @db.Inet
+  userAgent String?  @db.Text
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+// API key management for programmatic access
+model OrganizationApiKey {
+  id          String   @id @default(cuid())
+  orgId       String
+  name        String   @db.VarChar(255)
+  keyHash     String   @unique @db.VarChar(255) // Hashed API key
+  prefix      String   @db.VarChar(20) // First few chars for identification
+  permissions Json     @default("{\"read\": true, \"write\": false}") // Permission object
+  isActive    Boolean  @default(true)
+  expiresAt   DateTime? @db.Timestamptz
+  lastUsedAt  DateTime? @db.Timestamptz
+  createdBy   String
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+  @@index([keyHash])
+  @@map("organization_api_keys")
+}
+
+model Document {
+  id         String @id @default(cuid())
+  orgId      String
+  fileName   String @db.VarChar(500)
+  driveFileId  String? @db.VarChar(255)
+  url        String
+  status     DocumentStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+  org        Organization   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, status])
+  @@index([driveFileId])
+  @@map("documents")
+}
+
+// Enhanced query tracking with analytics
+model QueryHistory {
+  id          String    @id @default(cuid())
+  orgId       String
+  userId      String?   // Nullable for API queries
+  
+  // Query Details
+  question    String    @db.Text
+  answer      String    @db.Text
+  confidence  Float?    @db.Real // AI confidence score
+  
+  // Context & Sources
+  sourceDocuments String[] // Document IDs used for context
+  contextTokens   Int?     // Tokens used for context
+  
+  // Performance Metrics
+  processingTimeMs Int?
+  totalTokensUsed  Int?
+  cost             Decimal? @db.Decimal(10, 4) // Cost in USD
+  
+  // Feedback
+  userRating      Int?     @db.SmallInt // 1-5 star rating
+  userFeedback    String?  @db.Text
+  
+  // Metadata
+  ipAddress    String?   @db.Inet
+  userAgent    String?   @db.Text
+  apiKeyId     String?   // For API queries
+  
+  createdAt    DateTime  @default(now()) @db.Timestamptz
+
+  // Relations
+  org  Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  user User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, createdAt])
+  @@index([userId])
+  @@map("query_history")
+}
+
+// Audit trail for compliance and debugging
+model AuditLog {
+  id        String    @id @default(cuid())
+  orgId     String?
+  userId    String?
+  action    String    @db.VarChar(100) // CREATE, UPDATE, DELETE, etc.
+  resource  String    @db.VarChar(100) // documents, users, settings, etc.
+  resourceId String?  @db.VarChar(100)
+  metadata  Json?     // Additional context
+  ipAddress String?   @db.Inet
+  userAgent String?   @db.Text
+  createdAt DateTime  @default(now()) @db.Timestamptz
+
+  @@index([orgId, createdAt])
+  @@index([userId, createdAt])
+  @@index([action, resource])
+  @@map("audit_logs")
+}
+
+// Enums for type safety
+enum UserRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+  DELETED
+}

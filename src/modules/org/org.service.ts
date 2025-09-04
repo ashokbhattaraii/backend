@@ -1,0 +1,123 @@
+import {
+  Injectable,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { UserRole } from '@prisma/client';
+
+@Injectable()
+export class OrgService {
+  constructor(private prisma: PrismaService) {}
+
+  async getUserWorkspaces(userId: string) {
+    // Personal workspace
+    const personal = await this.prisma.organization.findFirst({
+      where: { isPersonal: true, ownerId: userId },
+    });
+    // Team workspaces
+    const teams = await this.prisma.organization.findMany({
+      where: {
+        isPersonal: false,
+        users: { some: { userId } },
+      },
+    });
+    return {
+      personal,
+      teams,
+    };
+  }
+
+  async createOrg(name: string, ownerId: string) {
+    // Generate a slug for the team workspace
+    const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+    // Create the organization first
+    const org = await this.prisma.organization.create({
+      data: {
+        name,
+        slug,
+        isPersonal: false,
+        ownerId,
+      },
+    });
+    // Add the owner as ADMIN in userOrganizationRole
+    await this.prisma.userOrganizationRole.create({
+      data: {
+        orgId: org.id,
+        userId: ownerId,
+        role: UserRole.OWNER,
+      },
+    });
+    return org;
+  }
+
+  async addUser(
+    orgId: string,
+    inviterId: string,
+    dto: { email: string; role: 'owner' | 'admin' | 'member' | 'viewer' },
+  ) {
+    // 1. Fetch org and inviter's membership/role
+    const org = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+    });
+    if (!org) throw new BadRequestException('Organization not found');
+    if (org.isPersonal)
+      throw new ForbiddenException(
+        'Cannot add members to a personal workspace',
+      );
+
+    // OWNER-only check
+    const inviterRole = await this.prisma.userOrganizationRole.findFirst({
+      where: { orgId, userId: inviterId },
+    });
+    if (!inviterRole || inviterRole.role.toLowerCase() !== 'owner') {
+      throw new ForbiddenException(
+        'Only OWNER can add members to this organization.',
+      );
+    }
+
+    // 2. Check if user exists by email
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+    if (!user) {
+      throw new BadRequestException('User with this email does not exist.');
+    }
+
+    // 3. Prevent duplicate membership
+    const existingMembership = await this.prisma.userOrganizationRole.findFirst(
+      {
+        where: { orgId, userId: user.id },
+      },
+    );
+    if (existingMembership) {
+      throw new BadRequestException(
+        'User is already a member of this organization',
+      );
+    }
+
+    // 4. Add user to org
+    return this.prisma.userOrganizationRole.create({
+      data: {
+        orgId,
+        userId: user.id,
+        role: dto.role.toUpperCase() as UserRole,
+      },
+    });
+  }
+
+  async setFolder(orgId: string, driveFolderId: string) {
+    return this.prisma.orgSettings.upsert({
+      where: { orgId },
+      update: { driveFolderId },
+      create: { orgId, driveFolderId, embeddingModel: 'nomic-embed-text' },
+    });
+  }
+
+  async setEmbeddingModel(orgId: string, embeddingModel: string) {
+    return this.prisma.orgSettings.update({
+      where: { orgId },
+      data: { embeddingModel },
+    });
+  }
+}

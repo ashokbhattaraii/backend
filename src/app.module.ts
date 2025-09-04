@@ -1,19 +1,25 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 
-import { BankModule } from './banks/bank.module';
-import { BankAutomationModule } from './bank-automations/bank-automation.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { CoreModule } from './core/core.module';
+import { PrismaModule } from './prisma/prisma.module';
+import { OrgModule } from './modules/org/org.module';
+import { DocumentModule } from './modules/document/document.module';
+import { EmbeddingModule } from './modules/embedding/embedding.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: `.env.${process.env.NODE_ENV || 'development'}`,
+      envFilePath: `.env`,
     }),
+    AuthModule,
     CoreModule,
-    BankModule,
-    BankAutomationModule,
+    DocumentModule,
+    EmbeddingModule,
+    OrgModule,
+    PrismaModule,
   ],
 })
 export class AppModule {}

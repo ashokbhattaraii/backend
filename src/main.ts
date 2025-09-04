@@ -4,7 +4,11 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
+
 import helmet from '@fastify/helmet';
+import multipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
+import { join } from 'path';
 
 import { AppModule } from './app.module';
 import { setupSwagger } from './swagger';
@@ -18,6 +22,12 @@ async function bootstrap() {
   const port = process.env.PORT || 5000;
   const env_mode = process.env.NODE_ENV || '';
   await app.register(helmet);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
+  await app.register(multipart);
+  await app.register(fastifyStatic, {
+    root: join(process.cwd(), 'uploads'),
+    prefix: '/uploads/',
+  });
   app.enableCors();
   app.useGlobalPipes(
     new ValidationPipe({
@@ -26,6 +36,29 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
+
+  // Register UserMiddleware and TenantMiddleware globally
+  const { UserMiddleware } = await import(
+    './common/middleware/user.middleware'
+  );
+  const { TenantMiddleware } = await import(
+    './common/middleware/tenant.middleware'
+  );
+  const { JwtService } = await import('@nestjs/jwt');
+  const { PrismaService } = await import('./prisma/prisma.service');
+
+  const jwtService = app.get(JwtService);
+  const prisma = app.get(PrismaService);
+
+  // Fastify: use addHook for async middlewares
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook('preHandler', async (req, res) => {
+      await new UserMiddleware(jwtService, prisma).use(req, res, () => {});
+      await new TenantMiddleware(prisma).use(req, res, () => {});
+    });
+
   app.setGlobalPrefix('api').enableVersioning({
     type: VersioningType.URI,
     defaultVersion: '1',
@@ -35,4 +68,4 @@ async function bootstrap() {
   await app.listen(port, '0.0.0.0');
   logger.log(`Application listening on port ${port} in ${env_mode} mode`);
 }
-bootstrap();
+void bootstrap();

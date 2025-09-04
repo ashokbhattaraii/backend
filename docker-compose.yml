@@ -1,9 +1,58 @@
+volumes:
+  postgres_data:
+  qdrant_storage:
+
+networks:
+  ai-network:
+    driver: bridge
+  rumsan:
+    external: true
+
 services:
-  bank-scraper:
-    image: rumsan/bank-scraper
-    container_name: bank-scraper
+  postgres:
+    image: postgres:17.6-alpine3.22
+    container_name: pg-ai
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - '4000:4000'
-    env_file:
-      - .env
-    restart: unless-stopped
+      - '${POSTGRES_PORT}:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ai-network
+      - rumsan
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant-ai
+    restart: always
+    ports:
+      - '${QDRANT_PORT}:6333'
+      - '${QDRANT_GRPC_PORT}:6334'
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__HTTP_PORT: ${QDRANT_PORT}
+      QDRANT__SERVICE__GRPC_PORT: ${QDRANT_GRPC_PORT}
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+      QDRANT__LOG_LEVEL: INFO
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'curl -f http://localhost:${QDRANT_PORT}/health || exit 1',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - ai-network
+      - rumsan
