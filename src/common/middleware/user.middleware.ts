@@ -39,9 +39,6 @@ export class UserMiddleware implements NestMiddleware {
       const users = await this.prisma.$queryRaw<
         { id: string; email: string }[]
       >`SELECT id, email FROM auth.users WHERE email = ${payload.email} LIMIT 1`;
-
-      console.log('Querying for user id:', payload.sub);
-      console.log('Result:', users);
       const user = users[0];
       if (!user) throw new UnauthorizedException('User not found in Supabase');
       req.user = { id: user.id, email: user.email } as {
