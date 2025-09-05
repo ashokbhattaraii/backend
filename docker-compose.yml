@@ -1,5 +1,5 @@
 volumes:
-  postgres_data:
+  # postgres_data:
   qdrant_storage:
 
 networks:
@@ -9,26 +9,26 @@ networks:
     external: true
 
 services:
-  postgres:
-    image: postgres:17.6-alpine3.22
-    container_name: pg-ai
-    restart: always
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
-    ports:
-      - '${POSTGRES_PORT}:5432'
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    networks:
-      - ai-network
-      - rumsan
+  # postgres:
+  #   image: postgres:17.6-alpine3.22
+  #   container_name: pg-ai
+  #   restart: always
+  #   environment:
+  #     POSTGRES_USER: ${POSTGRES_USER}
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #     POSTGRES_DB: ${POSTGRES_DB}
+  #   ports:
+  #     - '${POSTGRES_PORT}:5432'
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 10
+  #   networks:
+  #     - ai-network
+  #     - rumsan
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant-ai

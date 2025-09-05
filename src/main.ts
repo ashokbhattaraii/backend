@@ -21,6 +21,17 @@ async function bootstrap() {
   );
   const port = process.env.PORT || 5000;
   const env_mode = process.env.NODE_ENV || '';
+
+  // Register UserMiddleware and TenantMiddleware globally
+  const { UserMiddleware } = await import(
+    './common/middleware/user.middleware'
+  );
+  const { TenantMiddleware } = await import(
+    './common/middleware/tenant.middleware'
+  );
+  const { JwtService } = await import('@nestjs/jwt');
+  const { PrismaService } = await import('./prisma/prisma.service');
+
   await app.register(helmet);
   // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   await app.register(multipart);
@@ -36,16 +47,6 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     }),
   );
-
-  // Register UserMiddleware and TenantMiddleware globally
-  const { UserMiddleware } = await import(
-    './common/middleware/user.middleware'
-  );
-  const { TenantMiddleware } = await import(
-    './common/middleware/tenant.middleware'
-  );
-  const { JwtService } = await import('@nestjs/jwt');
-  const { PrismaService } = await import('./prisma/prisma.service');
 
   const jwtService = app.get(JwtService);
   const prisma = app.get(PrismaService);

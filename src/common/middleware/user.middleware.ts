@@ -13,7 +13,7 @@ export class UserMiddleware implements NestMiddleware {
     private prisma: PrismaService,
   ) {}
 
-  async use(req: any, res: any, next: any) {
+  async use(req: any, res: any, next: () => void) {
     // Skip user check for auth and docs routes
     const url = req.url || req.raw?.url || '';
     if (url.startsWith('/api/v1/auth') || url.startsWith('/api/docs')) {
@@ -24,16 +24,32 @@ export class UserMiddleware implements NestMiddleware {
       throw new UnauthorizedException('Missing access_token header');
     }
     try {
-      const payload = this.jwtService.verify(token, {
-        secret: process.env.JWT_SECRET,
-      });
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-      });
-      if (!user) throw new UnauthorizedException('User not found');
-      req.user = { id: user.id, email: user.email };
+      const baseToken = token.replace('base64-', '');
+      const tokenData = Buffer.from(baseToken, 'base64').toString('utf-8');
+      const { access_token } = JSON.parse(tokenData) as {
+        access_token: string;
+      };
+      const payload = this.jwtService.verify<{ sub: string; email: string }>(
+        access_token,
+        {
+          secret: process.env.JWT_SECRET,
+        },
+      );
+      // Query Supabase auth.users table using Prisma raw query
+      const users = await this.prisma.$queryRaw<
+        { id: string; email: string }[]
+      >`SELECT id, email FROM auth.users WHERE email = ${payload.email} LIMIT 1`;
+
+      console.log('Querying for user id:', payload.sub);
+      console.log('Result:', users);
+      const user = users[0];
+      if (!user) throw new UnauthorizedException('User not found in Supabase');
+      req.user = { id: user.id, email: user.email } as {
+        id: string;
+        email: string;
+      };
       next();
-    } catch (err) {
+    } catch {
       throw new UnauthorizedException('Invalid access token');
     }
   }

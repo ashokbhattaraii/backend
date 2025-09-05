@@ -76,10 +76,11 @@ export class OrgService {
       );
     }
 
-    // 2. Check if user exists by email
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    // 2. Check if user exists by email in Supabase auth.users
+    const users = await this.prisma.$queryRawUnsafe<
+      { id: string; email: string }[]
+    >(`SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`, dto.email);
+    const user = users[0];
     if (!user) {
       throw new BadRequestException('User with this email does not exist.');
     }

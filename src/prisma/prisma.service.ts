@@ -30,10 +30,4 @@ export class PrismaService
     await this.$disconnect();
     console.log('Prisma disconnected from database');
   }
-
-  async cleanDatabase() {
-    if (process.env.NODE_ENV === 'production') return;
-    // teardown logic
-    return Promise.all([this.user.deleteMany()]);
-  }
 }
