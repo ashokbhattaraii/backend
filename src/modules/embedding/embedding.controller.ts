@@ -42,6 +42,22 @@ export class EmbeddingController {
     description: 'Embedding completed',
     schema: { example: { status: 'completed' } },
   })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - Invalid document or empty PDF',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Document or PDF file not found',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Internal server error during embedding process',
+  })
+  @ApiResponse({
+    status: 503,
+    description: 'Embedding service unavailable - Check Ollama service',
+  })
   async embedPdf(
     @Req() req: { organization?: { id?: string } },
     @Body() body: EmbedPdfDto,
@@ -53,37 +69,59 @@ export class EmbeddingController {
         HttpStatus.BAD_REQUEST,
       );
     }
-    const document = await this.documentService.getDocumentById(
-      body.documentId,
-      orgId,
-    );
 
-    if (!document || !document.url) {
+    try {
+      const document = await this.documentService.getDocumentById(
+        body.documentId,
+        orgId,
+      );
+
+      if (!document || !document.url) {
+        throw new HttpException(
+          'Document not found or missing file path.',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+
+      const { url } = document;
+      if (typeof url !== 'string') {
+        throw new HttpException(
+          'Document URL is invalid.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const meta = {
+        summary: 'Rumsan Handbook details',
+      };
+
+      await this.embeddingService.embedPdfAndStore(
+        orgId,
+        url,
+        body.documentId,
+        meta,
+      );
+
+      await this.documentService.updateDocumentStatus(
+        body.documentId,
+        DocumentStatus.PROCESSED,
+      );
+
+      return {
+        status: 'completed',
+        message: 'Document successfully embedded and stored',
+      };
+    } catch (error) {
+      // If it's already an HttpException from the service, re-throw it
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      // Handle any unexpected errors
       throw new HttpException(
-        'Document not found or missing file path.',
-        HttpStatus.BAD_REQUEST,
+        'An unexpected error occurred during the embedding process',
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
-    const { url } = document;
-    if (typeof url !== 'string') {
-      throw new HttpException(
-        'Document URL is invalid.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    const meta = {
-      summary: 'Rumsan Handbook details',
-    };
-    await this.embeddingService.embedPdfAndStore(
-      orgId,
-      url,
-      body.documentId,
-      meta,
-    );
-    await this.documentService.updateDocumentStatus(
-      body.documentId,
-      DocumentStatus.PROCESSED,
-    );
-    return { status: 'completed' };
   }
 }

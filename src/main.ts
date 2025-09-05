@@ -22,6 +22,13 @@ async function bootstrap() {
   const port = process.env.PORT || 5000;
   const env_mode = process.env.NODE_ENV || '';
 
+  // Configure global CORS with all origins allowed
+  app.enableCors({
+    origin: true, // Allow all origins
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'],
+    allowedHeaders: ['*'],
+    credentials: true,
+  });
   // Register UserMiddleware and TenantMiddleware globally
   const { UserMiddleware } = await import(
     './common/middleware/user.middleware'
@@ -33,13 +40,12 @@ async function bootstrap() {
   const { PrismaService } = await import('./prisma/prisma.service');
 
   await app.register(helmet);
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
   await app.register(multipart);
   await app.register(fastifyStatic, {
     root: join(process.cwd(), 'uploads'),
     prefix: '/uploads/',
   });
-  app.enableCors();
+
   app.useGlobalPipes(
     new ValidationPipe({
       transform: true,

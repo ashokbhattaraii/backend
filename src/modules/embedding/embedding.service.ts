@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { QdrantClient } from '@qdrant/js-client-rest';
-import axios, { AxiosResponse } from 'axios';
+import axios, { AxiosResponse, AxiosError } from 'axios';
 import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
 
@@ -28,69 +28,197 @@ export class EmbeddingService {
   ): Promise<void> {
     try {
       // 1. Read and parse PDF
-      const dataBuffer = fs.readFileSync(filePath);
+      this.logger.log(`Starting PDF embedding for document ${documentId}`);
+
+      if (!fs.existsSync(filePath)) {
+        const error = new HttpException(
+          `PDF file not found at path: ${filePath}`,
+          HttpStatus.NOT_FOUND,
+        );
+        this.logger.error(`PDF file not found: ${filePath}`);
+        throw error;
+      }
+
+      let dataBuffer: Buffer;
+      try {
+        dataBuffer = fs.readFileSync(filePath);
+      } catch (fileError: any) {
+        const errorMessage =
+          fileError instanceof Error ? fileError.message : 'Unknown file error';
+        const error = new HttpException(
+          `Failed to read PDF file: ${errorMessage}`,
+          HttpStatus.INTERNAL_SERVER_ERROR,
+        );
+        this.logger.error(`File read error: ${errorMessage}`);
+        throw error;
+      }
+
       const pdfParseFn = pdfParse as unknown as (
         input: Buffer,
       ) => Promise<{ text: string }>;
-      const pdfData = await pdfParseFn(dataBuffer);
-      if (!pdfData || typeof pdfData.text !== 'string') {
-        throw new Error('Failed to extract text from PDF.');
+
+      let pdfData: { text: string };
+      try {
+        pdfData = await pdfParseFn(dataBuffer);
+        if (
+          !pdfData ||
+          typeof pdfData.text !== 'string' ||
+          !pdfData.text.trim()
+        ) {
+          const error = new HttpException(
+            'PDF appears to be empty or contains no extractable text',
+            HttpStatus.BAD_REQUEST,
+          );
+          this.logger.error('PDF parsing resulted in empty text');
+          throw error;
+        }
+      } catch (parseError: any) {
+        const errorMessage =
+          parseError instanceof Error
+            ? parseError.message
+            : 'Unknown parsing error';
+        const error = new HttpException(
+          `Failed to parse PDF: ${errorMessage}`,
+          HttpStatus.BAD_REQUEST,
+        );
+        this.logger.error(`PDF parsing error: ${errorMessage}`);
+        throw error;
       }
+
       const text: string = pdfData.text;
+      this.logger.log(`Extracted ${text.length} characters from PDF`);
 
       // 2. Chunk text (simple split, can be improved)
       const chunks: string[] = text.match(/(.|\n){1,1000}/g) || [];
-      if (!chunks.length) throw new Error('No text chunks found in PDF.');
+      if (!chunks.length) {
+        const error = new HttpException(
+          'No text chunks could be generated from PDF content',
+          HttpStatus.BAD_REQUEST,
+        );
+        this.logger.error('No text chunks found in PDF');
+        throw error;
+      }
+
+      this.logger.log(`Generated ${chunks.length} text chunks`);
 
       // 3. Get embeddings for each chunk
-      const embeddings: number[][] = await Promise.all(
-        chunks.map(async (chunk) => {
-          const response: AxiosResponse<OllamaEmbeddingResponse> =
-            await axios.post(`${this.ollamaUrl}/api/embeddings`, {
-              model: this.embeddingModel,
-              prompt: chunk,
-            });
-          if (!response.data || !Array.isArray(response.data.embedding)) {
-            throw new Error('No embedding returned from Ollama.');
+      const embeddings: number[][] = [];
+      try {
+        for (let i = 0; i < chunks.length; i++) {
+          const chunk = chunks[i];
+          this.logger.debug(`Processing chunk ${i + 1}/${chunks.length}`);
+
+          try {
+            const response: AxiosResponse<OllamaEmbeddingResponse> =
+              await axios.post(`${this.ollamaUrl}/api/embeddings`, {
+                model: this.embeddingModel,
+                prompt: chunk,
+              });
+
+            if (!response.data || !Array.isArray(response.data.embedding)) {
+              const error = new HttpException(
+                `Invalid embedding response for chunk ${i + 1}`,
+                HttpStatus.INTERNAL_SERVER_ERROR,
+              );
+              this.logger.error(
+                `No embedding returned from Ollama for chunk ${i + 1}`,
+              );
+              throw error;
+            }
+
+            embeddings.push(response.data.embedding);
+          } catch (embeddingError) {
+            if (embeddingError instanceof AxiosError) {
+              const error = new HttpException(
+                `Ollama embedding service error: ${embeddingError.message}. Please check if Ollama is running and the model '${this.embeddingModel}' is available.`,
+                HttpStatus.SERVICE_UNAVAILABLE,
+              );
+              this.logger.error(`Ollama API error: ${embeddingError.message}`);
+              throw error;
+            }
+            throw embeddingError;
           }
-          return response.data.embedding;
-        }),
-      );
+        }
+      } catch (error: any) {
+        if (error instanceof HttpException) {
+          throw error;
+        }
+        const errorMessage =
+          error instanceof Error ? error.message : 'Unknown error';
+        const httpError = new HttpException(
+          `Failed to generate embeddings: ${errorMessage}`,
+          HttpStatus.INTERNAL_SERVER_ERROR,
+        );
+        this.logger.error(`Embedding generation failed: ${errorMessage}`);
+        throw httpError;
+      }
+
+      this.logger.log(`Generated ${embeddings.length} embeddings`);
 
       // 4. Store in Qdrant
-      const points = embeddings.map((vector: number[], idx: number) => ({
-        id: idx, // Use numeric index as point ID
-        vector,
-        payload: meta
-          ? { documentId, chunk: chunks[idx], ...meta }
-          : { documentId, chunk: chunks[idx] },
-      }));
+      try {
+        const points = embeddings.map((vector: number[], idx: number) => ({
+          id: idx, // Use numeric index as point ID
+          vector,
+          payload: meta
+            ? { documentId, chunk: chunks[idx], ...meta }
+            : { documentId, chunk: chunks[idx] },
+        }));
 
-      // Check if collection exists, create if not
-      const { collections } = await this.qdrant.getCollections();
-      const isTenantCollectionPresent: boolean = collections.some(
-        (tenant) => tenant.name === orgId,
-      );
-      if (!isTenantCollectionPresent) {
-        // Use the actual embedding dimension from the first embedding
-        const vectorSize = embeddings[0]?.length || 768;
-        this.logger.log(
-          `Creating collection ${orgId} with vector size ${vectorSize}`,
+        // Check if collection exists, create if not
+        const { collections } = await this.qdrant.getCollections();
+        const isTenantCollectionPresent: boolean = collections.some(
+          (tenant) => tenant.name === orgId,
         );
-        await this.qdrant.createCollection(orgId, {
-          vectors: {
-            size: vectorSize,
-            distance: 'Cosine',
-          },
-        });
+
+        if (!isTenantCollectionPresent) {
+          // Use the actual embedding dimension from the first embedding
+          const vectorSize = embeddings[0]?.length || 768;
+          this.logger.log(
+            `Creating collection ${orgId} with vector size ${vectorSize}`,
+          );
+          await this.qdrant.createCollection(orgId, {
+            vectors: {
+              size: vectorSize,
+              distance: 'Cosine',
+            },
+          });
+        }
+
+        await this.qdrant.upsert(orgId, { points });
+        this.logger.log(
+          `Successfully stored ${points.length} embeddings for document ${documentId}`,
+        );
+      } catch (qdrantError: any) {
+        const errorMessage =
+          qdrantError instanceof Error
+            ? qdrantError.message
+            : 'Unknown vector DB error';
+        const error = new HttpException(
+          `Failed to store embeddings in vector database: ${errorMessage}`,
+          HttpStatus.INTERNAL_SERVER_ERROR,
+        );
+        this.logger.error(`Qdrant storage error: ${errorMessage}`);
+        throw error;
       }
-      await this.qdrant.upsert(orgId, { points });
-      this.logger.log(
-        `Stored ${points.length} embeddings for document ${documentId}`,
+    } catch (error: any) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(
+        `Embedding process failed for document ${documentId}:`,
+        errorMessage,
       );
-    } catch (error) {
-      this.logger.error('Failed to embed and store PDF:', error);
-      throw error;
+
+      // If it's already an HttpException, just re-throw it
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      // For any other unexpected errors
+      throw new HttpException(
+        `Unexpected error during embedding process: ${errorMessage}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 }

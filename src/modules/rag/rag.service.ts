@@ -128,6 +128,7 @@ export class RAGService {
 
     try {
       // 1. Retrieve relevant documents
+      console.log({ orgId, query, maxSources, scoreThreshold });
       const sources = await this.semanticSearch(
         orgId,
         query,
