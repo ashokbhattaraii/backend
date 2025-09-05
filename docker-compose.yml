@@ -1,6 +1,6 @@
 volumes:
-  # postgres_data:
   qdrant_storage:
+  uploads_data:
 
 networks:
   ai-network:
@@ -9,26 +9,25 @@ networks:
     external: true
 
 services:
-  # postgres:
-  #   image: postgres:17.6-alpine3.22
-  #   container_name: pg-ai
-  #   restart: always
-  #   environment:
-  #     POSTGRES_USER: ${POSTGRES_USER}
-  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-  #     POSTGRES_DB: ${POSTGRES_DB}
-  #   ports:
-  #     - '${POSTGRES_PORT}:5432'
-  #   volumes:
-  #     - postgres_data:/var/lib/postgresql/data
-  #   healthcheck:
-  #     test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
-  #     interval: 5s
-  #     timeout: 5s
-  #     retries: 10
-  #   networks:
-  #     - ai-network
-  #     - rumsan
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    ports:
+      - '5588:5588'
+    volumes:
+      - ./uploads:/app/uploads
+      - uploads_data:/app/uploads # Named volume for production
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
+      - UPLOADS_PATH=/app/uploads
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - ai-network
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant-ai

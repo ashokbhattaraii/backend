@@ -1,39 +1,80 @@
-# Stage 1: Build
-FROM node:22-alpine AS builder
-
-WORKDIR /app
+# Multi-stage build for optimized production image
+FROM node:24-alpine AS dependencies
 
 # Install pnpm globally
 RUN npm install -g pnpm
 
-# Copy package files first for better caching
-COPY package.json pnpm-lock.yaml* ./
-
-# Install dependencies
-RUN pnpm install --frozen-lockfile
-
-# Copy all source files
-COPY . .
-
-# Build the Nest app
-RUN pnpm run build
-
-# Stage 2: Production image
-FROM node:22-alpine
+# Install system dependencies for Prisma
+RUN apk add --no-cache libc6-compat openssl
 
 WORKDIR /app
 
-# Install pnpm again (for production install)
+# Copy pnpm files
+COPY package.json pnpm-lock.yaml ./
+COPY prisma ./prisma/
+
+# Install all dependencies (including dev dependencies for build)
+RUN pnpm install --frozen-lockfile
+
+# Generate Prisma client
+RUN pnpm exec prisma generate
+
+# Build stage
+FROM node:24-alpine AS build
+
+# Install pnpm globally
 RUN npm install -g pnpm
 
-# Copy only package files for production deps
-COPY package.json pnpm-lock.yaml* ./
+WORKDIR /app
+
+# Copy dependencies and generated Prisma client
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=dependencies /app/prisma ./prisma
+
+# Copy source code
+COPY . .
+
+# Build the application
+RUN pnpm run build
+
+# Production stage
+FROM node:24-alpine AS production
+
+# Install pnpm globally
+RUN npm install -g pnpm
+
+# Install system dependencies for Prisma
+RUN apk add --no-cache libc6-compat openssl curl
+
+WORKDIR /app
+
+# Copy pnpm files
+COPY package.json pnpm-lock.yaml ./
+COPY prisma ./prisma/
 
 # Install only production dependencies
-RUN pnpm install --prod --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
-# Copy built files from builder
-COPY --from=builder /app/dist ./dist
+# Generate Prisma client for production
+RUN pnpm exec prisma generate
 
-# Default command
-CMD ["node", "dist/main"]
+# Copy built application from build stage
+COPY --from=build /app/dist ./dist
+
+# Create uploads directory for PDFs with proper permissions
+RUN mkdir -p /app/uploads && \
+    chown -R node:node /app && \
+    chmod 755 /app/uploads
+
+# Switch to non-root user
+USER node
+
+# Expose the port
+EXPOSE 5588
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD curl -f http://localhost:5588/api/v1/rag/health || exit 1
+
+# Start the application
+CMD ["node", "dist/src/main.js"]
