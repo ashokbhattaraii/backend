@@ -21,6 +21,7 @@ import {
   ApiExtraModels,
 } from '@nestjs/swagger';
 import { RAGService } from './rag.service';
+import { QueryHistoryService } from '../query-history/query-history.service';
 import {
   SemanticSearchDto,
   RAGQueryDto,
@@ -43,7 +44,10 @@ import {
 )
 @Controller('rag')
 export class RAGController {
-  constructor(private readonly ragService: RAGService) {}
+  constructor(
+    private readonly ragService: RAGService,
+    private readonly queryHistoryService: QueryHistoryService,
+  ) {}
 
   @Post('search')
   @ApiOperation({
@@ -136,7 +140,13 @@ export class RAGController {
     description: 'AI service unavailable',
   })
   async queryWithRAG(
-    @Req() req: { organization?: { id?: string } },
+    @Req()
+    req: {
+      organization?: { id?: string };
+      user?: { id?: string };
+      ip?: string;
+      headers?: { 'user-agent'?: string };
+    },
     @Body() queryDto: RAGQueryDto,
   ): Promise<RAGResponseDto> {
     const orgId = req.organization?.id;
@@ -159,6 +169,34 @@ export class RAGController {
         },
       );
 
+      // Store query history in database
+      try {
+        const sourceDocuments = response.sources.map(
+          (source) => source.payload.documentId,
+        );
+        const contextTokens = this.estimateTokenCount(
+          response.sources.map((source) => source.payload.chunk).join(' '),
+        );
+        const answerTokens = this.estimateTokenCount(response.answer);
+
+        await this.queryHistoryService.createQueryHistory({
+          orgId,
+          userId: req.user?.id,
+          question: queryDto.query,
+          answer: response.answer,
+          confidence: response.confidence,
+          sourceDocuments: [...new Set(sourceDocuments)], // Remove duplicates
+          contextTokens,
+          processingTimeMs: response.processingTime,
+          totalTokensUsed: contextTokens + answerTokens,
+          ipAddress: req.ip,
+          userAgent: req.headers?.['user-agent'],
+        });
+      } catch (historyError) {
+        // Log error but don't fail the main request
+        console.error('Failed to store query history:', historyError);
+      }
+
       return response;
     } catch (error) {
       throw new HttpException(
@@ -166,6 +204,16 @@ export class RAGController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  /**
+   * Estimate token count for text (rough approximation)
+   * @param text Input text
+   * @returns Estimated token count
+   */
+  private estimateTokenCount(text: string): number {
+    // Rough estimation: ~4 characters per token for English text
+    return Math.ceil(text.length / 4);
   }
 
   @Get('collections')
@@ -368,7 +416,7 @@ export class RAGController {
       // You can extend the RAGService to include these methods
       const info = await this.ragService.getCollectionInfo(orgId);
 
-      return {
+      const stats = {
         totalVectors: info.vectorsCount,
         uniqueDocuments: Math.ceil(info.vectorsCount / 100), // Estimated
         avgVectorsPerDocument: 100, // Estimated
@@ -376,6 +424,19 @@ export class RAGController {
         lastUpdated: new Date().toISOString(),
         status: info.status,
       };
+
+      // Include additional document details if requested
+      if (includeDocuments) {
+        return {
+          ...stats,
+          documentsBreakdown: {
+            message: 'Document breakdown feature coming soon',
+            includeDocuments,
+          },
+        };
+      }
+
+      return stats;
     } catch (error) {
       throw new HttpException(
         `Failed to get collection stats: ${error instanceof Error ? error.message : 'Unknown error'}`,

@@ -1,0 +1,215 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
+import { QueryHistory } from '@prisma/client';
+
+export interface CreateQueryHistoryDto {
+  orgId: string;
+  userId?: string;
+  question: string;
+  answer: string;
+  confidence?: number;
+  sourceDocuments?: string[];
+  contextTokens?: number;
+  processingTimeMs?: number;
+  totalTokensUsed?: number;
+  cost?: number;
+  ipAddress?: string;
+  userAgent?: string;
+  apiKeyId?: string;
+}
+
+@Injectable()
+export class QueryHistoryService {
+  private readonly logger = new Logger(QueryHistoryService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Create a new query history entry
+   * @param data Query history data
+   * @returns Created query history record
+   */
+  async createQueryHistory(data: CreateQueryHistoryDto): Promise<QueryHistory> {
+    try {
+      const queryHistory = await this.prisma.queryHistory.create({
+        data: {
+          orgId: data.orgId,
+          userId: data.userId,
+          question: data.question,
+          answer: data.answer,
+          confidence: data.confidence,
+          sourceDocuments: data.sourceDocuments || [],
+          contextTokens: data.contextTokens,
+          processingTimeMs: data.processingTimeMs,
+          totalTokensUsed: data.totalTokensUsed,
+          cost: data.cost ? data.cost : undefined,
+          ipAddress: data.ipAddress,
+          userAgent: data.userAgent,
+          apiKeyId: data.apiKeyId,
+        },
+      });
+
+      this.logger.log(
+        `Created query history entry ${queryHistory.id} for org ${data.orgId}`,
+      );
+
+      return queryHistory;
+    } catch (error) {
+      this.logger.error('Failed to create query history:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get query history for an organization
+   * @param orgId Organization ID
+   * @param limit Number of records to return
+   * @param offset Offset for pagination
+   * @returns Query history records
+   */
+  async getQueryHistory(
+    orgId: string,
+    limit: number = 50,
+    offset: number = 0,
+  ): Promise<QueryHistory[]> {
+    try {
+      return await this.prisma.queryHistory.findMany({
+        where: { orgId },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        skip: offset,
+      });
+    } catch (error) {
+      this.logger.error(`Failed to get query history for org ${orgId}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get query history by user
+   * @param orgId Organization ID
+   * @param userId User ID
+   * @param limit Number of records to return
+   * @param offset Offset for pagination
+   * @returns Query history records
+   */
+  async getQueryHistoryByUser(
+    orgId: string,
+    userId: string,
+    limit: number = 50,
+    offset: number = 0,
+  ): Promise<QueryHistory[]> {
+    try {
+      return await this.prisma.queryHistory.findMany({
+        where: {
+          orgId,
+          userId,
+        },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        skip: offset,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to get query history for user ${userId} in org ${orgId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Update user feedback for a query
+   * @param queryId Query history ID
+   * @param rating User rating (1-5)
+   * @param feedback User feedback text
+   * @returns Updated query history record
+   */
+  async updateQueryFeedback(
+    queryId: string,
+    rating?: number,
+    feedback?: string,
+  ): Promise<QueryHistory> {
+    try {
+      const updated = await this.prisma.queryHistory.update({
+        where: { id: queryId },
+        data: {
+          userRating: rating,
+          userFeedback: feedback,
+        },
+      });
+
+      this.logger.log(`Updated feedback for query ${queryId}`);
+      return updated;
+    } catch (error) {
+      this.logger.error(
+        `Failed to update feedback for query ${queryId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Get query statistics for an organization
+   * @param orgId Organization ID
+   * @param startDate Start date for statistics
+   * @param endDate End date for statistics
+   * @returns Query statistics
+   */
+  async getQueryStatistics(
+    orgId: string,
+    startDate?: Date,
+    endDate?: Date,
+  ): Promise<{
+    totalQueries: number;
+    avgConfidence: number;
+    avgProcessingTime: number;
+    avgTokensUsed: number;
+    totalCost: number;
+  }> {
+    try {
+      const whereClause: {
+        orgId: string;
+        createdAt?: {
+          gte?: Date;
+          lte?: Date;
+        };
+      } = { orgId };
+
+      if (startDate || endDate) {
+        whereClause.createdAt = {};
+        if (startDate) whereClause.createdAt.gte = startDate;
+        if (endDate) whereClause.createdAt.lte = endDate;
+      }
+
+      const stats = await this.prisma.queryHistory.aggregate({
+        where: whereClause,
+        _count: { id: true },
+        _avg: {
+          confidence: true,
+          processingTimeMs: true,
+          totalTokensUsed: true,
+          cost: true,
+        },
+        _sum: {
+          cost: true,
+        },
+      });
+
+      return {
+        totalQueries: stats._count.id,
+        avgConfidence: stats._avg.confidence || 0,
+        avgProcessingTime: stats._avg.processingTimeMs || 0,
+        avgTokensUsed: stats._avg.totalTokensUsed || 0,
+        totalCost: Number(stats._sum.cost) || 0,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to get query statistics for org ${orgId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+}
