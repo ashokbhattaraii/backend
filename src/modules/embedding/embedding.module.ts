@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { EmbeddingService } from './embedding.service';
 import { EmbeddingController } from './embedding.controller';
-import { DocumentService } from '../document/document.service';
+import { DocumentModule } from '../document/document.module';
 
 @Module({
-  providers: [EmbeddingService, DocumentService],
+  imports: [DocumentModule],
+  providers: [EmbeddingService],
   controllers: [EmbeddingController],
   exports: [EmbeddingService],
 })

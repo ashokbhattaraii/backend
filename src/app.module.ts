@@ -6,6 +6,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { OrgModule } from './modules/org/org.module';
 import { DocumentModule } from './modules/document/document.module';
 import { EmbeddingModule } from './modules/embedding/embedding.module';
+import { RAGModule } from './modules/rag/rag.module';
 import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { AuthModule } from './modules/auth/auth.module';
     CoreModule,
     DocumentModule,
     EmbeddingModule,
+    RAGModule,
     OrgModule,
     PrismaModule,
   ],

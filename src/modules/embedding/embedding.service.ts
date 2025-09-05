@@ -1,8 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { QdrantClient } from '@qdrant/js-client-rest';
-import axios from 'axios';
+import axios, { AxiosResponse } from 'axios';
 import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
+
+interface OllamaEmbeddingResponse {
+  embedding: number[];
+}
 
 @Injectable()
 export class EmbeddingService {
@@ -13,6 +17,8 @@ export class EmbeddingService {
   });
   private readonly ollamaUrl =
     process.env.OLLAMA_URL || 'http://localhost:11434';
+  private readonly embeddingModel =
+    process.env.EMBEDDING_MODEL || 'nomic-embed-text:latest';
 
   async embedPdfAndStore(
     orgId: string,
@@ -39,20 +45,18 @@ export class EmbeddingService {
       // 3. Get embeddings for each chunk
       const embeddings: number[][] = await Promise.all(
         chunks.map(async (chunk) => {
-          const axiosTyped = axios as any;
-          const response = await axiosTyped.post(
-            `${this.ollamaUrl}/api/embeddings`,
-            {
-              model: 'nomic-embed-text:latest',
+          const response: AxiosResponse<OllamaEmbeddingResponse> =
+            await axios.post(`${this.ollamaUrl}/api/embeddings`, {
+              model: this.embeddingModel,
               prompt: chunk,
-            },
-          );
+            });
           if (!response.data || !Array.isArray(response.data.embedding)) {
             throw new Error('No embedding returned from Ollama.');
           }
           return response.data.embedding;
         }),
       );
+
       // 4. Store in Qdrant
       const points = embeddings.map((vector: number[], idx: number) => ({
         id: idx, // Use numeric index as point ID
@@ -68,9 +72,14 @@ export class EmbeddingService {
         (tenant) => tenant.name === orgId,
       );
       if (!isTenantCollectionPresent) {
+        // Use the actual embedding dimension from the first embedding
+        const vectorSize = embeddings[0]?.length || 768;
+        this.logger.log(
+          `Creating collection ${orgId} with vector size ${vectorSize}`,
+        );
         await this.qdrant.createCollection(orgId, {
           vectors: {
-            size: embeddings[0].length,
+            size: vectorSize,
             distance: 'Cosine',
           },
         });

@@ -16,7 +16,8 @@ export class TenantMiddleware implements NestMiddleware {
       url.startsWith('/api/v1/auth') ||
       url.startsWith('/api/docs') ||
       url.startsWith('/api/v1/orgs/my-workspaces') ||
-      (url === '/api/v1/orgs' && req.method === 'POST')
+      (url === '/api/v1/orgs' && req.method === 'POST') ||
+      url.startsWith('/api/v1/rag/health')
     ) {
       next();
       return;
