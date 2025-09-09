@@ -41,6 +41,16 @@ export class OrgController {
     return this.orgService.createOrg(dto.name, req.user.id);
   }
 
+  @Get('members')
+@ApiHeader({
+  name: 'x-tenant-id',
+  description: 'Workspace/Organization Slug',
+  required: true,
+})
+async getOrgMembers(@Req() req: { organization: { id: string } }) {
+  return this.orgService.getOrgMembers(req.organization.id);
+}
+
   @Post('/users')
   @ApiResponse({ status: 201, description: 'User invited.' })
   @ApiHeader({
