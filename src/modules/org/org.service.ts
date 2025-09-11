@@ -49,6 +49,13 @@ export class OrgService {
         role: UserRole.OWNER,
       },
     });
+
+    // Create default OrgSettings
+    await this.prisma.orgSettings.create({
+      data: {
+        orgId: org.id,
+      },
+    });
     return org;
   }
 
