@@ -32,6 +32,21 @@ export class OrgController {
     return req.organization;
   }
 
+  @Get('settings')
+  @ApiOperation({ summary: 'Get current org settings' })
+  @ApiResponse({ status: 200, description: 'Current org settings.' })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'user-123',
+  })
+  getCurrentOrgSettings(
+    @Req() req: { organization: Record<string, any> },
+  ): Record<string, any> {
+    return this.orgService.getOrgSetting(req.organization.id);
+  }
+
   @Get('my-workspaces')
   @ApiOperation({ summary: 'List all workspaces for current user' })
   @ApiResponse({ status: 200, description: 'Personal and org workspaces.' })

@@ -107,6 +107,21 @@ export class OrgService {
     });
   }
 
+  async getOrgSetting(orgId: string) {
+    // Only allow for non-personal orgs
+    const org = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+    });
+    if (!org) throw new BadRequestException('Organization not found');
+    return this.prisma.orgSettings.findUnique({
+      where: { orgId },
+      omit: {
+        id: true,
+        orgId: true,
+      },
+    });
+  }
+
   async getOrgMembers(orgId: string) {
     // Only allow for non-personal orgs
     const org = await this.prisma.organization.findUnique({
