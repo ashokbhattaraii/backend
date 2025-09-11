@@ -29,12 +29,16 @@ export class AddUserDto {
 
 export class SetModelDto {
   @ApiProperty({
-    example: 'text-embedding-3-small / llama3.1:latest',
-    description: 'Embedding model name and LLM Model',
+    example: 'text-embedding-3-small',
+    description: 'Embedding model name',
   })
   @IsString()
   embeddingModel!: string;
 
+  @ApiProperty({
+    example: 'llama3.1:latest',
+    description: 'LLM Model name',
+  })
   @IsString()
   llmModel!: string;
 }

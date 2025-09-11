@@ -75,9 +75,9 @@ export class OrgController {
     return this.orgService.addUser(req.organization.id, req.user.id, dto);
   }
 
-  @Post('/settings/embedding')
-  @ApiOperation({ summary: 'Set embedding model for workspace' })
-  @ApiResponse({ status: 200, description: 'Embedding model set.' })
+  @Post('/settings/models')
+  @ApiOperation({ summary: 'Set embedding and llm model for workspace' })
+  @ApiResponse({ status: 200, description: 'Embedding and LLM model set.' })
   @ApiHeader({
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
