@@ -140,6 +140,60 @@ export class DocumentController {
     };
   }
 
+  @Post('upload-drive')
+@ApiOperation({ summary: 'Register a Google Drive document' })
+@ApiBody({
+  schema: {
+    type: 'object',
+    properties: {
+      fileName: { type: 'string', example: 'internship-letter.docx.pdf' },
+      driveFileId: { type: 'string', example: '1A2B3C4D5E6F7G8H9I0J' },
+      url: { type: 'string', example: 'https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/view?usp=sharing' },
+    },
+    required: ['fileName', 'driveFileId', 'url'],
+  },
+})
+@ApiHeader({
+  name: 'x-tenant-id',
+  description: 'Workspace/Organization Slug',
+  required: true,
+  example: 'org-123',
+})
+@ApiCreatedResponse({
+  description: 'Google Drive document registered.',
+  type: UploadResponseDto,
+})
+async uploadDriveFile(
+  @Req() req: { body: any; organization?: { id?: string } },
+) {
+  const orgId = req.organization?.id;
+  if (!orgId) {
+    throw new HttpException(
+      'Organization not found in request.',
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+  const { fileName, driveFileId, url } = req.body;
+  if (!fileName || !driveFileId || !url) {
+    throw new HttpException(
+      'Missing required fields.',
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+  const doc = await this.documentService.createDocument(
+    orgId,
+    fileName,
+    url,
+    driveFileId,
+  );
+  return {
+    message: 'Google Drive document registered.',
+    filename: fileName,
+    url,
+    document: doc,
+  };
+}
+
   @Get()
   @ApiOperation({ summary: 'Get all files for the current workspace' })
   @ApiHeader({
