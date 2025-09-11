@@ -37,12 +37,13 @@ model Organization {
 model OrgSettings {
   id                    String   @id @default(uuid()) @db.Uuid
   orgId                 String   @unique @db.Uuid
-  driveFolderId         String?  @db.VarChar(255)
-  driveServiceAccountKey Json?
+  // LLM Config
+  systemPrompt          String   @default("You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful")
   embeddingModel        String   @default("nomic-embed-text:latest") @db.VarChar(100)
   llmModel              String   @default("llama3.1:latest") @db.VarChar(100)
   maxTokensPerQuery     Int      @default(4000)
   temperature           Float    @default(0.7) @db.Real
+
   createdAt             DateTime @default(now()) @db.Timestamptz
   updatedAt             DateTime @updatedAt @db.Timestamptz
 

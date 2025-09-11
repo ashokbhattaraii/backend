@@ -27,15 +27,6 @@ export class AddUserDto {
   role!: 'owner' | 'admin' | 'member' | 'viewer';
 }
 
-export class SetFolderDto {
-  @ApiProperty({
-    example: '1A2B3C4D5E6F',
-    description: 'Google Drive folder ID',
-  })
-  @IsString()
-  driveFolderId!: string;
-}
-
 export class SetEmbeddingModelDto {
   @ApiProperty({
     example: 'text-embedding-3-small',
@@ -43,4 +34,13 @@ export class SetEmbeddingModelDto {
   })
   @IsString()
   embeddingModel!: string;
+}
+
+export class SetSystemPromptDto {
+  @ApiProperty({
+    example: 'You are a helpful AI assistant',
+    description: 'System Prompt',
+  })
+  @IsString()
+  systemPrompt!: string;
 }

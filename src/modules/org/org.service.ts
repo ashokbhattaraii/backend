@@ -107,43 +107,42 @@ export class OrgService {
     });
   }
 
-async getOrgMembers(orgId: string) {
-  // Only allow for non-personal orgs
-  const org = await this.prisma.organization.findUnique({
-    where: { id: orgId },
-  });
-  if (!org) throw new BadRequestException('Organization not found');
-  if (org.isPersonal)
-    throw new ForbiddenException('Personal workspace has no members list');
+  async getOrgMembers(orgId: string) {
+    // Only allow for non-personal orgs
+    const org = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+    });
+    if (!org) throw new BadRequestException('Organization not found');
+    if (org.isPersonal)
+      throw new ForbiddenException('Personal workspace has no members list');
 
-  // Get all members for this org
-  const roles = await this.prisma.userOrganizationRole.findMany({
-    where: { orgId },
-  });
-
-  if (roles.length === 0) return [];
-
-  // Get user details from auth.users
-  const userIds = roles.map(r => r.userId);
-  const users = await this.prisma.$queryRawUnsafe<
-    { id: string; email: string; name?: string }[]
-  >(
-    `SELECT id, raw_user_meta_data->>'full_name' AS display_name, email FROM auth.users WHERE id = ANY($1::uuid[])`,
-    userIds
-  );
-
-  // Merge user details with roles
-  return roles.map(role => ({
-    ...role,
-    user: users.find(u => u.id === role.userId),
-  }));
-}
-
-  async setFolder(orgId: string, driveFolderId: string) {
-    return this.prisma.orgSettings.upsert({
+    // Get all members for this org
+    const roles = await this.prisma.userOrganizationRole.findMany({
       where: { orgId },
-      update: { driveFolderId },
-      create: { orgId, driveFolderId, embeddingModel: 'nomic-embed-text' },
+    });
+
+    if (roles.length === 0) return [];
+
+    // Get user details from auth.users
+    const userIds = roles.map((r) => r.userId);
+    const users = await this.prisma.$queryRawUnsafe<
+      { id: string; email: string; name?: string }[]
+    >(
+      `SELECT id, raw_user_meta_data->>'full_name' AS display_name, email FROM auth.users WHERE id = ANY($1::uuid[])`,
+      userIds,
+    );
+
+    // Merge user details with roles
+    return roles.map((role) => ({
+      ...role,
+      user: users.find((u) => u.id === role.userId),
+    }));
+  }
+
+  async setSystemPrompt(orgId: string, systemPrompt: string) {
+    return this.prisma.orgSettings.update({
+      where: { orgId },
+      data: { systemPrompt },
     });
   }
 

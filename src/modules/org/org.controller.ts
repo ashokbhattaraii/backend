@@ -2,7 +2,12 @@ import { Controller, Post, Body, Req, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 
 import { OrgService } from './org.service';
-import { CreateOrgDto, AddUserDto, SetEmbeddingModelDto } from './dto';
+import {
+  CreateOrgDto,
+  AddUserDto,
+  SetEmbeddingModelDto,
+  SetSystemPromptDto,
+} from './dto';
 import { RolesGuard } from '../../common/guards/role.guard';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
 
@@ -42,14 +47,14 @@ export class OrgController {
   }
 
   @Get('members')
-@ApiHeader({
-  name: 'x-tenant-id',
-  description: 'Workspace/Organization Slug',
-  required: true,
-})
-async getOrgMembers(@Req() req: { organization: { id: string } }) {
-  return this.orgService.getOrgMembers(req.organization.id);
-}
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+  })
+  async getOrgMembers(@Req() req: { organization: { id: string } }) {
+    return this.orgService.getOrgMembers(req.organization.id);
+  }
 
   @Post('/users')
   @ApiResponse({ status: 201, description: 'User invited.' })
@@ -70,7 +75,7 @@ async getOrgMembers(@Req() req: { organization: { id: string } }) {
     return this.orgService.addUser(req.organization.id, req.user.id, dto);
   }
 
-  @Post('/settings')
+  @Post('/settings/embedding')
   @ApiOperation({ summary: 'Set embedding model for workspace' })
   @ApiResponse({ status: 200, description: 'Embedding model set.' })
   @ApiHeader({
@@ -92,7 +97,31 @@ async getOrgMembers(@Req() req: { organization: { id: string } }) {
       dto.embeddingModel,
     );
   }
+
+  @Post('/settings/systemPrompt')
+  @ApiOperation({ summary: 'Set system prompt for workspace' })
+  @ApiResponse({ status: 200, description: 'System Prompt set.' })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'user-123',
+  })
+  setSystemPrompt(
+    @Req()
+    req: {
+      user: { id: string };
+      organization: { id: string };
+    },
+    @Body() dto: SetSystemPromptDto,
+  ) {
+    return this.orgService.setSystemPrompt(
+      req.organization.id,
+      dto.systemPrompt,
+    );
+  }
 }
+
 function UseGuards(...guards: any[]) {
   return applyDecorators(NestUseGuards(...guards));
 }
