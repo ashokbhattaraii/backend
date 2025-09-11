@@ -5,7 +5,7 @@ import { OrgService } from './org.service';
 import {
   CreateOrgDto,
   AddUserDto,
-  SetEmbeddingModelDto,
+  SetModelDto,
   SetSystemPromptDto,
 } from './dto';
 import { RolesGuard } from '../../common/guards/role.guard';
@@ -90,11 +90,12 @@ export class OrgController {
       user: { id: string };
       organization: { id: string };
     },
-    @Body() dto: SetEmbeddingModelDto,
+    @Body() dto: SetModelDto,
   ) {
-    return this.orgService.setEmbeddingModel(
+    return this.orgService.setModel(
       req.organization.id,
       dto.embeddingModel,
+      dto.llmModel,
     );
   }
 

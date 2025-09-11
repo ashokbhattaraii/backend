@@ -3,6 +3,7 @@ import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse, AxiosError } from 'axios';
 import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
+import { PrismaService } from '../../prisma/prisma.service';
 
 interface OllamaEmbeddingResponse {
   embedding: number[];
@@ -14,11 +15,46 @@ export class EmbeddingService {
   private readonly qdrant = new QdrantClient({
     url: process.env.QDRANT_URL || 'http://localhost:6333',
     apiKey: process.env.QDRANT_API_KEY,
+    checkCompatibility: false,
   });
   private readonly ollamaUrl =
     process.env.OLLAMA_URL || 'http://localhost:11434';
-  private readonly embeddingModel =
+  private readonly defaultEmbeddingModel =
     process.env.EMBEDDING_MODEL || 'nomic-embed-text:latest';
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Get the embedding model for a specific organization
+   * @param orgId Organization ID
+   * @returns Embedding model name
+   */
+  private async getEmbeddingModelForOrg(orgId: string): Promise<string> {
+    try {
+      const orgSettings = await this.prisma.orgSettings.findFirst({
+        where: { orgId },
+        select: { embeddingModel: true },
+      });
+
+      if (orgSettings?.embeddingModel) {
+        this.logger.debug(
+          `Using org-specific embedding model: ${orgSettings.embeddingModel}`,
+        );
+        return orgSettings.embeddingModel;
+      }
+
+      this.logger.debug(
+        `No org-specific embedding model found, using default: ${this.defaultEmbeddingModel}`,
+      );
+      return this.defaultEmbeddingModel;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to fetch org settings for ${orgId}, using default embedding model:`,
+        error,
+      );
+      return this.defaultEmbeddingModel;
+    }
+  }
 
   async embedPdfAndStore(
     orgId: string,
@@ -27,6 +63,12 @@ export class EmbeddingService {
     meta?: Record<string, any>,
   ): Promise<void> {
     try {
+      // 0. Get organization-specific embedding model
+      const embeddingModel = await this.getEmbeddingModelForOrg(orgId);
+      this.logger.log(
+        `Using embedding model: ${embeddingModel} for org: ${orgId}`,
+      );
+
       // 1. Read and parse PDF
       this.logger.log(`Starting PDF embedding for document ${documentId}`);
 
@@ -111,7 +153,7 @@ export class EmbeddingService {
           try {
             const response: AxiosResponse<OllamaEmbeddingResponse> =
               await axios.post(`${this.ollamaUrl}/api/embeddings`, {
-                model: this.embeddingModel,
+                model: embeddingModel,
                 prompt: chunk,
               });
 
@@ -130,7 +172,7 @@ export class EmbeddingService {
           } catch (embeddingError) {
             if (embeddingError instanceof AxiosError) {
               const error = new HttpException(
-                `Ollama embedding service error: ${embeddingError.message}. Please check if Ollama is running and the model '${this.embeddingModel}' is available.`,
+                `Ollama embedding service error: ${embeddingError.message}. Please check if Ollama is running and the model '${embeddingModel}' is available.`,
                 HttpStatus.SERVICE_UNAVAILABLE,
               );
               this.logger.error(`Ollama API error: ${embeddingError.message}`);

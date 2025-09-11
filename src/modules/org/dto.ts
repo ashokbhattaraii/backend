@@ -27,13 +27,16 @@ export class AddUserDto {
   role!: 'owner' | 'admin' | 'member' | 'viewer';
 }
 
-export class SetEmbeddingModelDto {
+export class SetModelDto {
   @ApiProperty({
-    example: 'text-embedding-3-small',
-    description: 'Embedding model name',
+    example: 'text-embedding-3-small / llama3.1:latest',
+    description: 'Embedding model name and LLM Model',
   })
   @IsString()
   embeddingModel!: string;
+
+  @IsString()
+  llmModel!: string;
 }
 
 export class SetSystemPromptDto {

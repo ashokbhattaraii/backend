@@ -91,9 +91,7 @@ export class EmbeddingController {
         );
       }
 
-      const meta = {
-        summary: 'Rumsan Handbook details',
-      };
+      const meta = {};
 
       await this.embeddingService.embedPdfAndStore(
         orgId,

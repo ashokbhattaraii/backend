@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse } from 'axios';
 import OpenAI from 'openai';
+import { PrismaService } from '../../prisma/prisma.service';
 
 export interface SearchResult {
   id: string | number;
@@ -34,22 +35,61 @@ interface OllamaModelsResponse {
 export class RAGService {
   private readonly logger = new Logger(RAGService.name);
   private readonly qdrant = new QdrantClient({
-    url: process.env.QDRANT_URL || 'http://localhost:6333',
+    url: process.env.QDRANT_URL,
     apiKey: process.env.QDRANT_API_KEY,
+    checkCompatibility: false,
   });
-  private readonly ollamaUrl =
-    process.env.OLLAMA_URL || 'http://localhost:11434';
-  private readonly embeddingModel =
-    process.env.EMBEDDING_MODEL || 'nomic-embed-text:latest';
-  private readonly chatModel = process.env.CHAT_MODEL || 'llama3.2:latest';
+  private readonly ollamaUrl = process.env.OLLAMA_URL;
   private readonly openai: OpenAI;
 
-  constructor() {
+  constructor(private readonly prisma: PrismaService) {
     // Initialize OpenAI client configured for Ollama
     this.openai = new OpenAI({
       baseURL: `${this.ollamaUrl}/v1`, // Ollama's OpenAI-compatible endpoint
       apiKey: 'ollama', // Ollama doesn't require a real API key, but OpenAI SDK expects one
     });
+  }
+
+  /**
+   * Get the embedding and chat models for a specific organization
+   * @param orgId Organization ID
+   * @returns Object with embedding and chat model names
+   */
+  private async getModelsForOrg(orgId: string): Promise<{
+    embeddingModel: string;
+    chatModel: string;
+  }> {
+    try {
+      const orgSettings = await this.prisma.orgSettings.findFirst({
+        where: { orgId },
+        select: {
+          embeddingModel: true,
+          llmModel: true,
+        },
+      });
+
+      const embeddingModel =
+        orgSettings?.embeddingModel || 'nomic-embed-text:latest';
+      const chatModel = orgSettings?.llmModel || 'llama3.1:latest';
+
+      this.logger.debug(
+        `Using models for org ${orgId}: embedding=${embeddingModel}, chat=${chatModel}`,
+      );
+
+      return {
+        embeddingModel,
+        chatModel,
+      };
+    } catch (error) {
+      this.logger.warn(
+        `Failed to fetch org settings for ${orgId}, using defaults:`,
+        error,
+      );
+      return {
+        embeddingModel: 'nomic-embed-text:latest',
+        chatModel: 'llama3.1:latest',
+      };
+    }
   }
 
   /**
@@ -69,8 +109,14 @@ export class RAGService {
     const startTime = Date.now();
 
     try {
-      // 1. Generate embedding for the query
-      const queryEmbedding = await this.generateEmbedding(query);
+      // 1. Get organization-specific models
+      const { embeddingModel } = await this.getModelsForOrg(orgId);
+
+      // 2. Generate embedding for the query using org-specific model
+      const queryEmbedding = await this.generateEmbedding(
+        query,
+        embeddingModel,
+      );
 
       // 2. Ensure collection exists and has correct dimensions
       await this.ensureCollectionExists(orgId, queryEmbedding.length);
@@ -127,8 +173,10 @@ export class RAGService {
     } = options;
 
     try {
-      // 1. Retrieve relevant documents
-      console.log({ orgId, query, maxSources, scoreThreshold });
+      // 1. Get organization-specific models
+      const { chatModel } = await this.getModelsForOrg(orgId);
+
+      // 2. Retrieve relevant documents
       const sources = await this.semanticSearch(
         orgId,
         query,
@@ -146,13 +194,18 @@ export class RAGService {
         };
       }
 
-      // 2. Prepare context from retrieved documents
+      // 3. Prepare context from retrieved documents
       const context = sources
         .map((source, index) => `[${index + 1}] ${source.payload.chunk}`)
         .join('\n\n');
 
-      // 3. Generate response using Ollama
-      const answer = await this.generateAnswer(query, context, temperature);
+      // 4. Generate response using Ollama with org-specific chat model
+      const answer = await this.generateAnswer(
+        query,
+        context,
+        chatModel,
+        temperature,
+      );
 
       // 4. Calculate confidence based on scores
       const avgScore =
@@ -188,15 +241,22 @@ export class RAGService {
   /**
    * Generates embeddings for text using direct Ollama API call (consistent with embedding service)
    * @param text Input text
+   * @param embeddingModel The embedding model to use
    * @returns Embedding vector
    */
-  private async generateEmbedding(text: string): Promise<number[]> {
+  private async generateEmbedding(
+    text: string,
+    embeddingModel: string,
+  ): Promise<number[]> {
     try {
       const response: AxiosResponse<{ embedding: number[] }> = await axios.post(
         `${this.ollamaUrl}/api/embeddings`,
         {
-          model: this.embeddingModel,
+          model: embeddingModel,
           prompt: text,
+        },
+        {
+          timeout: 30000, // 30 second timeout
         },
       );
 
@@ -222,17 +282,19 @@ export class RAGService {
    * Generates answer using Ollama chat model
    * @param query User question
    * @param context Retrieved context
+   * @param chatModel The chat model to use
    * @param temperature Response creativity (0-1)
    * @returns Generated answer
    */
   private async generateAnswer(
     query: string,
     context: string,
+    chatModel: string,
     temperature: number = 0.7,
   ): Promise<string> {
     try {
       const completion = await this.openai.chat.completions.create({
-        model: this.chatModel,
+        model: chatModel,
         messages: [
           {
             role: 'system',
@@ -379,10 +441,10 @@ export class RAGService {
       // Check available models
       const models = response.data.models || [];
       health.embeddingModel = models.some((m: OllamaModel) =>
-        m.name.includes(this.embeddingModel.split(':')[0]),
+        m.name.includes('nomic-embed-text:latest'.split(':')[0]),
       );
       health.chatModel = models.some((m: OllamaModel) =>
-        m.name.includes(this.chatModel.split(':')[0]),
+        m.name.includes('llama3.1:latest'.split(':')[0]),
       );
     } catch (error) {
       const errorMessage =

@@ -113,3 +113,6 @@ __tests__
 .eslintrc.json
 .prettierrc
 .prettierignore
+
+# Custom
+docs
