@@ -58,7 +58,7 @@ export class OrgController {
   @ApiOperation({ summary: 'Create a new org workspace' })
   @ApiResponse({ status: 201, description: 'Org workspace created.' })
   createOrg(@Body() dto: CreateOrgDto, @Req() req: { user: { id: string } }) {
-    return this.orgService.createOrg(dto.name, req.user.id);
+    return this.orgService.createOrg(dto.name, dto.description, req.user.id);
   }
 
   @Get('members')

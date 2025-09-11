@@ -28,13 +28,14 @@ export class OrgService {
     };
   }
 
-  async createOrg(name: string, ownerId: string) {
+  async createOrg(name: string, description: string, ownerId: string) {
     // Generate a slug for the team workspace
     const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
     // Create the organization first
     const org = await this.prisma.organization.create({
       data: {
         name,
+        description,
         slug,
         isPersonal: false,
         ownerId,
