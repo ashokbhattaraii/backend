@@ -62,54 +62,6 @@ export class RAGQueryDto {
   })
   @IsString()
   query: string;
-
-  @ApiPropertyOptional({
-    description: 'Maximum number of source documents to use',
-    example: 5,
-    minimum: 1,
-    maximum: 10,
-    default: 5,
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(1)
-  @Max(10)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? parseInt(value, 10) : value,
-  )
-  maxSources?: number = 5;
-
-  @ApiPropertyOptional({
-    description: 'Minimum similarity score for source selection (0-1)',
-    example: 0.7,
-    minimum: 0,
-    maximum: 1,
-    default: 0.7,
-  })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  @Max(1)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? parseFloat(value) : value,
-  )
-  scoreThreshold?: number = 0.7;
-
-  @ApiPropertyOptional({
-    description: 'Include full metadata in response sources',
-    example: true,
-    default: true,
-  })
-  @IsOptional()
-  @IsBoolean()
-  @Transform(({ value }) => {
-    if (typeof value === 'string') {
-      return value.toLowerCase() === 'true';
-    }
-    return Boolean(value);
-  })
-  includeMetadata?: boolean = true;
-
   @ApiPropertyOptional({
     description:
       'Response creativity level (0-1). Lower = more focused, Higher = more creative',

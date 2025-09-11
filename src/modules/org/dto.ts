@@ -1,4 +1,4 @@
-import { IsString } from 'class-validator';
+import { IsNumber, IsString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateOrgDto {
@@ -41,6 +41,13 @@ export class SetModelDto {
   })
   @IsString()
   llmModel!: string;
+
+  @ApiProperty({
+    example: '0.7',
+    description: '0.1-1.0',
+  })
+  @IsNumber()
+  temperature!: number;
 }
 
 export class SetSystemPromptDto {

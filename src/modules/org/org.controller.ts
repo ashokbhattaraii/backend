@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Req, Get } from '@nestjs/common';
+import { Controller, Post, Body, Req, Get, Put } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 
 import { OrgService } from './org.service';
@@ -90,7 +90,7 @@ export class OrgController {
     return this.orgService.addUser(req.organization.id, req.user.id, dto);
   }
 
-  @Post('/settings/models')
+  @Put('/settings')
   @ApiOperation({ summary: 'Set embedding and llm model for workspace' })
   @ApiResponse({ status: 200, description: 'Embedding and LLM model set.' })
   @ApiHeader({
@@ -111,6 +111,7 @@ export class OrgController {
       req.organization.id,
       dto.embeddingModel,
       dto.llmModel,
+      dto.temperature,
     );
   }
 

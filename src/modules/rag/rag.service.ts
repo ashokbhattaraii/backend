@@ -39,38 +39,34 @@ export class RAGService {
     apiKey: process.env.QDRANT_API_KEY,
     checkCompatibility: false,
   });
-  private readonly ollamaUrl = process.env.OLLAMA_URL;
+  private readonly llmURL = process.env.OLLAMA_URL;
   private readonly openai: OpenAI;
 
   constructor(private readonly prisma: PrismaService) {
-    // Initialize OpenAI client configured for Ollama
     this.openai = new OpenAI({
-      baseURL: `${this.ollamaUrl}/v1`, // Ollama's OpenAI-compatible endpoint
-      apiKey: 'ollama', // Ollama doesn't require a real API key, but OpenAI SDK expects one
+      baseURL: `${this.llmURL}/v1`,
+      apiKey: 'ollama',
     });
   }
 
-  /**
-   * Get the embedding and chat models for a specific organization
-   * @param orgId Organization ID
-   * @returns Object with embedding and chat model names
-   */
-  private async getModelsForOrg(orgId: string): Promise<{
+  private async getOrgSpecificSettings(orgId: string): Promise<{
     embeddingModel: string;
     chatModel: string;
+    temperature: number;
+    systemPrompt: string;
   }> {
     try {
       const orgSettings = await this.prisma.orgSettings.findFirst({
         where: { orgId },
-        select: {
-          embeddingModel: true,
-          llmModel: true,
-        },
       });
 
       const embeddingModel =
         orgSettings?.embeddingModel || 'nomic-embed-text:latest';
       const chatModel = orgSettings?.llmModel || 'llama3.1:latest';
+      const temperature = orgSettings?.temperature || 0.7;
+      const systemPrompt =
+        orgSettings?.systemPrompt ||
+        'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful';
 
       this.logger.debug(
         `Using models for org ${orgId}: embedding=${embeddingModel}, chat=${chatModel}`,
@@ -79,6 +75,8 @@ export class RAGService {
       return {
         embeddingModel,
         chatModel,
+        temperature,
+        systemPrompt,
       };
     } catch (error) {
       this.logger.warn(
@@ -88,29 +86,23 @@ export class RAGService {
       return {
         embeddingModel: 'nomic-embed-text:latest',
         chatModel: 'llama3.1:latest',
+        systemPrompt:
+          'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful',
+        temperature: 0.7,
       };
     }
   }
 
-  /**
-   * Performs semantic search across document collections
-   * @param orgId Organization ID (collection name)
-   * @param query Search query
-   * @param limit Number of results to return
-   * @param scoreThreshold Minimum similarity score
-   * @returns Array of search results
-   */
   async semanticSearch(
     orgId: string,
     query: string,
     limit: number = 5,
-    scoreThreshold: number = 0.7,
   ): Promise<SearchResult[]> {
     const startTime = Date.now();
 
     try {
       // 1. Get organization-specific models
-      const { embeddingModel } = await this.getModelsForOrg(orgId);
+      const { embeddingModel } = await this.getOrgSpecificSettings(orgId);
 
       // 2. Generate embedding for the query using org-specific model
       const queryEmbedding = await this.generateEmbedding(
@@ -125,7 +117,7 @@ export class RAGService {
       const searchResult = await this.qdrant.search(orgId, {
         vector: queryEmbedding,
         limit,
-        score_threshold: scoreThreshold,
+        // score_threshold: scoreThreshold,
         with_payload: true,
       });
 
@@ -147,13 +139,6 @@ export class RAGService {
     }
   }
 
-  /**
-   * Complete RAG pipeline: retrieval + generation
-   * @param orgId Organization ID
-   * @param query User question
-   * @param options Configuration options
-   * @returns RAG response with answer and sources
-   */
   async queryWithRAG(
     orgId: string,
     query: string,
@@ -161,28 +146,18 @@ export class RAGService {
       maxSources?: number;
       scoreThreshold?: number;
       includeMetadata?: boolean;
-      temperature?: number;
     } = {},
   ): Promise<RAGResponse> {
     const startTime = Date.now();
-    const {
-      maxSources = 5,
-      scoreThreshold = 0.7,
-      includeMetadata = true,
-      temperature = 0.7,
-    } = options;
+    const { maxSources = 5, includeMetadata = true } = options;
 
     try {
       // 1. Get organization-specific models
-      const { chatModel } = await this.getModelsForOrg(orgId);
+      const { chatModel, systemPrompt, temperature } =
+        await this.getOrgSpecificSettings(orgId);
 
       // 2. Retrieve relevant documents
-      const sources = await this.semanticSearch(
-        orgId,
-        query,
-        maxSources,
-        scoreThreshold,
-      );
+      const sources = await this.semanticSearch(orgId, query, maxSources);
 
       if (sources.length === 0) {
         return {
@@ -204,6 +179,7 @@ export class RAGService {
         query,
         context,
         chatModel,
+        systemPrompt,
         temperature,
       );
 
@@ -238,19 +214,13 @@ export class RAGService {
     }
   }
 
-  /**
-   * Generates embeddings for text using direct Ollama API call (consistent with embedding service)
-   * @param text Input text
-   * @param embeddingModel The embedding model to use
-   * @returns Embedding vector
-   */
   private async generateEmbedding(
     text: string,
     embeddingModel: string,
   ): Promise<number[]> {
     try {
       const response: AxiosResponse<{ embedding: number[] }> = await axios.post(
-        `${this.ollamaUrl}/api/embeddings`,
+        `${this.llmURL}/api/embeddings`,
         {
           model: embeddingModel,
           prompt: text,
@@ -278,18 +248,11 @@ export class RAGService {
     }
   }
 
-  /**
-   * Generates answer using Ollama chat model
-   * @param query User question
-   * @param context Retrieved context
-   * @param chatModel The chat model to use
-   * @param temperature Response creativity (0-1)
-   * @returns Generated answer
-   */
   private async generateAnswer(
     query: string,
     context: string,
     chatModel: string,
+    systemPrompt: string,
     temperature: number = 0.7,
   ): Promise<string> {
     try {
@@ -298,8 +261,7 @@ export class RAGService {
         messages: [
           {
             role: 'system',
-            content:
-              'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful',
+            content: systemPrompt,
           },
           {
             role: 'user',
@@ -326,10 +288,6 @@ export class RAGService {
     }
   }
 
-  /**
-   * Gets available collections (organizations) in Qdrant
-   * @returns List of collection names
-   */
   async getAvailableCollections(): Promise<string[]> {
     try {
       const { collections } = await this.qdrant.getCollections();
@@ -340,11 +298,6 @@ export class RAGService {
     }
   }
 
-  /**
-   * Gets collection info including vector count
-   * @param orgId Organization ID
-   * @returns Collection information
-   */
   async getCollectionInfo(orgId: string): Promise<{
     name: string;
     vectorsCount: number;
@@ -363,12 +316,6 @@ export class RAGService {
     }
   }
 
-  /**
-   * Deletes vectors for a specific document
-   * @param orgId Organization ID
-   * @param documentId Document ID to delete
-   * @returns Number of deleted vectors
-   */
   async deleteDocumentVectors(
     orgId: string,
     documentId: string,
@@ -401,10 +348,6 @@ export class RAGService {
     }
   }
 
-  /**
-   * Health check for external services
-   * @returns Service health status
-   */
   async healthCheck(): Promise<{
     qdrant: boolean;
     ollama: boolean;
@@ -431,7 +374,7 @@ export class RAGService {
     try {
       // Check Ollama
       const response: AxiosResponse<OllamaModelsResponse> = await axios.get(
-        `${this.ollamaUrl}/api/tags`,
+        `${this.llmURL}/api/tags`,
         {
           timeout: 5000,
         },
@@ -455,11 +398,6 @@ export class RAGService {
     return health;
   }
 
-  /**
-   * Recreates a collection with correct vector dimensions (WARNING: deletes all data)
-   * @param orgId Organization ID (collection name)
-   * @param vectorSize New vector dimension
-   */
   async recreateCollectionWithCorrectDimensions(
     orgId: string,
     vectorSize: number,
@@ -497,11 +435,6 @@ export class RAGService {
     }
   }
 
-  /**
-   * Ensures collection exists with correct vector dimensions
-   * @param orgId Organization ID (collection name)
-   * @param vectorSize Expected vector dimension
-   */
   private async ensureCollectionExists(
     orgId: string,
     vectorSize: number,

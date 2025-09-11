@@ -93,7 +93,6 @@ export class RAGController {
         orgId,
         searchDto.query,
         searchDto.limit,
-        searchDto.scoreThreshold,
       );
 
       return {
@@ -161,12 +160,6 @@ export class RAGController {
       const response = await this.ragService.queryWithRAG(
         orgId,
         queryDto.query,
-        {
-          maxSources: queryDto.maxSources,
-          scoreThreshold: queryDto.scoreThreshold,
-          includeMetadata: queryDto.includeMetadata,
-          temperature: queryDto.temperature,
-        },
       );
 
       // Store query history in database
@@ -185,7 +178,7 @@ export class RAGController {
           question: queryDto.query,
           answer: response.answer,
           confidence: response.confidence,
-          sourceDocuments: [...new Set(sourceDocuments)], // Remove duplicates
+          sourceDocuments: [...new Set(sourceDocuments)],
           contextTokens,
           processingTimeMs: response.processingTime,
           totalTokensUsed: contextTokens + answerTokens,

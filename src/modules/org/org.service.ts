@@ -161,10 +161,19 @@ export class OrgService {
     });
   }
 
-  async setModel(orgId: string, embeddingModel: string, llmModel: string) {
+  async setModel(
+    orgId: string,
+    embeddingModel: string,
+    llmModel: string,
+    temperature: number,
+  ) {
     return this.prisma.orgSettings.update({
       where: { orgId },
-      data: { embeddingModel, llmModel },
+      data: { embeddingModel, llmModel, temperature },
+      omit: {
+        id: true,
+        orgId: true,
+      },
     });
   }
 }

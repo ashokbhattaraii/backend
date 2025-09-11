@@ -91,7 +91,9 @@ export class EmbeddingController {
         );
       }
 
-      const meta = {};
+      const meta = {
+        fileName: document.fileName,
+      };
 
       await this.embeddingService.embedPdfAndStore(
         orgId,
