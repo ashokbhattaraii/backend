@@ -81,6 +81,54 @@ export class OrganizationApiKeyService {
     return apiKeysWithUserInfo;
   }
 
+  async validateApiKey(tenantId: string, apiKey: string) {
+    if (!apiKey || !apiKey.startsWith('rk_')) {
+      throw new ForbiddenException('Invalid API key format');
+    }
+
+    if (!tenantId) {
+      throw new ForbiddenException('Tenant ID is required');
+    }
+
+    // Lookup organization by slug (tenantId)
+    const org = await this.prisma.organization.findUnique({
+      where: { slug: tenantId },
+    });
+    if (!org) {
+      throw new NotFoundException(
+        'Organization not found for provided tenant ID',
+      );
+    }
+
+    // Find API key by direct comparison for this organization
+    const apiKeyRecord = await this.prisma.organizationApiKey.findFirst({
+      where: {
+        orgId: org.id,
+        keyHash: apiKey,
+        isActive: true,
+      },
+      include: {
+        organization: true,
+      },
+    });
+
+    if (!apiKeyRecord) {
+      throw new ForbiddenException('Invalid API key for this organization');
+    }
+
+    // Update last used timestamp
+    await this.prisma.organizationApiKey.update({
+      where: { id: apiKeyRecord.id },
+      data: { lastUsedAt: new Date() },
+    });
+
+    return {
+      orgId: apiKeyRecord.orgId,
+      organization: apiKeyRecord.organization,
+      apiKeyId: apiKeyRecord.id,
+    };
+  }
+
   async deleteApiKey(id: string, tenantId: string) {
     // Find the API key and ensure it belongs to the tenant
     const apiKey = await this.prisma.organizationApiKey.findUnique({

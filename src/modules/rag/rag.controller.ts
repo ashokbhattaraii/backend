@@ -7,6 +7,7 @@ import {
   Param,
   Query,
   Req,
+  Headers,
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
@@ -22,6 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { RAGService } from './rag.service';
 import { QueryHistoryService } from '../query-history/query-history.service';
+import { OrganizationApiKeyService } from '../organization-api-key/organization-api-key.service';
 import {
   SemanticSearchDto,
   RAGQueryDto,
@@ -47,6 +49,7 @@ export class RAGController {
   constructor(
     private readonly ragService: RAGService,
     private readonly queryHistoryService: QueryHistoryService,
+    private readonly apiKeyService: OrganizationApiKeyService,
   ) {}
 
   @Post('search')
@@ -192,6 +195,119 @@ export class RAGController {
 
       return response;
     } catch (error) {
+      throw new HttpException(
+        `Query processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Post('query-api')
+  @ApiOperation({
+    summary: 'Ask questions using RAG pipeline with API key authentication',
+    description:
+      'Combines semantic search with AI generation to provide comprehensive answers based on document knowledge base. Uses API key for authentication instead of tenant ID.',
+  })
+  @ApiHeader({
+    name: 'Authorization',
+    description: 'API Key for authentication (format: Bearer rk_...)',
+    required: true,
+    example: 'Bearer rk_1234567890abcdef...',
+  })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'user-123',
+  })
+  @ApiBody({ type: RAGQueryDto })
+  @ApiResponse({
+    status: 200,
+    description: 'AI-generated answer with source documents',
+    type: RAGResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Invalid or missing API key',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'API key validation failed',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Organization not found or no relevant documents',
+  })
+  @ApiResponse({
+    status: 503,
+    description: 'AI service unavailable',
+  })
+  async queryWithRAGApiKey(
+    @Headers('authorization') authorization: string,
+    @Headers('x-tenant-id') tenantId: string,
+    @Req()
+    req: {
+      ip?: string;
+      headers?: { 'user-agent'?: string };
+    },
+    @Body() queryDto: RAGQueryDto,
+  ): Promise<RAGResponseDto> {
+    // Extract API key from Authorization header
+    if (!authorization || !authorization.startsWith('Bearer ')) {
+      throw new HttpException(
+        'Missing or invalid Authorization header. Expected format: Bearer rk_...',
+        HttpStatus.UNAUTHORIZED,
+      );
+    }
+
+    const apiKey = authorization.replace('Bearer ', '');
+
+    try {
+      // Validate API key and get organization info
+      const { orgId } = await this.apiKeyService.validateApiKey(
+        tenantId,
+        apiKey,
+      );
+
+      // Execute RAG query
+      const response = await this.ragService.queryWithRAG(
+        orgId,
+        queryDto.query,
+      );
+
+      // Store query history in database
+      try {
+        const sourceDocuments = response.sources.map(
+          (source) => source.payload.documentId,
+        );
+        const contextTokens = this.estimateTokenCount(
+          response.sources.map((source) => source.payload.chunk).join(' '),
+        );
+        const answerTokens = this.estimateTokenCount(response.answer);
+
+        await this.queryHistoryService.createQueryHistory({
+          orgId,
+          userId: undefined, // No user ID for API key access
+          question: queryDto.query,
+          answer: response.answer,
+          confidence: response.confidence,
+          sourceDocuments: [...new Set(sourceDocuments)],
+          contextTokens,
+          processingTimeMs: response.processingTime,
+          totalTokensUsed: contextTokens + answerTokens,
+          ipAddress: req.ip,
+          userAgent: req.headers?.['user-agent'],
+        });
+      } catch (historyError) {
+        // Log error but don't fail the main request
+        console.error('Failed to store query history:', historyError);
+      }
+
+      return response;
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new HttpException(
         `Query processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
         HttpStatus.INTERNAL_SERVER_ERROR,

@@ -7,5 +7,6 @@ import { PrismaService } from '../../prisma/prisma.service';
   imports: [],
   controllers: [OrganizationApiKeyController],
   providers: [OrganizationApiKeyService, PrismaService],
+  exports: [OrganizationApiKeyService],
 })
 export class OrganizationApiKeyModule {}
