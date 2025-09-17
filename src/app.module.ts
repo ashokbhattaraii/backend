@@ -8,6 +8,7 @@ import { DocumentModule } from './modules/document/document.module';
 import { EmbeddingModule } from './modules/embedding/embedding.module';
 import { RAGModule } from './modules/rag/rag.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { OrganizationApiKeyModule } from './modules/organization-api-key/organization-api-key.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { AuthModule } from './modules/auth/auth.module';
       secret: process.env.JWT_SECRET,
       signOptions: { expiresIn: process.env.JWT_DURATION },
     }),
+    OrganizationApiKeyModule,
     AuthModule,
     CoreModule,
     DocumentModule,
