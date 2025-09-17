@@ -19,6 +19,7 @@ export class UserMiddleware implements NestMiddleware {
     if (
       url.startsWith('/api/v1/auth') ||
       url.startsWith('/api/docs') ||
+      url.startsWith('/api/v1/rag/query-api') ||
       url.startsWith('/api/v1/rag/health')
     ) {
       return next();

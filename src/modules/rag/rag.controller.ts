@@ -24,6 +24,7 @@ import {
 import { RAGService } from './rag.service';
 import { QueryHistoryService } from '../query-history/query-history.service';
 import { OrganizationApiKeyService } from '../organization-api-key/organization-api-key.service';
+import { PrismaService } from '../../prisma/prisma.service';
 import {
   SemanticSearchDto,
   RAGQueryDto,
@@ -50,6 +51,7 @@ export class RAGController {
     private readonly ragService: RAGService,
     private readonly queryHistoryService: QueryHistoryService,
     private readonly apiKeyService: OrganizationApiKeyService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Post('search')
@@ -204,15 +206,9 @@ export class RAGController {
 
   @Post('query-api')
   @ApiOperation({
-    summary: 'Ask questions using RAG pipeline with API key authentication',
+    summary: 'Ask questions api for widgets',
     description:
-      'Combines semantic search with AI generation to provide comprehensive answers based on document knowledge base. Uses API key for authentication instead of tenant ID.',
-  })
-  @ApiHeader({
-    name: 'Authorization',
-    description: 'API Key for authentication (format: Bearer rk_...)',
-    required: true,
-    example: 'Bearer rk_1234567890abcdef...',
+      'Combines semantic search with AI generation to provide comprehensive answers based on document knowledge base. Uses tenant ID for organization access.',
   })
   @ApiHeader({
     name: 'x-tenant-id',
@@ -220,11 +216,21 @@ export class RAGController {
     required: true,
     example: 'user-123',
   })
+  @ApiHeader({
+    name: 'x-api-key',
+    description: 'API Key for authentication (format: rk_...)',
+    required: true,
+    example: 'rk_1234567890abcdef...',
+  })
   @ApiBody({ type: RAGQueryDto })
   @ApiResponse({
     status: 200,
     description: 'AI-generated answer with source documents',
     type: RAGResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid request parameters or missing headers',
   })
   @ApiResponse({
     status: 401,
@@ -243,8 +249,8 @@ export class RAGController {
     description: 'AI service unavailable',
   })
   async queryWithRAGApiKey(
-    @Headers('authorization') authorization: string,
     @Headers('x-tenant-id') tenantId: string,
+    @Headers('x-api-key') apiKey: string,
     @Req()
     req: {
       ip?: string;
@@ -252,15 +258,21 @@ export class RAGController {
     },
     @Body() queryDto: RAGQueryDto,
   ): Promise<RAGResponseDto> {
-    // Extract API key from Authorization header
-    if (!authorization || !authorization.startsWith('Bearer ')) {
+    // Validate tenant ID
+    if (!tenantId) {
       throw new HttpException(
-        'Missing or invalid Authorization header. Expected format: Bearer rk_...',
-        HttpStatus.UNAUTHORIZED,
+        'Missing x-tenant-id header.',
+        HttpStatus.BAD_REQUEST,
       );
     }
 
-    const apiKey = authorization.replace('Bearer ', '');
+    // Validate API key
+    if (!apiKey) {
+      throw new HttpException(
+        'Missing x-api-key header.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
 
     try {
       // Validate API key and get organization info
