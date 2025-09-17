@@ -137,7 +137,7 @@ export class OrgService {
     });
     if (!org) throw new BadRequestException('Organization not found');
     if (org.isPersonal)
-      throw new ForbiddenException('Personal workspace has no members list');
+      throw new ForbiddenException('Demo workspace has no members list');
 
     // Get all members for this org
     const roles = await this.prisma.userOrganizationRole.findMany({

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DocumentStatus } from '@prisma/client';
 import { RAGService } from '../rag/rag.service';
@@ -64,12 +64,50 @@ export class DocumentService {
     return this.prisma.organization.findUnique({ where: { slug } });
   }
 
+  /**
+   * Validates document limit for personal workspaces (max 2 documents)
+   * Team workspaces have no limit
+   * @param orgId Organization ID
+   * @throws HttpException if limit is exceeded in personal workspace
+   */
+  private async validateDocumentLimit(orgId: string): Promise<void> {
+    // Get organization details to check if it's a personal workspace
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+      select: { isPersonal: true },
+    });
+
+    if (!organization) {
+      throw new HttpException('Organization not found', HttpStatus.NOT_FOUND);
+    }
+
+    // Only enforce limit for personal workspaces
+    if (organization.isPersonal) {
+      const documentCount = await this.prisma.document.count({
+        where: {
+          orgId,
+          status: { not: 'DELETED' }, // Don't count deleted documents
+        },
+      });
+
+      if (documentCount >= 2) {
+        throw new HttpException(
+          'Demo workspace is limited to 2 documents. Please upgrade to a team workspace for unlimited documents.',
+          HttpStatus.FORBIDDEN,
+        );
+      }
+    }
+  }
+
   async createDocument(
     orgId: string,
     fileName: string,
     url: string,
     driveFileId?: string,
   ) {
+    // Check if this is a personal workspace and enforce document limit
+    await this.validateDocumentLimit(orgId);
+
     return this.prisma.document.create({
       data: {
         orgId,

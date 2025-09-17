@@ -49,7 +49,7 @@ export class OrgController {
 
   @Get('my-workspaces')
   @ApiOperation({ summary: 'List all workspaces for current user' })
-  @ApiResponse({ status: 200, description: 'Personal and org workspaces.' })
+  @ApiResponse({ status: 200, description: 'Demo and org workspaces.' })
   async getMyWorkspaces(@Req() req: { user: { id: string } }) {
     return this.orgService.getUserWorkspaces(req.user.id);
   }

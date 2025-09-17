@@ -77,6 +77,10 @@ export class DocumentController {
     type: UploadResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Invalid file type or size.' })
+  @ApiResponse({
+    status: 403,
+    description: 'Demo workspace document limit exceeded (max 2 documents).',
+  })
   async uploadFile(
     @Req()
     req: {
@@ -165,6 +169,10 @@ export class DocumentController {
   @ApiCreatedResponse({
     description: 'Google Drive document registered.',
     type: UploadResponseDto,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Demo workspace document limit exceeded (max 2 documents).',
   })
   async uploadDriveFile(
     @Req() req: { body: any; organization?: { id?: string } },
