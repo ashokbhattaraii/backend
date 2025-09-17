@@ -4,7 +4,6 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 
 @Injectable()
@@ -20,23 +19,66 @@ export class OrganizationApiKeyService {
     }
     // Generate random key
     const rawKey = 'rk_' + randomBytes(32).toString('hex');
-    const keyHash = await bcrypt.hash(rawKey, 10);
     const response = await this.prisma.organizationApiKey.create({
       data: {
         orgId: org.id,
         name: name || 'default',
-        keyHash,
+        keyHash: rawKey,
         prefix: 'rk_',
         createdBy,
       },
     });
 
-    const { keyHash: _, orgId, ...safeApiKey } = response;
+    const { orgId, ...safeApiKey } = response;
 
     return {
       ...safeApiKey,
       apiKey: rawKey,
     };
+  }
+
+  async getApiKeys(tenantId: string) {
+    // Lookup organization by slug
+    const org = await this.prisma.organization.findUnique({
+      where: { slug: tenantId },
+    });
+    if (!org) {
+      throw new NotFoundException('Organization not found for provided slug');
+    }
+
+    const apiKeys = await this.prisma.organizationApiKey.findMany({
+      where: { orgId: org.id },
+      select: {
+        id: true,
+        name: true,
+        keyHash: true,
+        createdAt: true,
+        lastUsedAt: true,
+        createdBy: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    // Get user details for each API key
+    const apiKeysWithUserInfo = await Promise.all(
+      apiKeys.map(async (apiKey) => {
+        const users = await this.prisma.$queryRaw<
+          { email: string }[]
+        >`SELECT email FROM auth.users WHERE id = ${apiKey.createdBy}::uuid LIMIT 1`;
+        const user = users[0];
+
+        return {
+          id: apiKey.id,
+          name: apiKey.name,
+          apiKey: apiKey.keyHash,
+          createdAt: apiKey.createdAt,
+          lastUsedAt: apiKey.lastUsedAt,
+          createdBy: user?.email || 'Unknown User',
+        };
+      }),
+    );
+
+    return apiKeysWithUserInfo;
   }
 
   async deleteApiKey(id: string, tenantId: string) {

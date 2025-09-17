@@ -6,6 +6,7 @@ import {
   Req,
   Delete,
   Param,
+  Get,
 } from '@nestjs/common';
 import { OrganizationApiKeyService } from './organization-api-key.service';
 import { CreateApiKeyDto } from './dto';
@@ -35,6 +36,19 @@ export class OrganizationApiKeyController {
       slug: tenantId,
       createdBy: req.user.id,
     });
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all API keys for an organization' })
+  @ApiResponse({ status: 200, description: 'API keys successfully retrieved.' })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'tenant-123',
+  })
+  async getApiKeys(@Headers('x-tenant-id') tenantId: string) {
+    return this.apiKeyService.getApiKeys(tenantId);
   }
 
   @Delete(':id')
