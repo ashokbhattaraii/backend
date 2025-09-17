@@ -1,4 +1,12 @@
-import { Controller, Post, Body, Headers, Req, Delete, Param } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Body,
+  Headers,
+  Req,
+  Delete,
+  Param,
+} from '@nestjs/common';
 import { OrganizationApiKeyService } from './organization-api-key.service';
 import { CreateApiKeyDto } from './dto';
 import { ApiTags, ApiOperation, ApiHeader, ApiResponse } from '@nestjs/swagger';
@@ -11,7 +19,6 @@ export class OrganizationApiKeyController {
   @Post('create')
   @ApiOperation({ summary: 'Create a new API key for an organization' })
   @ApiResponse({ status: 201, description: 'API key successfully created.' })
-  
   @ApiHeader({
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
@@ -23,7 +30,11 @@ export class OrganizationApiKeyController {
     @Body() dto: CreateApiKeyDto,
     @Req() req: { user: { id: string } },
   ) {
-    return this.apiKeyService.createApiKey({ ...dto, slug: tenantId, createdBy: req.user.id });
+    return this.apiKeyService.createApiKey({
+      ...dto,
+      slug: tenantId,
+      createdBy: req.user.id,
+    });
   }
 
   @Delete(':id')
@@ -37,9 +48,8 @@ export class OrganizationApiKeyController {
   @ApiResponse({ status: 200, description: 'API key successfully deleted.' })
   async deleteApiKey(
     @Param('id') id: string,
-    @Headers('x-tenant-id') tenantId: string
+    @Headers('x-tenant-id') tenantId: string,
   ) {
     return this.apiKeyService.deleteApiKey(id, tenantId);
   }
 }
-

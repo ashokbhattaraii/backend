@@ -1,6 +1,9 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { CreateApiKeyDto } from './dto';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 
@@ -31,8 +34,8 @@ export class OrganizationApiKeyService {
     const { keyHash: _, orgId, ...safeApiKey } = response;
 
     return {
-       ...safeApiKey,
-      apiKey: rawKey, 
+      ...safeApiKey,
+      apiKey: rawKey,
     };
   }
 
@@ -45,7 +48,9 @@ export class OrganizationApiKeyService {
       throw new NotFoundException('API key not found');
     }
     // Lookup organization by tenantId (slug)
-    const org = await this.prisma.organization.findUnique({ where: { slug: tenantId } });
+    const org = await this.prisma.organization.findUnique({
+      where: { slug: tenantId },
+    });
     if (!org || apiKey.orgId !== org.id) {
       throw new ForbiddenException('API key does not belong to this tenant');
     }
