@@ -9,25 +9,28 @@ networks:
     external: true
 
 services:
-  # app:
-  #   build:
-  #     context: .
-  #     dockerfile: Dockerfile
-  #     target: production
-  #   ports:
-  #     - '5588:5588'
-  #   volumes:
-  #     - ./uploads:/app/uploads
-  #     - uploads_data:/app/uploads # Named volume for production
-  #   environment:
-  #     - NODE_ENV=production
-  #     - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
-  #     - UPLOADS_PATH=/app/uploads
-  #   env_file:
-  #     - .env
-  #   restart: unless-stopped
-  #   networks:
-  #     - ai-network
+  app:
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
+    #   target: production
+    image: rumsan/ai-admin-backend:latest
+    ports:
+      - '5588:5588'
+    volumes:
+      - ./uploads:/app/uploads
+      - uploads_data:/app/uploads # Named volume for production
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
+      - UPLOADS_PATH=/app/uploads
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - ai-network
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant-ai
@@ -42,6 +45,18 @@ services:
       QDRANT__SERVICE__GRPC_PORT: ${QDRANT_GRPC_PORT}
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
       QDRANT__LOG_LEVEL: INFO
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'curl -f http://host.docker.internal:${QDRANT_PORT}/healthz || exit 1',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     networks:
       - ai-network
       - rumsan
