@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { OrganizationApiKeyService } from './organization-api-key.service';
 import { OrganizationApiKeyController } from './organization-api-key.controller';
-import { PrismaService } from '../../prisma/prisma.service';
+import { PrismaModule } from '../../prisma/prisma.module';
 
 @Module({
-  imports: [],
+  imports: [PrismaModule],
   controllers: [OrganizationApiKeyController],
-  providers: [OrganizationApiKeyService, PrismaService],
+  providers: [OrganizationApiKeyService],
   exports: [OrganizationApiKeyService],
 })
 export class OrganizationApiKeyModule {}
