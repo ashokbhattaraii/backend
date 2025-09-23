@@ -49,14 +49,11 @@ services:
       - 'host.docker.internal:host-gateway'
     healthcheck:
       test:
-        [
-          'CMD-SHELL',
-          'curl -f http://host.docker.internal:${QDRANT_PORT}/healthz || exit 1',
-        ]
-      interval: 10s
+        - CMD-SHELL
+        - bash -c ':> /dev/tcp/127.0.0.1/${QDRANT_PORT}' || exit 1
+      interval: 5s
       timeout: 5s
-      retries: 5
-      start_period: 30s
+      retries: 3
     networks:
       - ai-network
       - rumsan
