@@ -102,13 +102,13 @@ model OrganizationApiKey {
 // ---------------------
 model Document {
   id          String @id @default(cuid())
-  orgId       String @db.Uuid
+  orgId       String? @db.Uuid
   fileName    String @db.VarChar(500)
   driveFileId String? @db.VarChar(255)
   url         String
   status      DocumentStatus @default(PENDING)
   createdAt   DateTime @default(now())
-  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  org         Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   @@index([orgId, status])
   @@index([driveFileId])
@@ -143,6 +143,15 @@ model QueryHistory {
   @@index([orgId, createdAt])
   @@index([userId])
   @@map("query_history")
+}
+
+// ---------------------
+// admin users
+// ---------------------
+model user_allowlist {
+  id         String   @id @default(uuid()) @db.Uuid
+  email      String   @unique
+  created_at DateTime @default(now())
 }
 
 // ---------------------

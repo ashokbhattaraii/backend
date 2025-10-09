@@ -64,9 +64,12 @@ export class EmbeddingService {
   ): Promise<void> {
     try {
       // 0. Get organization-specific embedding model
-      const embeddingModel = await this.getEmbeddingModelForOrg(orgId);
+      const effectiveOrgId = orgId || 'admin'; // "admin" collection for admin docs
+      const embeddingModel = orgId
+        ? await this.getEmbeddingModelForOrg(orgId)
+        : this.defaultEmbeddingModel;
       this.logger.log(
-        `Using embedding model: ${embeddingModel} for org: ${orgId}`,
+        `Using embedding model: ${embeddingModel} for org: ${effectiveOrgId}`,
       );
 
       // 1. Read and parse PDF
@@ -207,19 +210,20 @@ export class EmbeddingService {
             : { documentId, chunk: chunks[idx] },
         }));
 
-        // Check if collection exists, create if not
+        const collectionName = effectiveOrgId; // could be orgId or 'admin'
+
         const { collections } = await this.qdrant.getCollections();
-        const isTenantCollectionPresent: boolean = collections.some(
-          (tenant) => tenant.name === orgId,
+        const isTenantCollectionPresent = collections.some(
+          (c) => c.name === collectionName,
         );
 
         if (!isTenantCollectionPresent) {
           // Use the actual embedding dimension from the first embedding
           const vectorSize = embeddings[0]?.length || 768;
           this.logger.log(
-            `Creating collection ${orgId} with vector size ${vectorSize}`,
+            `Creating collection ${collectionName} with vector size ${vectorSize}`,
           );
-          await this.qdrant.createCollection(orgId, {
+          await this.qdrant.createCollection(collectionName, {
             vectors: {
               size: vectorSize,
               distance: 'Cosine',
@@ -227,7 +231,7 @@ export class EmbeddingService {
           });
         }
 
-        await this.qdrant.upsert(orgId, { points });
+        await this.qdrant.upsert(collectionName, { points });
         this.logger.log(
           `Successfully stored ${points.length} embeddings for document ${documentId}`,
         );

@@ -105,16 +105,15 @@ export class RAGService {
       const { embeddingModel } = await this.getOrgSpecificSettings(orgId);
 
       // 2. Generate embedding for the query using org-specific model
-      const queryEmbedding = await this.generateEmbedding(
-        query,
-        embeddingModel,
-      );
+
+      const effectiveOrgId = orgId || 'admin'; // Use 'admin' collection for admin docs
+const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
 
       // 2. Ensure collection exists and has correct dimensions
-      await this.ensureCollectionExists(orgId, queryEmbedding.length);
+      await this.ensureCollectionExists(effectiveOrgId, queryEmbedding.length);
 
       // 3. Search in Qdrant
-      const searchResult = await this.qdrant.search(orgId, {
+      const searchResult = await this.qdrant.search(effectiveOrgId, {
         vector: queryEmbedding,
         limit,
         // score_threshold: scoreThreshold,
@@ -321,21 +320,54 @@ export class RAGService {
     documentId: string,
   ): Promise<number> {
     try {
-      const result = await this.qdrant.delete(orgId, {
-        filter: {
-          must: [
-            {
-              key: 'documentId',
-              match: {
-                value: documentId,
+      const collectionName = orgId || 'admin';
+
+      // Check if collection exists before attempting delete to avoid Qdrant 404
+      try {
+        const { collections } = await this.qdrant.getCollections();
+        const isPresent = collections.some((c) => c.name === collectionName);
+        if (!isPresent) {
+          this.logger.warn(
+            `Collection ${collectionName} does not exist; nothing to delete for document ${documentId}`,
+          );
+          return 0;
+        }
+      } catch (listErr) {
+        this.logger.warn(
+          `Failed to list Qdrant collections before delete; will attempt delete and handle errors:`,
+          listErr,
+        );
+      }
+
+      // Attempt delete; treat 404/not found as successful no-op
+      let result;
+      try {
+        result = await this.qdrant.delete(collectionName, {
+          filter: {
+            must: [
+              {
+                key: 'documentId',
+                match: {
+                  value: documentId,
+                },
               },
-            },
-          ],
-        },
-      });
+            ],
+          },
+        });
+      } catch (err: any) {
+        // If collection was removed concurrently, Qdrant returns 404. Treat as success.
+        const errMsg = err?.data?.status?.error || err?.message || String(err);
+        if (err?.status === 404 || /doesn't exist/i.test(errMsg)) {
+          this.logger.warn(
+            `Qdrant collection ${collectionName} not found when deleting document ${documentId}; treating as no-op`,
+          );
+          return 0;
+        }
+        throw err;
+      }
 
       this.logger.log(
-        `Deleted vectors for document ${documentId} in collection ${orgId}`,
+        `Deleted vectors for document ${documentId} in collection ${collectionName}`,
       );
 
       return result.operation_id ? 1 : 0;

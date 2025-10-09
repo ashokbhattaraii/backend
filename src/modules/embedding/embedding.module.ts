@@ -3,9 +3,10 @@ import { EmbeddingService } from './embedding.service';
 import { EmbeddingController } from './embedding.controller';
 import { DocumentModule } from '../document/document.module';
 import { PrismaModule } from '../../prisma/prisma.module';
+import { AdminDocumentModule } from '../admin-doc/document.module';
 
 @Module({
-  imports: [DocumentModule, PrismaModule],
+  imports: [DocumentModule, AdminDocumentModule, PrismaModule],
   providers: [EmbeddingService],
   controllers: [EmbeddingController],
   exports: [EmbeddingService],
