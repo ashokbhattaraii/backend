@@ -18,7 +18,7 @@ import {
   ApiResponse,
   ApiExtraModels,
 } from '@nestjs/swagger';
-import { AdminDocumentService } from '../admin-doc/document.service';
+import { AdminDocumentService } from '../admin/document/document.service';
 
 @ApiTags('Embedding')
 @ApiExtraModels(EmbedPdfDto)

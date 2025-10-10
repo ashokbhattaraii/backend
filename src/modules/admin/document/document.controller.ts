@@ -25,7 +25,7 @@ import { join, extname } from 'path';
 import slugify from 'slugify';
 import { createWriteStream, mkdirSync } from 'fs';
 import { unlink } from 'fs/promises';
-import { RolesGuard } from '../../common/guards/role.guard';
+import { RolesGuard } from '../../../common/guards/role.guard';
 import { AdminDocumentService } from './document.service';
 
 class DocumentDto {

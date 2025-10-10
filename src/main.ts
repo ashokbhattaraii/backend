@@ -36,6 +36,9 @@ async function bootstrap() {
   const { TenantMiddleware } = await import(
     './common/middleware/tenant.middleware'
   );
+  const { AdminMiddleware } = await import(
+    './common/middleware/admin.middleware'
+  );
   const { JwtService } = await import('@nestjs/jwt');
   const { PrismaService } = await import('./prisma/prisma.service');
 
@@ -63,6 +66,7 @@ async function bootstrap() {
     .getInstance()
     .addHook('preHandler', async (req, res) => {
       await new UserMiddleware(jwtService, prisma).use(req, res, () => {});
+      await new AdminMiddleware(prisma, jwtService).use(req, res, () => {});
       await new TenantMiddleware(prisma).use(req, res, () => {});
     });
 

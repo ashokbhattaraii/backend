@@ -9,7 +9,7 @@ import { EmbeddingModule } from './modules/embedding/embedding.module';
 import { RAGModule } from './modules/rag/rag.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { OrganizationApiKeyModule } from './modules/organization-api-key/organization-api-key.module';
-import { AdminDocumentModule } from './modules/admin-doc/document.module';
+import { AdminDocumentModule } from './modules/admin/document/document.module';
 
 @Module({
   imports: [
