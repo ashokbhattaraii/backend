@@ -9,3 +9,12 @@ export class EmbedPdfDto {
   @IsString()
   documentId: string;
 }
+
+export class UnembedDocumentDto {
+  @ApiProperty({
+    example: 'doc_123',
+    description: 'Document id to remove embeddings for',
+  })
+  @IsString()
+  documentId: string;
+}

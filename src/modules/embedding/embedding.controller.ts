@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { EmbeddingService } from './embedding.service';
 import { DocumentService } from '../document/document.service';
-import { EmbedPdfDto } from './dto';
+import { EmbedPdfDto, UnembedDocumentDto } from './dto';
 import { DocumentStatus } from '@prisma/client';
 import {
   ApiTags,
@@ -21,7 +21,7 @@ import {
 import { AdminDocumentService } from '../admin/document/document.service';
 
 @ApiTags('Embedding')
-@ApiExtraModels(EmbedPdfDto)
+@ApiExtraModels(EmbedPdfDto, UnembedDocumentDto)
 @Controller('embeddings')
 export class EmbeddingController {
   constructor(
@@ -212,6 +212,90 @@ export class EmbeddingController {
       // Handle any unexpected errors
       throw new HttpException(
         'An unexpected error occurred during the embedding process',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Post('unembed')
+  @ApiOperation({ summary: 'Remove embeddings for a document from Qdrant' })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'org-123',
+  })
+  @ApiBody({ type: UnembedDocumentDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Unembed completed successfully',
+    schema: {
+      example: {
+        status: 'completed',
+        message: 'Document embeddings successfully removed',
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - Invalid document ID',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Document not found',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Internal server error during unembed process',
+  })
+  async unembedDocument(
+    @Req() req: { organization?: { id?: string } },
+    @Body() body: UnembedDocumentDto,
+  ) {
+    const orgId = req.organization?.id;
+    if (!orgId) {
+      throw new HttpException(
+        'Organization not found in request.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    try {
+      // Check if document exists
+      const document = await this.documentService.getDocumentById(
+        body.documentId,
+        orgId,
+      );
+
+      if (!document) {
+        throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
+      }
+
+      // Remove embeddings from Qdrant
+      await this.embeddingService.removeDocumentEmbeddings(
+        orgId,
+        body.documentId,
+      );
+
+      // Update document status to PENDING
+      await this.documentService.updateDocumentStatus(
+        body.documentId,
+        DocumentStatus.PENDING,
+      );
+
+      return {
+        status: 'completed',
+        message: 'The document has been removed from the knowledge base.',
+      };
+    } catch (error) {
+      // If it's already an HttpException from the service, re-throw it
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      // Handle any unexpected errors
+      throw new HttpException(
+        'An unexpected error occurred during the unembed process',
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
