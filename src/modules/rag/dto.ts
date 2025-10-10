@@ -50,6 +50,14 @@ export class SemanticSearchDto {
     typeof value === 'string' ? parseFloat(value) : value,
   )
   scoreThreshold?: number = 0.7;
+
+  @ApiPropertyOptional({
+    description: "Optional industry/collection name to search within (e.g. 'bank', 'dentist'). If omitted, tenant's default slug will be used.",
+    example: 'bank',
+  })
+  @IsOptional()
+  @IsString()
+  industry?: string;
 }
 
 export class RAGQueryDto {
@@ -78,6 +86,14 @@ export class RAGQueryDto {
     typeof value === 'string' ? parseFloat(value) : value,
   )
   temperature?: number = 0.7;
+
+  @ApiPropertyOptional({
+    description: "Optional industry/collection name to run RAG against (e.g. 'bank', 'dentist'). If omitted, tenant's default slug will be used.",
+    example: 'bank',
+  })
+  @IsOptional()
+  @IsString()
+  industry?: string;
 }
 
 export class DeleteDocumentVectorsDto {

@@ -14,16 +14,16 @@ import {
   ApiOperation,
   ApiResponse,
   ApiTags,
-  ApiHeader,
   ApiConsumes,
   ApiBody,
   ApiExtraModels,
   ApiOkResponse,
   ApiCreatedResponse,
+  ApiHeader,
 } from '@nestjs/swagger';
 import { join, extname } from 'path';
 import slugify from 'slugify';
-import { createWriteStream } from 'fs';
+import { createWriteStream, mkdirSync } from 'fs';
 import { unlink } from 'fs/promises';
 import { RolesGuard } from '../../common/guards/role.guard';
 import { AdminDocumentService } from './document.service';
@@ -66,20 +66,21 @@ export class AdminDocumentController {
       },
     },
   })
+    @ApiHeader({
+      name: 'x-industry',
+      description: 'Add Industry for categorizing the document',
+      required: true,
+      example: 'Banking',
+    })
   @ApiCreatedResponse({
     description: 'File uploaded successfully.',
     type: UploadResponseDto,
   })
   @ApiResponse({ status: 400, description: 'Invalid file type or size.' })
-  @ApiResponse({
-    status: 403,
-    description: 'Demo workspace document limit exceeded (max 2 documents).',
-  })
   async uploadFile(
     @Req()
     req: {
       file: () => Promise<FastifyMultipartFile>;
-      organization?: { id?: string };
     },
   ) {
     // Fastify file upload
@@ -108,7 +109,28 @@ export class AdminDocumentController {
       strict: true,
     });
     const slugifiedName = `${safeName}-${Date.now()}${ext}`;
-    const filePath = `uploads/admin/${slugifiedName}`;
+
+        // Determine industry: prefer provided industry field, then header x-industry, then query param, then 'misc'
+        const providedindustry =
+          (mpFile.fields && (mpFile.fields.industry as string)) ||
+          ((req as any).headers && (req as any).headers['x-industry']) ||
+          ((req as any).query && (req as any).query.industry) ||
+          undefined;
+        const rawindustry = providedindustry || 'misc';
+        const industry = slugify(rawindustry, { lower: true, strict: true });
+    
+        // Ensure uploads/<industry> directory exists
+        const destDir = join(process.cwd(), 'uploads', industry);
+        try {
+          mkdirSync(destDir, { recursive: true });
+        } catch (err) {
+          throw new HttpException(
+            'Failed to create upload directory',
+            HttpStatus.INTERNAL_SERVER_ERROR,
+          );
+        }
+    
+        const filePath = `uploads/${industry}/${slugifiedName}`;
     const absPath = join(process.cwd(), filePath);
     await new Promise((resolve, reject) => {
       const ws = createWriteStream(absPath);
@@ -117,15 +139,7 @@ export class AdminDocumentController {
       mpFile.file.on('error', reject);
     });
     // Store document record
-    // const orgId = req.organization?.id;
-    // if (!orgId) {
-    //   throw new HttpException(
-    //     'Organization not found in request.',
-    //     HttpStatus.BAD_REQUEST,
-    //   );
-    // }
     const doc = await this.documentService.createDocument(
-      // orgId,
       originalName,
       filePath,
     );
@@ -159,10 +173,6 @@ export class AdminDocumentController {
     description: 'Google Drive document registered.',
     type: UploadResponseDto,
   })
-  @ApiResponse({
-    status: 403,
-    description: 'Demo workspace document limit exceeded (max 2 documents).',
-  })
   async uploadDriveFile(
     @Req() req: { body: any; organization?: { id?: string } },
   ) {
@@ -195,12 +205,6 @@ export class AdminDocumentController {
 
   @Get()
   @ApiOperation({ summary: 'Get all files for the current workspace' })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
-    required: true,
-    example: 'org-123',
-  })
   @ApiOkResponse({
     description: 'List of files for the workspace.',
     schema: {

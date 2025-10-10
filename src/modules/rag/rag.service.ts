@@ -49,12 +49,23 @@ export class RAGService {
     });
   }
 
-  private async getOrgSpecificSettings(orgId: string): Promise<{
+  private async getOrgSpecificSettings(orgId?: string): Promise<{
     embeddingModel: string;
     chatModel: string;
     temperature: number;
     systemPrompt: string;
   }> {
+    // If no orgId is provided, return defaults without querying the DB
+    if (!orgId) {
+      return {
+        embeddingModel: 'nomic-embed-text:latest',
+        chatModel: 'llama3.1:latest',
+        systemPrompt:
+          'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful',
+        temperature: 0.7,
+      };
+    }
+
     try {
       const orgSettings = await this.prisma.orgSettings.findFirst({
         where: { orgId },
@@ -101,19 +112,25 @@ export class RAGService {
     const startTime = Date.now();
 
     try {
-      // 1. Get organization-specific models
+      // 1. Get organization-specific models (use defaults if orgId missing)
       const { embeddingModel } = await this.getOrgSpecificSettings(orgId);
 
+      // collectionName must be explicitly provided (orgId now represents collection or industry name)
+      const collectionName = orgId;
+      if (!collectionName) {
+        throw new Error(
+          'Collection name (orgId/industry) is required for semantic search',
+        );
+      }
+
       // 2. Generate embedding for the query using org-specific model
+      const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
 
-      const effectiveOrgId = orgId || 'admin'; // Use 'admin' collection for admin docs
-const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
+      // 3. Ensure collection exists and has correct dimensions
+      await this.ensureCollectionExists(collectionName, queryEmbedding.length);
 
-      // 2. Ensure collection exists and has correct dimensions
-      await this.ensureCollectionExists(effectiveOrgId, queryEmbedding.length);
-
-      // 3. Search in Qdrant
-      const searchResult = await this.qdrant.search(effectiveOrgId, {
+      // 4. Search in Qdrant
+      const searchResult = await this.qdrant.search(collectionName, {
         vector: queryEmbedding,
         limit,
         // score_threshold: scoreThreshold,
@@ -128,7 +145,7 @@ const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
 
       const processingTime = Date.now() - startTime;
       this.logger.log(
-        `Semantic search completed in ${processingTime}ms, found ${results.length} results`,
+        `Semantic search completed in ${processingTime}ms, found ${results.length} results in collection ${collectionName}`,
       );
 
       return results;
@@ -151,9 +168,13 @@ const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
     const { maxSources = 5, includeMetadata = true } = options;
 
     try {
-      // 1. Get organization-specific models
+      // 1. Get organization-specific models (use defaults if orgId missing)
       const { chatModel, systemPrompt, temperature } =
         await this.getOrgSpecificSettings(orgId);
+
+      if (!orgId) {
+        throw new Error('Collection name (orgId/industry) is required for RAG queries');
+      }
 
       // 2. Retrieve relevant documents
       const sources = await this.semanticSearch(orgId, query, maxSources);
@@ -190,7 +211,7 @@ const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
       const processingTime = Date.now() - startTime;
 
       this.logger.log(
-        `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
+        `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}% for collection ${orgId}`,
       );
 
       return {
@@ -302,6 +323,10 @@ const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
     vectorsCount: number;
     status: string;
   }> {
+    if (!orgId) {
+      throw new Error('Collection name is required');
+    }
+
     try {
       const info = await this.qdrant.getCollection(orgId);
       return {
@@ -320,7 +345,14 @@ const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
     documentId: string,
   ): Promise<number> {
     try {
-      const collectionName = orgId || 'admin';
+      const collectionName = orgId;
+
+      if (!collectionName) {
+        this.logger.warn(
+          `No collection name provided; skipping vector deletion for document ${documentId}`,
+        );
+        return 0;
+      }
 
       // Check if collection exists before attempting delete to avoid Qdrant 404
       try {
@@ -434,6 +466,10 @@ const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
     orgId: string,
     vectorSize: number,
   ): Promise<void> {
+    if (!orgId) {
+      throw new Error('Collection name is required');
+    }
+
     try {
       this.logger.warn(
         `Recreating collection ${orgId} with vector size ${vectorSize}. All existing data will be lost!`,
@@ -471,6 +507,10 @@ const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
     orgId: string,
     vectorSize: number,
   ): Promise<void> {
+    if (!orgId) {
+      throw new Error('Collection name is required to ensure collection exists');
+    }
+
     try {
       const { collections } = await this.qdrant.getCollections();
       const existingCollection = collections.find(

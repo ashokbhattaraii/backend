@@ -18,20 +18,31 @@ export class AdminDocumentService {
   
   async deleteDocument(id: string) {
     try {
-    // First, delete the vectors from Qdrant
-    const collectionName = 'admin';
-    this.logger.log(
-      `Deleting vectors for document ${id} from collection ${collectionName}`,
-    );
-    const deletedVectorCount = await this.ragService.deleteDocumentVectors(
-      collectionName,
-      id,
-    );
-    this.logger.log(
-      `Deleted ${deletedVectorCount} vectors for document ${id}`,
-    );
+      // Fetch the document to determine which collection the vectors were stored in
+      const doc = await this.prisma.document.findFirst({ where: { id, orgId: null }, select: { url: true } });
 
-    // Then delete the document from the database
+      const collectionName = (() => {
+        if (doc?.url && typeof doc.url === 'string') {
+          const parts = doc.url.split('/').filter(Boolean);
+          if (parts.length >= 2 && parts[0] === 'uploads') {
+            return parts[1];
+          }
+        }
+         throw new Error('Cannot determine collection from document URL');
+      })();
+
+      this.logger.log(
+        `Deleting vectors for document ${id} from collection ${collectionName}`,
+      );
+      const deletedVectorCount = await this.ragService.deleteDocumentVectors(
+        collectionName,
+        id,
+      );
+      this.logger.log(
+        `Deleted ${deletedVectorCount} vectors for document ${id}`,
+      );
+
+      // Then delete the document from the database
       const result = await this.prisma.document.deleteMany({
         where: { id, orgId: null },
       });
@@ -54,12 +65,12 @@ export class AdminDocumentService {
     }
   }
 
-async getAllAdminDocuments() {
-  return this.prisma.document.findMany({
-    where: { orgId: null },
-    orderBy: { createdAt: 'desc' },
-  });
-}
+  async getAllAdminDocuments() {
+    return this.prisma.document.findMany({
+      where: { orgId: null },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
 
   async createDocument(
     fileName: string,
