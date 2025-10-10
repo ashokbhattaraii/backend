@@ -10,16 +10,16 @@ networks:
 
 services:
   app:
-    # build:
-    #   context: .
-    #   dockerfile: Dockerfile
-    #   target: production
-    image: rumsan/ai-admin-backend:latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    # image: rumsan/ai-admin-backend:latest
     ports:
       - '5588:5588'
     volumes:
       - ./uploads:/app/uploads
-      - uploads_data:/app/uploads # Named volume for production
+      # - uploads_data:/app/uploads # Named volume for production
     environment:
       - NODE_ENV=production
       - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
