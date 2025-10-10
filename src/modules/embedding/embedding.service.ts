@@ -263,4 +263,65 @@ export class EmbeddingService {
       );
     }
   }
+
+  /**
+   * Remove embeddings for a specific document from Qdrant
+   * @param orgId Organization ID
+   * @param documentId Document ID to remove embeddings for
+   */
+  async removeDocumentEmbeddings(
+    orgId: string,
+    documentId: string,
+  ): Promise<void> {
+    try {
+      this.logger.log(
+        `Starting removal of embeddings for document ${documentId} in org ${orgId}`,
+      );
+
+      // Check if collection exists
+      const { collections } = await this.qdrant.getCollections();
+      const isTenantCollectionPresent: boolean = collections.some(
+        (tenant) => tenant.name === orgId,
+      );
+
+      if (!isTenantCollectionPresent) {
+        this.logger.warn(
+          `Collection ${orgId} does not exist. No embeddings to remove.`,
+        );
+        return;
+      }
+
+      // Delete points with the specific documentId from the collection
+      const deleteResult = await this.qdrant.delete(orgId, {
+        filter: {
+          must: [
+            {
+              key: 'documentId',
+              match: {
+                value: documentId,
+              },
+            },
+          ],
+        },
+      });
+
+      this.logger.log(
+        `Successfully removed embeddings for document ${documentId}. Operation ID: ${deleteResult.operation_id}`,
+      );
+    } catch (qdrantError: any) {
+      const errorMessage =
+        qdrantError instanceof Error
+          ? qdrantError.message
+          : 'Unknown vector DB error';
+      const error = new HttpException(
+        `Failed to remove embeddings from vector database: ${errorMessage}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+      this.logger.error(
+        `Qdrant removal error for document ${documentId}:`,
+        errorMessage,
+      );
+      throw error;
+    }
+  }
 }
