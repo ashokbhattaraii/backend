@@ -75,6 +75,7 @@ export class AdminDocumentService {
   async createDocument(
     fileName: string,
     url: string,
+    industry?: string,
     driveFileId?: string,
   ) {
 
@@ -84,6 +85,7 @@ export class AdminDocumentService {
         fileName,
         url,
         driveFileId,
+        industry,
         status: DocumentStatus.PENDING,
       },
     });

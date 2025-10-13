@@ -103,6 +103,7 @@ model OrganizationApiKey {
 model Document {
   id          String @id @default(cuid())
   orgId       String? @db.Uuid
+  industry    String? @db.VarChar(500)
   fileName    String @db.VarChar(500)
   driveFileId String? @db.VarChar(255)
   url         String
