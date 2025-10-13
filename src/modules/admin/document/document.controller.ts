@@ -46,7 +46,7 @@ class UploadResponseDto {
   document: DocumentDto;
 }
 
-@ApiTags('Admin Management')
+@ApiTags('Admin Document')
 @ApiExtraModels(DocumentDto, UploadResponseDto)
 @Controller('admin/docs')
 @UseGuards(RolesGuard)
@@ -233,7 +233,6 @@ async getAllAdminDocuments() {
     @Param('id') id: string,
     @Req() req: { organization?: { id?: string } },
   ) {
-    const orgId = req.organization?.id || 'admin';
     // Find the document
     const doc = await this.documentService.getDocumentById(id);
     if (!doc) {
