@@ -24,90 +24,15 @@ export class AdminEmbeddingService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Get the embedding model for a specific organization
-   * @param orgId Organization ID
-   * @returns Embedding model name
-   */
-  private async getEmbeddingModelForOrg(orgId: string): Promise<string> {
-    try {
-      const orgSettings = await this.prisma.orgSettings.findFirst({
-        where: { orgId },
-        select: { embeddingModel: true },
-      });
-
-      if (orgSettings?.embeddingModel) {
-        this.logger.debug(
-          `Using org-specific embedding model: ${orgSettings.embeddingModel}`,
-        );
-        return orgSettings.embeddingModel;
-      }
-
-      this.logger.debug(
-        `No org-specific embedding model found, using default: ${this.defaultEmbeddingModel}`,
-      );
-      return this.defaultEmbeddingModel;
-    } catch (error) {
-      this.logger.warn(
-        `Failed to fetch org settings for ${orgId}, using default embedding model:`,
-        error,
-      );
-      return this.defaultEmbeddingModel;
-    }
-  }
-
-  /**
-   * Helper to derive and sanitize industry/collection name.
-   */
-  private deriveCollectionName(filePath: string, meta?: Record<string, any>, orgId?: string): string {
-    // 1. Prefer explicit industry in meta
-    let rawindustry:
-      | undefined
-      | string = meta?.industry as unknown as string | undefined;
-
-    // 2. Else try to extract from path like uploads/<industry>/...
-    if (!rawindustry && typeof filePath === 'string') {
-      const parts = filePath.split('/').filter(Boolean);
-      if (parts.length >= 2 && parts[0] === 'uploads') {
-        rawindustry = parts[1];
-      }
-    }
-
-    // 3. Else fallback to orgId if available
-    if (!rawindustry && orgId) {
-      rawindustry = orgId;
-    }
-
-    // 4. Final fallback
-    if (!rawindustry) {
-      rawindustry = 'misc';
-    }
-
-    // Sanitize: lowercase, allow letters, numbers, hyphen and underscore
-    const sanitized = String(rawindustry)
-      .toLowerCase()
-      .replace(/[^a-z0-9-_]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .substring(0, 100);
-
-    return sanitized || 'misc';
-  }
-
   async embedPdfAndStore(
-    orgId: string,
     filePath: string,
     documentId: string,
+    industry: string,
     meta?: Record<string, any>,
   ): Promise<void> {
     try {
-      // 0. Get organization-specific embedding model
-      const effectiveOrgId = orgId; // keep orgId available but do not use it as collection name directly
-      const embeddingModel = orgId
-        ? await this.getEmbeddingModelForOrg(orgId)
-        : this.defaultEmbeddingModel;
-      this.logger.log(
-        `Using embedding model: ${embeddingModel} for org: ${effectiveOrgId}`,
-      );
+      const embeddingModel = this.defaultEmbeddingModel;
+      this.logger.log(`Using embedding model: ${embeddingModel} for org`);
 
       // 1. Read and parse PDF
       this.logger.log(`Starting PDF embedding for document ${documentId}`);
@@ -248,10 +173,7 @@ export class AdminEmbeddingService {
         }));
 
         // Derive collection name from provided meta.industry or file path (uploads/<industry>/...)
-        const collectionName = this.deriveCollectionName(filePath, meta, orgId);
-        console.log('Derived Collection Name: from admin embeding', collectionName);
-        console.log('Using Collection Name:', orgId);
-
+        const collectionName = industry;
         const { collections } = await this.qdrant.getCollections();
         const isCollectionPresent = collections.some(
           (c) => c.name === collectionName,
@@ -310,24 +232,22 @@ export class AdminEmbeddingService {
 
   /**
    * Remove embeddings for a specific document from Qdrant
-   * @param orgId Organization ID
+   * @param industry Industry
    * @param documentId Document ID to remove embeddings for
    */
   async removeDocumentEmbeddings(
-    orgId: string,
+    industry: string,
     documentId: string,
   ): Promise<void> {
     try {
-      const collectionName=orgId
+      const collectionName = industry;
       this.logger.log(
         `Starting removal of embeddings for document ${documentId} in org ${collectionName}`,
       );
 
       // Check if collection exists
       try {
-
         const { collections } = await this.qdrant.getCollections();
-        console.log('Available collections:', collections);
         const isPresent = collections.some((c) => c.name === collectionName);
         if (!isPresent) {
           this.logger.warn(

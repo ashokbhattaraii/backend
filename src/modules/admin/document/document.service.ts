@@ -1,4 +1,4 @@
-import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DocumentStatus } from '@prisma/client';
 import { RAGService } from 'src/modules/rag/rag.service';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -6,36 +6,84 @@ import { PrismaService } from 'src/prisma/prisma.service';
 @Injectable()
 export class AdminDocumentService {
   private readonly logger = new Logger(AdminDocumentService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly ragService: RAGService,
   ) {}
 
-  async getDocumentById(id: string,) {
-    return this.prisma.document.findFirst({ where: { id, orgId:null } });
+  private async collectionExists(collectionName: string): Promise<boolean> {
+    try {
+      const collections = await this.ragService.getAvailableCollections();
+      return collections.includes(collectionName);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to check if collection ${collectionName} exists: ${error}`,
+      );
+      return false;
+    }
   }
-  
+
+  async deleteDocumentVectors(
+    industry: string,
+    documentId: string,
+  ): Promise<number> {
+    try {
+      // If the collection doesn't exist, nothing to delete
+      const exists = await this.collectionExists(industry);
+      if (!exists) {
+        this.logger.log(
+          `Collection ${industry} does not exist, skipping vector deletion for document ${documentId}`,
+        );
+        return 0;
+      }
+      const result = await this.ragService.deleteDocumentVectors(
+        industry,
+        documentId,
+      );
+
+      this.logger.log(
+        `Deleted vectors for document ${documentId} in collection ${industry}`,
+      );
+
+      return result;
+    } catch (error) {
+      this.logger.error(
+        `Failed to delete vectors for document ${documentId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
+  async getDocumentById(id: string) {
+    return this.prisma.document.findFirst({ where: { id, orgId: null } });
+  }
+
   async deleteDocument(id: string) {
     try {
       // Fetch the document to determine which collection the vectors were stored in
-      const doc = await this.prisma.document.findFirst({ where: { id, orgId: null }, select: { url: true } });
+      const doc = await this.prisma.document.findFirst({
+        where: { id, orgId: null },
+      });
+      if (!doc) {
+        this.logger.warn(
+          `Document ${id} not found for admin, nothing to delete`,
+        );
+        return { count: 0 };
+      }
 
-      const collectionName = (() => {
-        if (doc?.url && typeof doc.url === 'string') {
-          const parts = doc.url.split('/').filter(Boolean);
-          if (parts.length >= 2 && parts[0] === 'uploads') {
-            return parts[1];
-          }
-        }
-         throw new Error('Cannot determine collection from document URL');
-      })();
+      if (!doc.industry) {
+        this.logger.warn(
+          `Document ${id} has no industry/collection configured, skipping vector deletion`,
+        );
+        return this.prisma.document.deleteMany({ where: { id, orgId: null } });
+      }
 
       this.logger.log(
-        `Deleting vectors for document ${id} from collection ${collectionName}`,
+        `Deleting vectors for document ${doc.id} from collection ${doc.industry}`,
       );
-      const deletedVectorCount = await this.ragService.deleteDocumentVectors(
-        collectionName,
+      const deletedVectorCount = await this.deleteDocumentVectors(
+        doc.industry,
         id,
       );
       this.logger.log(
@@ -58,7 +106,7 @@ export class AdminDocumentService {
         this.logger.warn(
           `Vector deletion failed, proceeding with database deletion: ${error.message}`,
         );
-        return this.prisma.document.deleteMany({ where: { id, orgId:null } });
+        return this.prisma.document.deleteMany({ where: { id, orgId: null } });
       }
 
       throw error;
@@ -78,7 +126,6 @@ export class AdminDocumentService {
     industry?: string,
     driveFileId?: string,
   ) {
-
     return this.prisma.document.create({
       data: {
         orgId: null,
@@ -90,6 +137,7 @@ export class AdminDocumentService {
       },
     });
   }
+
   async updateDocumentStatus(id: string, status: DocumentStatus) {
     return this.prisma.document.update({
       where: { id },
@@ -141,12 +189,8 @@ export class AdminDocumentService {
       this.logger.log(`Cleanup completed for admin`);
       return 0; // Placeholder - implement full cleanup logic as needed
     } catch (error) {
-      this.logger.error(
-        `Failed to cleanup orphaned vectors for admin:`,
-        error,
-      );
+      this.logger.error(`Failed to cleanup orphaned vectors for admin:`, error);
       throw error;
     }
   }
 }
-

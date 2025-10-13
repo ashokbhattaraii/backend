@@ -49,23 +49,12 @@ export class RAGService {
     });
   }
 
-  private async getOrgSpecificSettings(orgId?: string): Promise<{
+  private async getOrgSpecificSettings(orgId: string): Promise<{
     embeddingModel: string;
     chatModel: string;
     temperature: number;
     systemPrompt: string;
   }> {
-    // If no orgId is provided, return defaults without querying the DB
-    if (!orgId) {
-      return {
-        embeddingModel: 'nomic-embed-text:latest',
-        chatModel: 'llama3.1:latest',
-        systemPrompt:
-          'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful',
-        temperature: 0.7,
-      };
-    }
-
     try {
       const orgSettings = await this.prisma.orgSettings.findFirst({
         where: { orgId },
@@ -112,25 +101,20 @@ export class RAGService {
     const startTime = Date.now();
 
     try {
-      // 1. Get organization-specific models (use defaults if orgId missing)
+      // 1. Get organization-specific models
       const { embeddingModel } = await this.getOrgSpecificSettings(orgId);
 
-      // collectionName must be explicitly provided (orgId now represents collection or industry name)
-      const collectionName = orgId;
-      if (!collectionName) {
-        throw new Error(
-          'Collection name (orgId/industry) is required for semantic search',
-        );
-      }
-
       // 2. Generate embedding for the query using org-specific model
-      const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
+      const queryEmbedding = await this.generateEmbedding(
+        query,
+        embeddingModel,
+      );
 
-      // 3. Ensure collection exists and has correct dimensions
-      await this.ensureCollectionExists(collectionName, queryEmbedding.length);
+      // 2. Ensure collection exists and has correct dimensions
+      await this.ensureCollectionExists(orgId, queryEmbedding.length);
 
-      // 4. Search in Qdrant
-      const searchResult = await this.qdrant.search(collectionName, {
+      // 3. Search in Qdrant
+      const searchResult = await this.qdrant.search(orgId, {
         vector: queryEmbedding,
         limit,
         // score_threshold: scoreThreshold,
@@ -145,7 +129,7 @@ export class RAGService {
 
       const processingTime = Date.now() - startTime;
       this.logger.log(
-        `Semantic search completed in ${processingTime}ms, found ${results.length} results in collection ${collectionName}`,
+        `Semantic search completed in ${processingTime}ms, found ${results.length} results`,
       );
 
       return results;
@@ -168,13 +152,9 @@ export class RAGService {
     const { maxSources = 5, includeMetadata = true } = options;
 
     try {
-      // 1. Get organization-specific models (use defaults if orgId missing)
+      // 1. Get organization-specific models
       const { chatModel, systemPrompt, temperature } =
         await this.getOrgSpecificSettings(orgId);
-
-      if (!orgId) {
-        throw new Error('Collection name (orgId/industry) is required for RAG queries');
-      }
 
       // 2. Retrieve relevant documents
       const sources = await this.semanticSearch(orgId, query, maxSources);
@@ -211,7 +191,7 @@ export class RAGService {
       const processingTime = Date.now() - startTime;
 
       this.logger.log(
-        `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}% for collection ${orgId}`,
+        `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
       );
 
       return {
@@ -323,10 +303,6 @@ export class RAGService {
     vectorsCount: number;
     status: string;
   }> {
-    if (!orgId) {
-      throw new Error('Collection name is required');
-    }
-
     try {
       const info = await this.qdrant.getCollection(orgId);
       return {
@@ -345,61 +321,21 @@ export class RAGService {
     documentId: string,
   ): Promise<number> {
     try {
-      const collectionName = orgId;
-
-      if (!collectionName) {
-        this.logger.warn(
-          `No collection name provided; skipping vector deletion for document ${documentId}`,
-        );
-        return 0;
-      }
-
-      // Check if collection exists before attempting delete to avoid Qdrant 404
-      try {
-        const { collections } = await this.qdrant.getCollections();
-        const isPresent = collections.some((c) => c.name === collectionName);
-        if (!isPresent) {
-          this.logger.warn(
-            `Collection ${collectionName} does not exist; nothing to delete for document ${documentId}`,
-          );
-          return 0;
-        }
-      } catch (listErr) {
-        this.logger.warn(
-          `Failed to list Qdrant collections before delete; will attempt delete and handle errors:`,
-          listErr,
-        );
-      }
-
-      // Attempt delete; treat 404/not found as successful no-op
-      let result;
-      try {
-        result = await this.qdrant.delete(collectionName, {
-          filter: {
-            must: [
-              {
-                key: 'documentId',
-                match: {
-                  value: documentId,
-                },
+      const result = await this.qdrant.delete(orgId, {
+        filter: {
+          must: [
+            {
+              key: 'documentId',
+              match: {
+                value: documentId,
               },
-            ],
-          },
-        });
-      } catch (err: any) {
-        // If collection was removed concurrently, Qdrant returns 404. Treat as success.
-        const errMsg = err?.data?.status?.error || err?.message || String(err);
-        if (err?.status === 404 || /doesn't exist/i.test(errMsg)) {
-          this.logger.warn(
-            `Qdrant collection ${collectionName} not found when deleting document ${documentId}; treating as no-op`,
-          );
-          return 0;
-        }
-        throw err;
-      }
+            },
+          ],
+        },
+      });
 
       this.logger.log(
-        `Deleted vectors for document ${documentId} in collection ${collectionName}`,
+        `Deleted vectors for document ${documentId} in collection ${orgId}`,
       );
 
       return result.operation_id ? 1 : 0;
@@ -466,10 +402,6 @@ export class RAGService {
     orgId: string,
     vectorSize: number,
   ): Promise<void> {
-    if (!orgId) {
-      throw new Error('Collection name is required');
-    }
-
     try {
       this.logger.warn(
         `Recreating collection ${orgId} with vector size ${vectorSize}. All existing data will be lost!`,
@@ -507,10 +439,6 @@ export class RAGService {
     orgId: string,
     vectorSize: number,
   ): Promise<void> {
-    if (!orgId) {
-      throw new Error('Collection name is required to ensure collection exists');
-    }
-
     try {
       const { collections } = await this.qdrant.getCollections();
       const existingCollection = collections.find(

@@ -118,6 +118,7 @@ export class DocumentService {
       },
     });
   }
+
   async updateDocumentStatus(id: string, status: DocumentStatus) {
     return this.prisma.document.update({
       where: { id },

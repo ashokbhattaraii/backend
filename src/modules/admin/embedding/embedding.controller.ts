@@ -2,7 +2,6 @@ import {
   Controller,
   Post,
   Body,
-  Req,
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
@@ -13,7 +12,6 @@ import { DocumentStatus } from '@prisma/client';
 import {
   ApiTags,
   ApiOperation,
-  ApiHeader,
   ApiBody,
   ApiResponse,
   ApiExtraModels,
@@ -28,10 +26,8 @@ export class AdminEmbeddingController {
     private readonly adminDocumentService: AdminDocumentService,
   ) {}
 
-
-    @Post()
+  @Post()
   @ApiOperation({ summary: 'Embed a PDF and store its embeddings in Qdrant' })
-
   @ApiResponse({
     status: 200,
     description: 'Embedding completed',
@@ -53,21 +49,11 @@ export class AdminEmbeddingController {
     status: 503,
     description: 'Embedding service unavailable - Check Ollama service',
   })
-  async embedPdfAdmin(
-    @Req() req: { organization?: { id?: string } },
-    @Body() body: EmbedPdfDto,
-  ) {
-    const orgId = req.organization?.id || 'admin';
-
+  async embedPdfAdmin(@Body() body: EmbedPdfDto) {
     try {
-        console.log('[Controller] Fetching document from DocumentService', body.documentId);
-
       const document = await this.adminDocumentService.getDocumentById(
         body.documentId,
       );
-        console.log('[Controller] Document fetched:', document);
-
-
       if (!document || !document.url) {
         throw new HttpException(
           'Document not found or missing file path.',
@@ -75,7 +61,7 @@ export class AdminEmbeddingController {
         );
       }
 
-      const { url } = document;
+      const { url, industry } = document;
       if (typeof url !== 'string') {
         throw new HttpException(
           'Document URL is invalid.',
@@ -86,21 +72,16 @@ export class AdminEmbeddingController {
       const meta = {
         fileName: document.fileName,
       };
-
       await this.embeddingService.embedPdfAndStore(
-        orgId,
         url,
         body.documentId,
+        industry!,
         meta,
       );
-      console.log('[Controller] Successfully called embedPdfAndStore');
-
       await this.adminDocumentService.updateDocumentStatus(
         body.documentId,
         DocumentStatus.PROCESSED,
       );
-        console.log('[Controller] Document status updated');
-
       return {
         status: 'completed',
         message: 'Document successfully embedded and stored',
@@ -121,7 +102,6 @@ export class AdminEmbeddingController {
 
   @Post('unembed')
   @ApiOperation({ summary: 'Remove embeddings for a document from Qdrant' })
-
   @ApiBody({ type: UnembedDocumentDto })
   @ApiResponse({
     status: 200,
@@ -145,39 +125,32 @@ export class AdminEmbeddingController {
     status: 500,
     description: 'Internal server error during unembed process',
   })
-  async unembedDocument(
-    @Req() req: { organization?: { id?: string } },
-    @Body() body: UnembedDocumentDto,
-  ) {
-    const orgId = req.organization?.id || 'admin';
-    console.log('[Controller] Unembed request for document:', orgId);
-
+  async unembedDocument(@Body() body: UnembedDocumentDto) {
     try {
       // Check if document exists
       const document = await this.adminDocumentService.getDocumentById(
         body.documentId,
       );
-      console.log('[Controller] Document fetched for unembed:', document);
-
       if (!document) {
         throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
       }
-
       // Remove embeddings from Qdrant
       await this.embeddingService.removeDocumentEmbeddings(
-        orgId,
+        document.industry!,
         body.documentId,
       );
-
-      console.log(`[Controller] About to unembed document: ${body.documentId} for org: ${orgId}`);
-
-try {
-  await this.embeddingService.removeDocumentEmbeddings(orgId, body.documentId);
-  console.log(`[Controller] Successfully unembedded document: ${body.documentId}`);
-} catch (error) {
-  console.error(`[Controller] Failed to unembed document: ${body.documentId}`, error);
-  throw error; // re-throw to keep the original behavior
-}
+      try {
+        await this.embeddingService.removeDocumentEmbeddings(
+          document.industry!,
+          body.documentId,
+        );
+      } catch (error) {
+        console.error(
+          `[Controller] Failed to unembed document: ${body.documentId}`,
+          error,
+        );
+        throw error; // re-throw to keep the original behavior
+      }
 
       // Update document status to PENDING
       await this.adminDocumentService.updateDocumentStatus(

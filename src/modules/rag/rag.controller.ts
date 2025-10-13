@@ -81,14 +81,13 @@ export class RAGController {
     description: 'Organization not found or collection does not exist',
   })
   async semanticSearch(
-    @Req() req: { organization?: { id?: string; slug?: string } },
+    @Req() req: { organization?: { id?: string } },
     @Body() searchDto: SemanticSearchDto,
   ) {
-    // Prefer explicit industry, otherwise use tenant slug
-    const collectionName = searchDto.industry || req.organization?.slug;
-    if (!collectionName) {
+    const orgId = req.organization?.id;
+    if (!orgId) {
       throw new HttpException(
-        'Collection name (industry or tenant slug) is required.',
+        'Organization not found in request.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -96,7 +95,7 @@ export class RAGController {
     const startTime = Date.now();
     try {
       const results = await this.ragService.semanticSearch(
-        collectionName,
+        orgId,
         searchDto.query,
         searchDto.limit,
       );
@@ -147,7 +146,7 @@ export class RAGController {
   async queryWithRAG(
     @Req()
     req: {
-      organization?: { id?: string; slug?: string };
+      organization?: { id?: string };
       user?: { id?: string };
       ip?: string;
       headers?: { 'user-agent'?: string };
@@ -162,18 +161,9 @@ export class RAGController {
       );
     }
 
-    // Use provided industry (collection) if present, otherwise tenant slug
-    const collectionName = queryDto.industry || req.organization?.slug;
-    if (!collectionName) {
-      throw new HttpException(
-        'Collection name (industry or tenant slug) is required for RAG queries',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
     try {
       const response = await this.ragService.queryWithRAG(
-        collectionName,
+        orgId,
         queryDto.query,
       );
 
@@ -291,12 +281,9 @@ export class RAGController {
         apiKey,
       );
 
-      // Use explicit industry if provided, otherwise tenantId (slug) as collection
-      const collectionName = queryDto.industry || tenantId;
-
       // Execute RAG query
       const response = await this.ragService.queryWithRAG(
-        collectionName,
+        orgId,
         queryDto.query,
       );
 

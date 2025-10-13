@@ -46,15 +46,10 @@ export class UserMiddleware implements NestMiddleware {
       >`SELECT id, email FROM auth.users WHERE email = ${payload.email} LIMIT 1`;
       const user = users[0];
       if (!user) throw new UnauthorizedException('User not found in Supabase');
-
-      // Attach basic user info (no allowlist/admin checks here)
       req.user = { id: user.id, email: user.email } as {
         id: string;
         email: string;
-        isAllowlisted?: boolean;
-        effectiveOrgId?: string | null;
       };
-
       next();
     } catch {
       throw new UnauthorizedException('Invalid access token');

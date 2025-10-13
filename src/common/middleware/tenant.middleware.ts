@@ -10,7 +10,7 @@ export class TenantMiddleware implements NestMiddleware {
   constructor(private prisma: PrismaService) {}
 
   async use(req: any, res: any, next: () => void) {
-    // Skip tenant check for auth routes, docs, and org creation
+    // Skip tenant check for auth routes, docs, admin and org creation
     const url = req.url || '';
     if (
       url.startsWith('/api/v1/auth') ||
