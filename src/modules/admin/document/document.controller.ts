@@ -46,7 +46,7 @@ class UploadResponseDto {
   document: DocumentDto;
 }
 
-@ApiTags('Document')
+@ApiTags('Admin Management')
 @ApiExtraModels(DocumentDto, UploadResponseDto)
 @Controller('admin/docs')
 @UseGuards(RolesGuard)
