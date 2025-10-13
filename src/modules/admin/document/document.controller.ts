@@ -34,6 +34,7 @@ class DocumentDto {
   fileName: string;
   url: string;
   driveFileId?: string;
+  industry?: string
   status: string;
   createdAt: Date;
   updatedAt: Date;
@@ -46,7 +47,7 @@ class UploadResponseDto {
   document: DocumentDto;
 }
 
-@ApiTags('Admin Management')
+@ApiTags('Admin Document')
 @ApiExtraModels(DocumentDto, UploadResponseDto)
 @Controller('admin/docs')
 @UseGuards(RolesGuard)
@@ -142,6 +143,7 @@ export class AdminDocumentController {
     const doc = await this.documentService.createDocument(
       originalName,
       filePath,
+      industry,
     );
     return {
       message: 'File uploaded successfully',
@@ -164,6 +166,7 @@ export class AdminDocumentController {
           example:
             'https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/view?usp=sharing',
         },
+        industry: { type: 'string', example: 'dentistry' },
       },
       required: ['fileName', 'driveFileId', 'url'],
     },
@@ -190,9 +193,14 @@ export class AdminDocumentController {
         HttpStatus.BAD_REQUEST,
       );
     }
+    // Accept industry from request body or x-industry header (optional)
+    const providedIndustry = req.body?.industry || (req as any).headers?.['x-industry'];
+    const rawindustry = providedIndustry || 'misc';
+    const industry = slugify(rawindustry, { lower: true, strict: true });
     const doc = await this.documentService.createDocument(
       fileName,
       url,
+      industry,
       driveFileId,
     );
     return {
@@ -233,7 +241,6 @@ async getAllAdminDocuments() {
     @Param('id') id: string,
     @Req() req: { organization?: { id?: string } },
   ) {
-    const orgId = req.organization?.id || 'admin';
     // Find the document
     const doc = await this.documentService.getDocumentById(id);
     if (!doc) {

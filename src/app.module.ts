@@ -10,6 +10,7 @@ import { RAGModule } from './modules/rag/rag.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { OrganizationApiKeyModule } from './modules/organization-api-key/organization-api-key.module';
 import { AdminDocumentModule } from './modules/admin/document/document.module';
+import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { AdminDocumentModule } from './modules/admin/document/document.module';
     CoreModule,
     AdminDocumentModule,
     DocumentModule,
+    AdminEmbeddingModule,
     EmbeddingModule,
     RAGModule,
     OrgModule,
