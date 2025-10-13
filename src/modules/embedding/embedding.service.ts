@@ -56,43 +56,6 @@ export class EmbeddingService {
     }
   }
 
-  /**
-   * Helper to derive and sanitize industry/collection name.
-   */
-  private deriveCollectionName(filePath: string, meta?: Record<string, any>, orgId?: string): string {
-    // 1. Prefer explicit industry in meta
-    let rawindustry:
-      | undefined
-      | string = meta?.industry as unknown as string | undefined;
-
-    // 2. Else try to extract from path like uploads/<industry>/...
-    if (!rawindustry && typeof filePath === 'string') {
-      const parts = filePath.split('/').filter(Boolean);
-      if (parts.length >= 2 && parts[0] === 'uploads') {
-        rawindustry = parts[1];
-      }
-    }
-
-    // 3. Else fallback to orgId if available
-    if (!rawindustry && orgId) {
-      rawindustry = orgId;
-    }
-
-    // 4. Final fallback
-    if (!rawindustry) {
-      rawindustry = 'misc';
-    }
-
-    // Sanitize: lowercase, allow letters, numbers, hyphen and underscore
-    const sanitized = String(rawindustry)
-      .toLowerCase()
-      .replace(/[^a-z0-9-_]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .substring(0, 100);
-
-    return sanitized || 'misc';
-  }
-
   async embedPdfAndStore(
     orgId: string,
     filePath: string,
@@ -101,12 +64,9 @@ export class EmbeddingService {
   ): Promise<void> {
     try {
       // 0. Get organization-specific embedding model
-      const effectiveOrgId = orgId; // keep orgId available but do not use it as collection name directly
-      const embeddingModel = orgId
-        ? await this.getEmbeddingModelForOrg(orgId)
-        : this.defaultEmbeddingModel;
+      const embeddingModel = await this.getEmbeddingModelForOrg(orgId);
       this.logger.log(
-        `Using embedding model: ${embeddingModel} for org: ${effectiveOrgId}`,
+        `Using embedding model: ${embeddingModel} for org: ${orgId}`,
       );
 
       // 1. Read and parse PDF
@@ -247,21 +207,19 @@ export class EmbeddingService {
             : { documentId, chunk: chunks[idx] },
         }));
 
-        // Derive collection name from provided meta.industry or file path (uploads/<industry>/...)
-        const collectionName = this.deriveCollectionName(filePath, meta, orgId);
-
+        // Check if collection exists, create if not
         const { collections } = await this.qdrant.getCollections();
-        const isTenantCollectionPresent = collections.some(
-          (c) => c.name === collectionName,
+        const isTenantCollectionPresent: boolean = collections.some(
+          (tenant) => tenant.name === orgId,
         );
 
         if (!isTenantCollectionPresent) {
           // Use the actual embedding dimension from the first embedding
           const vectorSize = embeddings[0]?.length || 768;
           this.logger.log(
-            `Creating collection ${collectionName} with vector size ${vectorSize}`,
+            `Creating collection ${orgId} with vector size ${vectorSize}`,
           );
-          await this.qdrant.createCollection(collectionName, {
+          await this.qdrant.createCollection(orgId, {
             vectors: {
               size: vectorSize,
               distance: 'Cosine',
@@ -269,7 +227,7 @@ export class EmbeddingService {
           });
         }
 
-        await this.qdrant.upsert(collectionName, { points });
+        await this.qdrant.upsert(orgId, { points });
         this.logger.log(
           `Successfully stored ${points.length} embeddings for document ${documentId}`,
         );
