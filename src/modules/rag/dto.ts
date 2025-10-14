@@ -184,7 +184,7 @@ export class SemanticSearchResponseDto {
 
 export class CollectionInfoDto {
   @ApiProperty({
-    description: 'Collection name (organization ID)',
+    description: 'Collection name (workspace ID)',
     example: 'org_123',
   })
   name: string;

@@ -64,7 +64,7 @@ export class RAGController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiBody({ type: SemanticSearchDto })
   @ApiResponse({
@@ -81,11 +81,11 @@ export class RAGController {
     description: 'Organization not found or collection does not exist',
   })
   async semanticSearch(
-    @Req() req: { organization?: { id?: string } },
+    @Req() req: { workspace?: { id?: string } },
     @Body() searchDto: SemanticSearchDto,
   ) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
         'Organization not found in request.',
         HttpStatus.BAD_REQUEST,
@@ -95,7 +95,7 @@ export class RAGController {
     const startTime = Date.now();
     try {
       const results = await this.ragService.semanticSearch(
-        orgId,
+        workspaceId,
         searchDto.query,
         searchDto.limit,
       );
@@ -123,7 +123,7 @@ export class RAGController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiBody({ type: RAGQueryDto })
   @ApiResponse({
@@ -146,15 +146,15 @@ export class RAGController {
   async queryWithRAG(
     @Req()
     req: {
-      organization?: { id?: string };
+      workspace?: { id?: string };
       user?: { id?: string };
       ip?: string;
       headers?: { 'user-agent'?: string };
     },
     @Body() queryDto: RAGQueryDto,
   ): Promise<RAGResponseDto> {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
         'Organization not found in request.',
         HttpStatus.BAD_REQUEST,
@@ -163,7 +163,7 @@ export class RAGController {
 
     try {
       const response = await this.ragService.queryWithRAG(
-        orgId,
+        workspaceId,
         queryDto.query,
       );
 
@@ -178,7 +178,7 @@ export class RAGController {
         const answerTokens = this.estimateTokenCount(response.answer);
 
         await this.queryHistoryService.createQueryHistory({
-          orgId,
+          workspaceId,
           userId: req.user?.id,
           question: queryDto.query,
           answer: response.answer,
@@ -208,7 +208,7 @@ export class RAGController {
   @ApiOperation({
     summary: 'Ask questions api for widgets',
     description:
-      'Combines semantic search with AI generation to provide comprehensive answers based on document knowledge base. Uses tenant ID for organization access.',
+      'Combines semantic search with AI generation to provide comprehensive answers based on document knowledge base. Uses tenant ID for workspace access.',
   })
   @ApiHeader({
     name: 'x-tenant-id',
@@ -275,15 +275,15 @@ export class RAGController {
     }
 
     try {
-      // Validate API key and get organization info
-      const { orgId } = await this.apiKeyService.validateApiKey(
+      // Validate API key and get workspace info
+      const { workspaceId } = await this.apiKeyService.validateApiKey(
         tenantId,
         apiKey,
       );
 
       // Execute RAG query
       const response = await this.ragService.queryWithRAG(
-        orgId,
+        workspaceId,
         queryDto.query,
       );
 
@@ -298,7 +298,7 @@ export class RAGController {
         const answerTokens = this.estimateTokenCount(response.answer);
 
         await this.queryHistoryService.createQueryHistory({
-          orgId,
+          workspaceId,
           userId: undefined, // No user ID for API key access
           question: queryDto.query,
           answer: response.answer,
@@ -341,13 +341,13 @@ export class RAGController {
   @ApiOperation({
     summary: 'List available document collections',
     description:
-      'Returns all available collections (organizations) in the vector database.',
+      'Returns all available collections (workspaces) in the vector database.',
   })
   @ApiHeader({
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiResponse({
     status: 200,
@@ -375,16 +375,22 @@ export class RAGController {
     }
   }
 
-  @Get('collections/:orgId/info')
+  @Get('collections/:workspaceId/info')
   @ApiOperation({
     summary: 'Get collection information',
     description:
       'Returns detailed information about a specific collection including vector count.',
   })
+    @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'workspace-123',
+  })
   @ApiParam({
-    name: 'orgId',
-    description: 'Organization ID (collection name)',
-    example: 'org-123',
+    name: 'workspaceId',
+    description: 'Workspace ID (collection name)',
+    example: 'workspace-123',
   })
   @ApiResponse({
     status: 200,
@@ -395,9 +401,9 @@ export class RAGController {
     status: 404,
     description: 'Collection not found',
   })
-  async getCollectionInfo(@Param('orgId') orgId: string) {
+  async getCollectionInfo(@Param('workspaceId') workspaceId: string) {
     try {
-      const info = await this.ragService.getCollectionInfo(orgId);
+      const info = await this.ragService.getCollectionInfo(workspaceId);
       return info;
     } catch (error) {
       throw new HttpException(
@@ -417,7 +423,7 @@ export class RAGController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiParam({
     name: 'documentId',
@@ -441,14 +447,14 @@ export class RAGController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Document or organization not found',
+    description: 'Document or workspace not found',
   })
   async deleteDocumentVectors(
-    @Req() req: { organization?: { id?: string } },
+    @Req() req: { workspace?: { id?: string } },
     @Param('documentId') documentId: string,
   ) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
         'Organization not found in request.',
         HttpStatus.BAD_REQUEST,
@@ -457,7 +463,7 @@ export class RAGController {
 
     try {
       const deletedCount = await this.ragService.deleteDocumentVectors(
-        orgId,
+        workspaceId,
         documentId,
       );
       return {
@@ -496,16 +502,22 @@ export class RAGController {
 
   // Additional endpoints for advanced functionality
 
-  @Get('collections/:orgId/stats')
+  @Get('collections/:workspaceId/stats')
   @ApiOperation({
     summary: 'Get collection statistics',
     description:
       'Returns detailed statistics about documents and vectors in a collection.',
   })
+    @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'workspace-123',
+  })
   @ApiParam({
-    name: 'orgId',
-    description: 'Organization ID (collection name)',
-    example: 'org-123',
+    name: 'workspaceId',
+    description: 'Workspace ID (collection name)',
+    example: 'workspace-123',
   })
   @ApiQuery({
     name: 'includeDocuments',
@@ -529,13 +541,13 @@ export class RAGController {
     },
   })
   async getCollectionStats(
-    @Param('orgId') orgId: string,
+    @Param('workspaceId') workspaceId: string,
     @Query('includeDocuments') includeDocuments: boolean = false,
   ) {
     try {
       // This is a placeholder for advanced statistics
       // You can extend the RAGService to include these methods
-      const info = await this.ragService.getCollectionInfo(orgId);
+      const info = await this.ragService.getCollectionInfo(workspaceId);
 
       const stats = {
         totalVectors: info.vectorsCount,

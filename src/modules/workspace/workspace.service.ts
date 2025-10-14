@@ -12,11 +12,11 @@ export class WorkspaceService {
 
   async getUserWorkspaces(userId: string) {
     // Personal workspace
-    const personal = await this.prisma.organization.findFirst({
+    const personal = await this.prisma.workspace.findFirst({
       where: { isPersonal: true, ownerId: userId },
     });
     // Team workspaces
-    const teams = await this.prisma.organization.findMany({
+    const teams = await this.prisma.workspace.findMany({
       where: {
         isPersonal: false,
         users: { some: { userId } },
@@ -31,8 +31,8 @@ export class WorkspaceService {
   async createWorkspace(name: string, description: string, ownerId: string) {
     // Generate a slug for the team workspace
     const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
-    // Create the organization first
-    const org = await this.prisma.organization.create({
+    // Create the workspace first
+    const workspace = await this.prisma.workspace.create({
       data: {
         name,
         description,
@@ -44,7 +44,7 @@ export class WorkspaceService {
     // Add the owner as ADMIN in userOrganizationRole
     await this.prisma.userOrganizationRole.create({
       data: {
-        orgId: org.id,
+        workspaceId: workspace.id,
         userId: ownerId,
         role: UserRole.OWNER,
       },
@@ -53,34 +53,34 @@ export class WorkspaceService {
     // Create default OrgSettings
     await this.prisma.orgSettings.create({
       data: {
-        orgId: org.id,
+        workspaceId: workspace.id,
       },
     });
-    return org;
+    return workspace;
   }
 
   async addUser(
-    orgId: string,
+    workspaceId: string,
     inviterId: string,
     dto: { email: string; role: 'owner' | 'admin' | 'member' | 'viewer' },
   ) {
     // 1. Fetch org and inviter's membership/role
-    const org = await this.prisma.organization.findUnique({
-      where: { id: orgId },
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
     });
-    if (!org) throw new BadRequestException('Organization not found');
-    if (org.isPersonal)
+    if (!workspace) throw new BadRequestException('Organization not found');
+    if (workspace.isPersonal)
       throw new ForbiddenException(
         'Cannot add members to a personal workspace',
       );
 
     // OWNER-only check
     const inviterRole = await this.prisma.userOrganizationRole.findFirst({
-      where: { orgId, userId: inviterId },
+      where: { workspaceId, userId: inviterId },
     });
     if (!inviterRole || inviterRole.role.toLowerCase() !== 'owner') {
       throw new ForbiddenException(
-        'Only OWNER can add members to this organization.',
+        'Only OWNER can add members to this workspace.',
       );
     }
 
@@ -96,44 +96,44 @@ export class WorkspaceService {
     // 3. Prevent duplicate membership
     const existingMembership = await this.prisma.userOrganizationRole.findFirst(
       {
-        where: { orgId, userId: user.id },
+        where: { workspaceId, userId: user.id },
       },
     );
     if (existingMembership) {
       throw new BadRequestException(
-        'User is already a member of this organization',
+        'User is already a member of this workspace.',
       );
     }
 
-    // 4. Add user to org
+    // 4. Add user to workspace
     return this.prisma.userOrganizationRole.create({
       data: {
-        orgId,
+        workspaceId,
         userId: user.id,
         role: dto.role.toUpperCase() as UserRole,
       },
     });
   }
 
-  async getOrgSetting(orgId: string) {
+  async getOrgSetting(workspaceId: string) {
     // Only allow for non-personal orgs
-    const org = await this.prisma.organization.findUnique({
-      where: { id: orgId },
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
     });
-    if (!org) throw new BadRequestException('Organization not found');
+    if (!workspace) throw new BadRequestException('Workspace not found');
     return this.prisma.orgSettings.findUnique({
-      where: { orgId },
+      where: { workspaceId },
       omit: {
         id: true,
-        orgId: true,
+        workspaceId: true,
       },
     });
   }
 
-  async getOrgMembers(orgId: string) {
+  async getOrgMembers(workspaceId: string) {
     // Only allow for non-personal orgs
-    const org = await this.prisma.organization.findUnique({
-      where: { id: orgId },
+    const org = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
     });
     if (!org) throw new BadRequestException('Organization not found');
     if (org.isPersonal)
@@ -141,7 +141,7 @@ export class WorkspaceService {
 
     // Get all members for this org
     const roles = await this.prisma.userOrganizationRole.findMany({
-      where: { orgId },
+      where: { workspaceId },
     });
 
     if (roles.length === 0) return [];
@@ -162,25 +162,25 @@ export class WorkspaceService {
     }));
   }
 
-  async setSystemPrompt(orgId: string, systemPrompt: string) {
+  async setSystemPrompt(workspaceId: string, systemPrompt: string) {
     return this.prisma.orgSettings.update({
-      where: { orgId },
+      where: { workspaceId },
       data: { systemPrompt },
     });
   }
 
   async setModel(
-    orgId: string,
+    workspaceId: string,
     embeddingModel: string,
     llmModel: string,
     temperature: number,
   ) {
     return this.prisma.orgSettings.update({
-      where: { orgId },
+      where: { workspaceId },
       data: { embeddingModel, llmModel, temperature },
       omit: {
         id: true,
-        orgId: true,
+        workspaceId: true,
       },
     });
   }

@@ -12,18 +12,18 @@ export class DocumentService {
     private readonly ragService: RAGService,
   ) {}
 
-  async getDocumentById(id: string, orgId: string) {
-    return this.prisma.document.findFirst({ where: { id, orgId } });
+  async getDocumentById(id: string, workspaceId: string) {
+    return this.prisma.document.findFirst({ where: { id, workspaceId } });
   }
 
-  async deleteDocument(id: string, orgId: string) {
+  async deleteDocument(id: string, workspaceId: string) {
     try {
       // First, delete the vectors from Qdrant
       this.logger.log(
-        `Deleting vectors for document ${id} from collection ${orgId}`,
+        `Deleting vectors for document ${id} from collection ${workspaceId}`,
       );
       const deletedVectorCount = await this.ragService.deleteDocumentVectors(
-        orgId,
+        workspaceId,
         id,
       );
       this.logger.log(
@@ -32,7 +32,7 @@ export class DocumentService {
 
       // Then delete the document from the database
       const result = await this.prisma.document.deleteMany({
-        where: { id, orgId },
+        where: { id, workspaceId },
       });
       this.logger.log(`Deleted document ${id} from database`);
 
@@ -46,46 +46,46 @@ export class DocumentService {
         this.logger.warn(
           `Vector deletion failed, proceeding with database deletion: ${error.message}`,
         );
-        return this.prisma.document.deleteMany({ where: { id, orgId } });
+        return this.prisma.document.deleteMany({ where: { id, workspaceId } });
       }
 
       throw error;
     }
   }
 
-  async getDocumentsByOrg(orgId: string) {
+  async getDocumentsByOrg(workspaceId: string) {
     return this.prisma.document.findMany({
-      where: { orgId },
+      where: { workspaceId },
       orderBy: { createdAt: 'desc' },
     });
   }
 
   async getOrgBySlug(slug: string) {
-    return this.prisma.organization.findUnique({ where: { slug } });
+    return this.prisma.workspace.findUnique({ where: { slug } });
   }
 
   /**
    * Validates document limit for personal workspaces (max 2 documents)
    * Team workspaces have no limit
-   * @param orgId Organization ID
+   * @param workspaceId Workspace ID
    * @throws HttpException if limit is exceeded in personal workspace
    */
-  private async validateDocumentLimit(orgId: string): Promise<void> {
-    // Get organization details to check if it's a personal workspace
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: orgId },
+  private async validateDocumentLimit(workspaceId: string): Promise<void> {
+    // Get workspace details to check if it's a personal workspace
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
       select: { isPersonal: true },
     });
 
-    if (!organization) {
-      throw new HttpException('Organization not found', HttpStatus.NOT_FOUND);
+    if (!workspace) {
+      throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
     }
 
     // Only enforce limit for personal workspaces
-    if (organization.isPersonal) {
+    if (workspace.isPersonal) {
       const documentCount = await this.prisma.document.count({
         where: {
-          orgId,
+          workspaceId,
           status: { not: 'DELETED' }, // Don't count deleted documents
         },
       });
@@ -100,17 +100,17 @@ export class DocumentService {
   }
 
   async createDocument(
-    orgId: string,
+    workspaceId: string,
     fileName: string,
     url: string,
     driveFileId?: string,
   ) {
     // Check if this is a personal workspace and enforce document limit
-    await this.validateDocumentLimit(orgId);
+    await this.validateDocumentLimit(workspaceId);
 
     return this.prisma.document.create({
       data: {
-        orgId,
+        workspaceId,
         fileName,
         url,
         driveFileId,
@@ -129,16 +129,16 @@ export class DocumentService {
   /**
    * Cleanup orphaned vectors in Qdrant that don't have corresponding documents in database
    * This is useful for maintenance and data consistency
-   * @param orgId Organization ID
+   * @param workspaceId Workspace ID
    * @returns Number of cleaned up vectors
    */
-  async cleanupOrphanedVectors(orgId: string): Promise<number> {
+  async cleanupOrphanedVectors(workspaceId: string): Promise<number> {
     try {
-      this.logger.log(`Starting cleanup of orphaned vectors for org ${orgId}`);
+      this.logger.log(`Starting cleanup of orphaned vectors for org ${workspaceId}`);
 
       // Get all document IDs from database for this org
       const documents = await this.prisma.document.findMany({
-        where: { orgId },
+        where: { workspaceId },
         select: { id: true },
       });
       const validDocumentIds = new Set(documents.map((doc) => doc.id));
@@ -146,8 +146,8 @@ export class DocumentService {
       // Get collection info to check if it exists
       try {
         const collections = await this.ragService.getAvailableCollections();
-        if (!collections.includes(orgId)) {
-          this.logger.log(`No collection found for org ${orgId}`);
+        if (!collections.includes(workspaceId)) {
+          this.logger.log(`No collection found for org ${workspaceId}`);
           return 0;
         }
       } catch (error) {
@@ -164,14 +164,14 @@ export class DocumentService {
 
       // Placeholder logic to avoid unused variable warning
       this.logger.debug(
-        `Found ${validDocumentIds.size} valid documents for org ${orgId}`,
+        `Found ${validDocumentIds.size} valid documents for org ${workspaceId}`,
       );
 
-      this.logger.log(`Cleanup completed for org ${orgId}`);
+      this.logger.log(`Cleanup completed for org ${workspaceId}`);
       return 0; // Placeholder - implement full cleanup logic as needed
     } catch (error) {
       this.logger.error(
-        `Failed to cleanup orphaned vectors for org ${orgId}:`,
+        `Failed to cleanup orphaned vectors for org ${workspaceId}:`,
         error,
       );
       throw error;

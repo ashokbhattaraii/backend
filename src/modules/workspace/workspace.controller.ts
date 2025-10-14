@@ -27,9 +27,9 @@ export class WorkspaceController {
     example: 'user-123',
   })
   getCurrentWorkspace(
-    @Req() req: { organization: Record<string, any> },
+    @Req() req: { workspace: Record<string, any> },
   ): Record<string, any> {
-    return req.organization;
+    return req.workspace;
   }
 
   @Get('settings')
@@ -42,9 +42,9 @@ export class WorkspaceController {
     example: 'user-123',
   })
   getCurrentOrgSettings(
-    @Req() req: { organization: Record<string, any> },
+    @Req() req: { workspace: Record<string, any> },
   ): Record<string, any> {
-    return this.workspaceService.getOrgSetting(req.organization.id);
+    return this.workspaceService.getOrgSetting(req.workspace.id);
   }
 
   @Get('my-workspaces')
@@ -67,8 +67,8 @@ export class WorkspaceController {
     description: 'Workspace/Organization Slug',
     required: true,
   })
-  async getOrgMembers(@Req() req: { organization: { id: string } }) {
-    return this.workspaceService.getOrgMembers(req.organization.id);
+  async getOrgMembers(@Req() req: { workspace: { id: string } }) {
+    return this.workspaceService.getOrgMembers(req.workspace.id);
   }
 
   @Post('/users')
@@ -84,10 +84,10 @@ export class WorkspaceController {
     @Req()
     req: {
       user: { id: string };
-      organization: { id: string };
+      workspace: { id: string };
     },
   ) {
-    return this.workspaceService.addUser(req.organization.id, req.user.id, dto);
+    return this.workspaceService.addUser(req.workspace.id, req.user.id, dto);
   }
 
   @Put('/settings')
@@ -103,12 +103,12 @@ export class WorkspaceController {
     @Req()
     req: {
       user: { id: string };
-      organization: { id: string };
+      workspace: { id: string };
     },
     @Body() dto: SetModelDto,
   ) {
     return this.workspaceService.setModel(
-      req.organization.id,
+      req.workspace.id,
       dto.embeddingModel,
       dto.llmModel,
       dto.temperature,
@@ -128,12 +128,12 @@ export class WorkspaceController {
     @Req()
     req: {
       user: { id: string };
-      organization: { id: string };
+      workspace: { id: string };
     },
     @Body() dto: SetSystemPromptDto,
   ) {
     return this.workspaceService.setSystemPrompt(
-      req.organization.id,
+      req.workspace.id,
       dto.systemPrompt,
     );
   }

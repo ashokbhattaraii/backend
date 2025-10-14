@@ -7,15 +7,15 @@ export class AuthService {
 
   async signup(email: string, userId: string) {
     try {
-      // Create personal organization
+      // Create personal workspace
       const orgName = email.includes('@')
         ? `${email.split('@')[0]}'s Workspace`
         : `${email}'s Workspace`;
-      const orgSlug = `user-${userId}`;
-      const organization = await this.prisma.organization.create({
+      const workspaceSlug = `user-${userId}`;
+      const workspace = await this.prisma.workspace.create({
         data: {
           name: orgName,
-          slug: orgSlug,
+          slug: workspaceSlug,
           isPersonal: true,
           ownerId: userId,
           users: {
@@ -27,10 +27,10 @@ export class AuthService {
       // Create default OrgSettings
       await this.prisma.orgSettings.create({
         data: {
-          orgId: organization.id,
+          workspaceId: workspace.id,
         },
       });
-      return organization;
+      return workspace;
     } catch (error) {
       // Prisma unique constraint error for email
       if (

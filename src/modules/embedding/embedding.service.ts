@@ -25,14 +25,14 @@ export class EmbeddingService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Get the embedding model for a specific organization
-   * @param orgId Organization ID
+   * Get the embedding model for a specific workspace
+   * @param workspaceId Workspace ID
    * @returns Embedding model name
    */
-  private async getEmbeddingModelForOrg(orgId: string): Promise<string> {
+  private async getEmbeddingModelForOrg(workspaceId: string): Promise<string> {
     try {
       const orgSettings = await this.prisma.orgSettings.findFirst({
-        where: { orgId },
+        where: { workspaceId },
         select: { embeddingModel: true },
       });
 
@@ -49,7 +49,7 @@ export class EmbeddingService {
       return this.defaultEmbeddingModel;
     } catch (error) {
       this.logger.warn(
-        `Failed to fetch org settings for ${orgId}, using default embedding model:`,
+        `Failed to fetch org settings for ${workspaceId}, using default embedding model:`,
         error,
       );
       return this.defaultEmbeddingModel;
@@ -57,16 +57,16 @@ export class EmbeddingService {
   }
 
   async embedPdfAndStore(
-    orgId: string,
+    workspaceId: string,
     filePath: string,
     documentId: string,
     meta?: Record<string, any>,
   ): Promise<void> {
     try {
-      // 0. Get organization-specific embedding model
-      const embeddingModel = await this.getEmbeddingModelForOrg(orgId);
+      // 0. Get workspace-specific embedding model
+      const embeddingModel = await this.getEmbeddingModelForOrg(workspaceId);
       this.logger.log(
-        `Using embedding model: ${embeddingModel} for org: ${orgId}`,
+        `Using embedding model: ${embeddingModel} for org: ${workspaceId}`,
       );
 
       // 1. Read and parse PDF
@@ -210,16 +210,16 @@ export class EmbeddingService {
         // Check if collection exists, create if not
         const { collections } = await this.qdrant.getCollections();
         const isTenantCollectionPresent: boolean = collections.some(
-          (tenant) => tenant.name === orgId,
+          (tenant) => tenant.name === workspaceId,
         );
 
         if (!isTenantCollectionPresent) {
           // Use the actual embedding dimension from the first embedding
           const vectorSize = embeddings[0]?.length || 768;
           this.logger.log(
-            `Creating collection ${orgId} with vector size ${vectorSize}`,
+            `Creating collection ${workspaceId} with vector size ${vectorSize}`,
           );
-          await this.qdrant.createCollection(orgId, {
+          await this.qdrant.createCollection(workspaceId, {
             vectors: {
               size: vectorSize,
               distance: 'Cosine',
@@ -227,7 +227,7 @@ export class EmbeddingService {
           });
         }
 
-        await this.qdrant.upsert(orgId, { points });
+        await this.qdrant.upsert(workspaceId, { points });
         this.logger.log(
           `Successfully stored ${points.length} embeddings for document ${documentId}`,
         );
@@ -266,33 +266,33 @@ export class EmbeddingService {
 
   /**
    * Remove embeddings for a specific document from Qdrant
-   * @param orgId Organization ID
+   * @param workspaceId Workspace ID
    * @param documentId Document ID to remove embeddings for
    */
   async removeDocumentEmbeddings(
-    orgId: string,
+    workspaceId: string,
     documentId: string,
   ): Promise<void> {
     try {
       this.logger.log(
-        `Starting removal of embeddings for document ${documentId} in org ${orgId}`,
+        `Starting removal of embeddings for document ${documentId} in org ${workspaceId}`,
       );
 
       // Check if collection exists
       const { collections } = await this.qdrant.getCollections();
       const isTenantCollectionPresent: boolean = collections.some(
-        (tenant) => tenant.name === orgId,
+        (tenant) => tenant.name === workspaceId,
       );
 
       if (!isTenantCollectionPresent) {
         this.logger.warn(
-          `Collection ${orgId} does not exist. No embeddings to remove.`,
+          `Collection ${workspaceId} does not exist. No embeddings to remove.`,
         );
         return;
       }
 
       // Delete points with the specific documentId from the collection
-      const deleteResult = await this.qdrant.delete(orgId, {
+      const deleteResult = await this.qdrant.delete(workspaceId, {
         filter: {
           must: [
             {
