@@ -1,7 +1,7 @@
 import { IsNumber, IsOptional, IsString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
-export class CreateOrgDto {
+export class CreateWorkspaceDto {
   @ApiProperty({
     example: 'Acme Corp',
     description: 'Name of the organization',

@@ -3,7 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule } from '@nestjs/config';
 import { CoreModule } from './core/core.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { OrgModule } from './modules/org/org.module';
+import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { DocumentModule } from './modules/document/document.module';
 import { EmbeddingModule } from './modules/embedding/embedding.module';
 import { RAGModule } from './modules/rag/rag.module';
@@ -30,7 +30,7 @@ import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module
     AdminEmbeddingModule,
     EmbeddingModule,
     RAGModule,
-    OrgModule,
+    WorkspaceModule,
     PrismaModule,
   ],
 })

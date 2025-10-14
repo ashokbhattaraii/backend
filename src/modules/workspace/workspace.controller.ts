@@ -1,21 +1,21 @@
 import { Controller, Post, Body, Req, Get, Put } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
 
-import { OrgService } from './org.service';
+import { WorkspaceService } from './workspace.service';
 import {
-  CreateOrgDto,
   AddUserDto,
   SetModelDto,
   SetSystemPromptDto,
+  CreateWorkspaceDto,
 } from './dto';
 import { RolesGuard } from '../../common/guards/role.guard';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
 
-@ApiTags('Organization')
-@Controller('orgs')
+@ApiTags('Workspace')
+@Controller('workspaces')
 @UseGuards(RolesGuard)
-export class OrgController {
-  constructor(private readonly orgService: OrgService) {}
+export class WorkspaceController {
+  constructor(private readonly workspaceService: WorkspaceService) {}
 
   @Get('current')
   @ApiOperation({ summary: 'Get current workspace details' })
@@ -44,21 +44,21 @@ export class OrgController {
   getCurrentOrgSettings(
     @Req() req: { organization: Record<string, any> },
   ): Record<string, any> {
-    return this.orgService.getOrgSetting(req.organization.id);
+    return this.workspaceService.getOrgSetting(req.organization.id);
   }
 
   @Get('my-workspaces')
   @ApiOperation({ summary: 'List all workspaces for current user' })
   @ApiResponse({ status: 200, description: 'Demo and org workspaces.' })
   async getMyWorkspaces(@Req() req: { user: { id: string } }) {
-    return this.orgService.getUserWorkspaces(req.user.id);
+    return this.workspaceService.getUserWorkspaces(req.user.id);
   }
 
   @Post()
   @ApiOperation({ summary: 'Create a new org workspace' })
   @ApiResponse({ status: 201, description: 'Org workspace created.' })
-  createOrg(@Body() dto: CreateOrgDto, @Req() req: { user: { id: string } }) {
-    return this.orgService.createOrg(dto.name, dto.description, req.user.id);
+  createWorkspace(@Body() dto: CreateWorkspaceDto, @Req() req: { user: { id: string } }) {
+    return this.workspaceService.createWorkspace(dto.name, dto.description, req.user.id);
   }
 
   @Get('members')
@@ -68,7 +68,7 @@ export class OrgController {
     required: true,
   })
   async getOrgMembers(@Req() req: { organization: { id: string } }) {
-    return this.orgService.getOrgMembers(req.organization.id);
+    return this.workspaceService.getOrgMembers(req.organization.id);
   }
 
   @Post('/users')
@@ -87,7 +87,7 @@ export class OrgController {
       organization: { id: string };
     },
   ) {
-    return this.orgService.addUser(req.organization.id, req.user.id, dto);
+    return this.workspaceService.addUser(req.organization.id, req.user.id, dto);
   }
 
   @Put('/settings')
@@ -107,7 +107,7 @@ export class OrgController {
     },
     @Body() dto: SetModelDto,
   ) {
-    return this.orgService.setModel(
+    return this.workspaceService.setModel(
       req.organization.id,
       dto.embeddingModel,
       dto.llmModel,
@@ -132,7 +132,7 @@ export class OrgController {
     },
     @Body() dto: SetSystemPromptDto,
   ) {
-    return this.orgService.setSystemPrompt(
+    return this.workspaceService.setSystemPrompt(
       req.organization.id,
       dto.systemPrompt,
     );

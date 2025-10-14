@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
 
 @Injectable()
-export class OrgService {
+export class WorkspaceService {
   constructor(private prisma: PrismaService) {}
 
   async getUserWorkspaces(userId: string) {
@@ -28,7 +28,7 @@ export class OrgService {
     };
   }
 
-  async createOrg(name: string, description: string, ownerId: string) {
+  async createWorkspace(name: string, description: string, ownerId: string) {
     // Generate a slug for the team workspace
     const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
     // Create the organization first
