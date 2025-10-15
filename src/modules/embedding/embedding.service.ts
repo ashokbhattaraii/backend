@@ -31,16 +31,16 @@ export class EmbeddingService {
    */
   private async getEmbeddingModelForOrg(workspaceId: string): Promise<string> {
     try {
-      const orgSettings = await this.prisma.orgSettings.findFirst({
+      const workspaceSettings = await this.prisma.workspaceSettings.findFirst({
         where: { workspaceId },
         select: { embeddingModel: true },
       });
 
-      if (orgSettings?.embeddingModel) {
+      if (workspaceSettings?.embeddingModel) {
         this.logger.debug(
-          `Using org-specific embedding model: ${orgSettings.embeddingModel}`,
+          `Using org-specific embedding model: ${workspaceSettings.embeddingModel}`,
         );
-        return orgSettings.embeddingModel;
+        return workspaceSettings.embeddingModel;
       }
 
       this.logger.debug(
@@ -49,7 +49,7 @@ export class EmbeddingService {
       return this.defaultEmbeddingModel;
     } catch (error) {
       this.logger.warn(
-        `Failed to fetch org settings for ${workspaceId}, using default embedding model:`,
+        `Failed to fetch workspace settings for ${workspaceId}, using default embedding model:`,
         error,
       );
       return this.defaultEmbeddingModel;

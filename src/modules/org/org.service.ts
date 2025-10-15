@@ -21,13 +21,24 @@ async createOrganization(name: string, tenantId: string, ownerId: string) {
 
   if (!workspace) throw new BadRequestException('Workspace not found');
 
-  // Attach workspace to organization
-  await this.prisma.workspace.update({
+ return await this.prisma.$transaction(async (prisma) => {
+  await prisma.workspace.update({
     where: { id: workspace.id },
     data: { orgId: org.id },
   });
 
+  await prisma.userWorkspaceRole.updateMany({
+    where: { workspaceId: workspace.id },
+    data: { orgId: org.id },
+  });
+
+  await prisma.workspaceSettings.update({
+    where: { workspaceId: workspace.id },
+    data: { orgId: org.id },
+  });
+
   return org;
+});
 }
 
   async getOrganizationById(id: string) {
