@@ -3,7 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { QueryHistory } from '@prisma/client';
 
 export interface CreateQueryHistoryDto {
-  orgId: string;
+  workspaceId: string;
   userId?: string;
   question: string;
   answer: string;
@@ -33,7 +33,7 @@ export class QueryHistoryService {
     try {
       const queryHistory = await this.prisma.queryHistory.create({
         data: {
-          orgId: data.orgId,
+          workspaceId: data.workspaceId,
           userId: data.userId,
           question: data.question,
           answer: data.answer,
@@ -50,7 +50,7 @@ export class QueryHistoryService {
       });
 
       this.logger.log(
-        `Created query history entry ${queryHistory.id} for org ${data.orgId}`,
+        `Created query history entry ${queryHistory.id} for org ${data.workspaceId}`,
       );
 
       return queryHistory;
@@ -62,39 +62,39 @@ export class QueryHistoryService {
 
   /**
    * Get query history for an organization
-   * @param orgId Organization ID
+   * @param workspaceId Workspace ID
    * @param limit Number of records to return
    * @param offset Offset for pagination
    * @returns Query history records
    */
   async getQueryHistory(
-    orgId: string,
+    workspaceId: string,
     limit: number = 50,
     offset: number = 0,
   ): Promise<QueryHistory[]> {
     try {
       return await this.prisma.queryHistory.findMany({
-        where: { orgId },
+        where: { workspaceId },
         orderBy: { createdAt: 'desc' },
         take: limit,
         skip: offset,
       });
     } catch (error) {
-      this.logger.error(`Failed to get query history for org ${orgId}:`, error);
+      this.logger.error(`Failed to get query history for org ${workspaceId}:`, error);
       throw error;
     }
   }
 
   /**
    * Get query history by user
-   * @param orgId Organization ID
+   * @param workspaceId Workspace ID
    * @param userId User ID
    * @param limit Number of records to return
    * @param offset Offset for pagination
    * @returns Query history records
    */
   async getQueryHistoryByUser(
-    orgId: string,
+    workspaceId: string,
     userId: string,
     limit: number = 50,
     offset: number = 0,
@@ -102,7 +102,7 @@ export class QueryHistoryService {
     try {
       return await this.prisma.queryHistory.findMany({
         where: {
-          orgId,
+          workspaceId,
           userId,
         },
         orderBy: { createdAt: 'desc' },
@@ -111,7 +111,7 @@ export class QueryHistoryService {
       });
     } catch (error) {
       this.logger.error(
-        `Failed to get query history for user ${userId} in org ${orgId}:`,
+        `Failed to get query history for user ${userId} in org ${workspaceId}:`,
         error,
       );
       throw error;
@@ -152,13 +152,13 @@ export class QueryHistoryService {
 
   /**
    * Get query statistics for an organization
-   * @param orgId Organization ID
+   * @param workspaceId Workspace ID
    * @param startDate Start date for statistics
    * @param endDate End date for statistics
    * @returns Query statistics
    */
   async getQueryStatistics(
-    orgId: string,
+    workspaceId: string,
     startDate?: Date,
     endDate?: Date,
   ): Promise<{
@@ -170,12 +170,12 @@ export class QueryHistoryService {
   }> {
     try {
       const whereClause: {
-        orgId: string;
+        workspaceId: string;
         createdAt?: {
           gte?: Date;
           lte?: Date;
         };
-      } = { orgId };
+      } = { workspaceId };
 
       if (startDate || endDate) {
         whereClause.createdAt = {};
@@ -206,7 +206,7 @@ export class QueryHistoryService {
       };
     } catch (error) {
       this.logger.error(
-        `Failed to get query statistics for org ${orgId}:`,
+        `Failed to get query statistics for org ${workspaceId}:`,
         error,
       );
       throw error;

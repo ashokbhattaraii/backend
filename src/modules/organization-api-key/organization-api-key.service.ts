@@ -12,16 +12,16 @@ export class OrganizationApiKeyService {
 
   async createApiKey(dto: { slug: string; name?: string; createdBy: string }) {
     const { slug, name, createdBy } = dto;
-    // Lookup organization by slug
-    const org = await this.prisma.organization.findUnique({ where: { slug } });
-    if (!org) {
-      throw new Error('Organization not found for provided slug');
+    // Lookup workspace by slug
+    const workspace = await this.prisma.workspace.findUnique({ where: { slug } });
+    if (!workspace) {
+      throw new Error('workspace not found for provided slug');
     }
     // Generate random key
     const rawKey = 'rk_' + randomBytes(32).toString('hex');
     const response = await this.prisma.organizationApiKey.create({
       data: {
-        orgId: org.id,
+        workspaceId: workspace.id,
         name: name || 'default',
         keyHash: rawKey,
         prefix: 'rk_',
@@ -29,7 +29,7 @@ export class OrganizationApiKeyService {
       },
     });
 
-    const { orgId, ...safeApiKey } = response;
+    const { workspaceId, ...safeApiKey } = response;
 
     return {
       ...safeApiKey,
@@ -38,16 +38,16 @@ export class OrganizationApiKeyService {
   }
 
   async getApiKeys(tenantId: string) {
-    // Lookup organization by slug
-    const org = await this.prisma.organization.findUnique({
+    // Lookup workspace by slug
+    const workspace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
-    if (!org) {
-      throw new NotFoundException('Organization not found for provided slug');
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found for provided slug');
     }
 
     const apiKeys = await this.prisma.organizationApiKey.findMany({
-      where: { orgId: org.id },
+      where: { workspaceId: workspace.id },
       select: {
         id: true,
         name: true,
@@ -90,11 +90,11 @@ export class OrganizationApiKeyService {
       throw new ForbiddenException('Tenant ID is required');
     }
 
-    // Lookup organization by slug (tenantId)
-    const org = await this.prisma.organization.findUnique({
+    // Lookup workspace by slug (tenantId)
+    const workspace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
-    if (!org) {
+    if (!workspace) {
       throw new NotFoundException(
         'Organization not found for provided tenant ID',
       );
@@ -103,17 +103,17 @@ export class OrganizationApiKeyService {
     // Find API key by direct comparison for this organization
     const apiKeyRecord = await this.prisma.organizationApiKey.findFirst({
       where: {
-        orgId: org.id,
+        workspaceId: workspace.id,
         keyHash: apiKey,
         isActive: true,
       },
       include: {
-        organization: true,
+        workspace: true,
       },
     });
 
     if (!apiKeyRecord) {
-      throw new ForbiddenException('Invalid API key for this organization');
+      throw new ForbiddenException('Invalid API key for this workspace');
     }
 
     // Update last used timestamp
@@ -123,8 +123,8 @@ export class OrganizationApiKeyService {
     });
 
     return {
-      orgId: apiKeyRecord.orgId,
-      organization: apiKeyRecord.organization,
+      workspaceId: apiKeyRecord.workspaceId,
+      workspace: apiKeyRecord.workspace,
       apiKeyId: apiKeyRecord.id,
     };
   }
@@ -137,11 +137,11 @@ export class OrganizationApiKeyService {
     if (!apiKey) {
       throw new NotFoundException('API key not found');
     }
-    // Lookup organization by tenantId (slug)
-    const org = await this.prisma.organization.findUnique({
+    // Lookup workspace by tenantId (slug)
+    const workspace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
-    if (!org || apiKey.orgId !== org.id) {
+    if (!workspace || apiKey.workspaceId !== workspace.id) {
       throw new ForbiddenException('API key does not belong to this tenant');
     }
     await this.prisma.organizationApiKey.delete({ where: { id } });

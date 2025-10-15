@@ -30,7 +30,7 @@ import { AdminDocumentService } from './document.service';
 
 class DocumentDto {
   id: string;
-  orgId: string;
+  workspaceId: string;
   fileName: string;
   url: string;
   driveFileId?: string;
@@ -177,10 +177,10 @@ export class AdminDocumentController {
     type: UploadResponseDto,
   })
   async uploadDriveFile(
-    @Req() req: { body: any; organization?: { id?: string } },
+    @Req() req: { body: any; workspace?: { id?: string } },
   ) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
         'Organization not found in request.',
         HttpStatus.BAD_REQUEST,
@@ -239,7 +239,7 @@ async getAllAdminDocuments() {
   @ApiResponse({ status: 404, description: 'Document not found.' })
   async deleteDocument(
     @Param('id') id: string,
-    @Req() req: { organization?: { id?: string } },
+    @Req() req: { workspace?: { id?: string } },
   ) {
     // Find the document
     const doc = await this.documentService.getDocumentById(id);

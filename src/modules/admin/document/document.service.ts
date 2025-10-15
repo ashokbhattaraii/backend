@@ -56,14 +56,14 @@ export class AdminDocumentService {
   }
 
   async getDocumentById(id: string) {
-    return this.prisma.document.findFirst({ where: { id, orgId: null } });
+    return this.prisma.document.findFirst({ where: { id, workspaceId: null } });
   }
 
   async deleteDocument(id: string) {
     try {
       // Fetch the document to determine which collection the vectors were stored in
       const doc = await this.prisma.document.findFirst({
-        where: { id, orgId: null },
+        where: { id, workspaceId: null },
       });
       if (!doc) {
         this.logger.warn(
@@ -76,7 +76,7 @@ export class AdminDocumentService {
         this.logger.warn(
           `Document ${id} has no industry/collection configured, skipping vector deletion`,
         );
-        return this.prisma.document.deleteMany({ where: { id, orgId: null } });
+        return this.prisma.document.deleteMany({ where: { id, workspaceId: null } });
       }
 
       this.logger.log(
@@ -92,7 +92,7 @@ export class AdminDocumentService {
 
       // Then delete the document from the database
       const result = await this.prisma.document.deleteMany({
-        where: { id, orgId: null },
+        where: { id, workspaceId: null },
       });
       this.logger.log(`Deleted document ${id} from database`);
 
@@ -106,7 +106,7 @@ export class AdminDocumentService {
         this.logger.warn(
           `Vector deletion failed, proceeding with database deletion: ${error.message}`,
         );
-        return this.prisma.document.deleteMany({ where: { id, orgId: null } });
+        return this.prisma.document.deleteMany({ where: { id, workspaceId: null } });
       }
 
       throw error;
@@ -115,7 +115,7 @@ export class AdminDocumentService {
 
   async getAllAdminDocuments() {
     return this.prisma.document.findMany({
-      where: { orgId: null },
+      where: { workspaceId: null },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -128,7 +128,7 @@ export class AdminDocumentService {
   ) {
     return this.prisma.document.create({
       data: {
-        orgId: null,
+        workspaceId: null,
         fileName,
         url,
         driveFileId,
@@ -148,7 +148,7 @@ export class AdminDocumentService {
   /**
    * Cleanup orphaned vectors in Qdrant that don't have corresponding documents in database
    * This is useful for maintenance and data consistency
-   * @param orgId Organization ID
+   * @param workspaceId Workspace ID
    * @returns Number of cleaned up vectors
    */
   async cleanupOrphanedVectors(): Promise<number> {
@@ -157,7 +157,7 @@ export class AdminDocumentService {
 
       // Get all document IDs from database for this org
       const documents = await this.prisma.document.findMany({
-        where: { orgId: null },
+        where: { workspaceId: null },
         select: { id: true },
       });
       const validDocumentIds = new Set(documents.map((doc) => doc.id));

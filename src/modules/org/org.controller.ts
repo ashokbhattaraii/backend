@@ -1,144 +1,72 @@
-import { Controller, Post, Body, Req, Get, Put } from '@nestjs/common';
+import { Controller, Post, Body, Req, Get, Param, Headers, UseGuards, Delete } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiHeader } from '@nestjs/swagger';
-
 import { OrgService } from './org.service';
-import {
-  CreateOrgDto,
-  AddUserDto,
-  SetModelDto,
-  SetSystemPromptDto,
-} from './dto';
-import { RolesGuard } from '../../common/guards/role.guard';
-import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
+import { RolesGuard } from 'src/common/guards/role.guard';
+import { CreateWorkspaceDto } from '../workspace/dto';
+import { CreateOrgDto } from './dto';
 
 @ApiTags('Organization')
-@Controller('orgs')
+@Controller('organizations')
 @UseGuards(RolesGuard)
+
 export class OrgController {
   constructor(private readonly orgService: OrgService) {}
 
-  @Get('current')
-  @ApiOperation({ summary: 'Get current workspace details' })
-  @ApiResponse({ status: 200, description: 'Current workspace details.' })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
-    required: true,
-    example: 'user-123',
-  })
-  getCurrentWorkspace(
-    @Req() req: { organization: Record<string, any> },
-  ): Record<string, any> {
-    return req.organization;
-  }
-
-  @Get('settings')
-  @ApiOperation({ summary: 'Get current org settings' })
-  @ApiResponse({ status: 200, description: 'Current org settings.' })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
-    required: true,
-    example: 'user-123',
-  })
-  getCurrentOrgSettings(
-    @Req() req: { organization: Record<string, any> },
-  ): Record<string, any> {
-    return this.orgService.getOrgSetting(req.organization.id);
-  }
-
-  @Get('my-workspaces')
-  @ApiOperation({ summary: 'List all workspaces for current user' })
-  @ApiResponse({ status: 200, description: 'Demo and org workspaces.' })
-  async getMyWorkspaces(@Req() req: { user: { id: string } }) {
-    return this.orgService.getUserWorkspaces(req.user.id);
-  }
-
   @Post()
-  @ApiOperation({ summary: 'Create a new org workspace' })
-  @ApiResponse({ status: 201, description: 'Org workspace created.' })
-  createOrg(@Body() dto: CreateOrgDto, @Req() req: { user: { id: string } }) {
-    return this.orgService.createOrg(dto.name, dto.description, req.user.id);
-  }
-
-  @Get('members')
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
-    required: true,
-  })
-  async getOrgMembers(@Req() req: { organization: { id: string } }) {
-    return this.orgService.getOrgMembers(req.organization.id);
-  }
-
-  @Post('/users')
-  @ApiResponse({ status: 201, description: 'User invited.' })
+  @ApiOperation({ summary: 'Create a new organization' })
   @ApiHeader({
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
     example: 'user-123',
   })
-  addUser(
-    @Body() dto: AddUserDto,
-    @Req()
-    req: {
-      user: { id: string };
-      organization: { id: string };
-    },
-  ) {
-    return this.orgService.addUser(req.organization.id, req.user.id, dto);
+  @ApiResponse({ status: 201, description: 'Organization created.' })
+  createOrganization(
+    @Body()  dto: CreateOrgDto, @Req() req: { user: { id: string } },@Headers('x-tenant-id') tenantId: string,
+) : Record<string, any>{
+    return this.orgService.createOrganization(dto.name, tenantId, req.user.id);
   }
 
-  @Put('/settings')
-  @ApiOperation({ summary: 'Set embedding and llm model for workspace' })
-  @ApiResponse({ status: 200, description: 'Embedding and LLM model set.' })
+  @Get()
+  @ApiOperation({ summary: 'List organizations' })
   @ApiHeader({
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
     example: 'user-123',
   })
-  setEmbeddingModel(
-    @Req()
-    req: {
-      user: { id: string };
-      organization: { id: string };
-    },
-    @Body() dto: SetModelDto,
-  ) {
-    return this.orgService.setModel(
-      req.organization.id,
-      dto.embeddingModel,
-      dto.llmModel,
-      dto.temperature,
-    );
+  @ApiResponse({ status: 200, description: 'List of organizations.' })
+  async listOrganizations(@Req() req: { user: { id: string } }) {
+    return this.orgService.listOrganizations(req.user.id);
   }
 
-  @Post('/settings/systemPrompt')
-  @ApiOperation({ summary: 'Set system prompt for workspace' })
-  @ApiResponse({ status: 200, description: 'System Prompt set.' })
-  @ApiHeader({
+  @Get(':id')
+  @ApiOperation({ summary: 'Get organization by ID' })
+   @ApiHeader({
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
     example: 'user-123',
   })
-  setSystemPrompt(
-    @Req()
-    req: {
-      user: { id: string };
-      organization: { id: string };
-    },
-    @Body() dto: SetSystemPromptDto,
-  ) {
-    return this.orgService.setSystemPrompt(
-      req.organization.id,
-      dto.systemPrompt,
-    );
+  @ApiResponse({ status: 200, description: 'Organization details.' })
+  getOrganizationById(@Param('id') id: string) {
+    return this.orgService.getOrganizationById(id);
   }
+
+  @Delete(':id')
+@ApiOperation({ summary: 'Delete organization' })
+@ApiHeader({
+  name: 'x-tenant-id',
+  description: 'Workspace/Organization Slug',
+  required: true,
+  example: 'workspace-123',
+})
+@ApiResponse({ status: 200, description: 'Organization deleted.' })
+async deleteOrganization(
+  @Param('id') id: string,
+  @Req() req: { user: { id: string } },
+) {
+  return this.orgService.deleteOrganization(id, req.user.id);
 }
 
-function UseGuards(...guards: any[]) {
-  return applyDecorators(NestUseGuards(...guards));
 }

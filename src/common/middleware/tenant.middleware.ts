@@ -16,8 +16,8 @@ export class TenantMiddleware implements NestMiddleware {
       url.startsWith('/api/v1/auth') ||
       url.startsWith('/api/docs') ||
       url.startsWith('/api/v1/admin') ||
-      url.startsWith('/api/v1/orgs/my-workspaces') ||
-      (url === '/api/v1/orgs' && req.method === 'POST') ||
+      url.startsWith('/api/v1/workspaces/my-workspaces') ||
+      (url === '/api/v1/workspaces' && req.method === 'POST') ||
       url.startsWith('/api/v1/rag/health')
     ) {
       next();
@@ -29,13 +29,13 @@ export class TenantMiddleware implements NestMiddleware {
       throw new UnauthorizedException('Missing x-tenant-id header');
     }
 
-    const organization = await this.prisma.organization.findUnique({
+    const workspace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
-    if (!organization) {
-      throw new UnauthorizedException('Organization not found');
+    if (!workspace) {
+      throw new UnauthorizedException('Workspace not found');
     }
-    req.organization = organization;
+    req.workspace = workspace;
     next();
   }
 }

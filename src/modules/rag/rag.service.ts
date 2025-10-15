@@ -49,7 +49,7 @@ export class RAGService {
     });
   }
 
-  private async getOrgSpecificSettings(orgId: string): Promise<{
+  private async getOrgSpecificSettings(workspaceId: string): Promise<{
     embeddingModel: string;
     chatModel: string;
     temperature: number;
@@ -57,7 +57,7 @@ export class RAGService {
   }> {
     try {
       const orgSettings = await this.prisma.orgSettings.findFirst({
-        where: { orgId },
+        where: { workspaceId },
       });
 
       const embeddingModel =
@@ -69,7 +69,7 @@ export class RAGService {
         'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful';
 
       this.logger.debug(
-        `Using models for org ${orgId}: embedding=${embeddingModel}, chat=${chatModel}`,
+        `Using models for org ${workspaceId}: embedding=${embeddingModel}, chat=${chatModel}`,
       );
 
       return {
@@ -80,7 +80,7 @@ export class RAGService {
       };
     } catch (error) {
       this.logger.warn(
-        `Failed to fetch org settings for ${orgId}, using defaults:`,
+        `Failed to fetch org settings for ${workspaceId}, using defaults:`,
         error,
       );
       return {
@@ -94,15 +94,15 @@ export class RAGService {
   }
 
   async semanticSearch(
-    orgId: string,
+    workspaceId: string,
     query: string,
     limit: number = 5,
   ): Promise<SearchResult[]> {
     const startTime = Date.now();
 
     try {
-      // 1. Get organization-specific models
-      const { embeddingModel } = await this.getOrgSpecificSettings(orgId);
+      // 1. Get workspace-specific models
+      const { embeddingModel } = await this.getOrgSpecificSettings(workspaceId);
 
       // 2. Generate embedding for the query using org-specific model
       const queryEmbedding = await this.generateEmbedding(
@@ -111,10 +111,10 @@ export class RAGService {
       );
 
       // 2. Ensure collection exists and has correct dimensions
-      await this.ensureCollectionExists(orgId, queryEmbedding.length);
+      await this.ensureCollectionExists(workspaceId, queryEmbedding.length);
 
       // 3. Search in Qdrant
-      const searchResult = await this.qdrant.search(orgId, {
+      const searchResult = await this.qdrant.search(workspaceId, {
         vector: queryEmbedding,
         limit,
         // score_threshold: scoreThreshold,
@@ -140,7 +140,7 @@ export class RAGService {
   }
 
   async queryWithRAG(
-    orgId: string,
+    workspaceId: string,
     query: string,
     options: {
       maxSources?: number;
@@ -152,12 +152,12 @@ export class RAGService {
     const { maxSources = 5, includeMetadata = true } = options;
 
     try {
-      // 1. Get organization-specific models
+      // 1. Get workspace-specific models
       const { chatModel, systemPrompt, temperature } =
-        await this.getOrgSpecificSettings(orgId);
+        await this.getOrgSpecificSettings(workspaceId);
 
       // 2. Retrieve relevant documents
-      const sources = await this.semanticSearch(orgId, query, maxSources);
+      const sources = await this.semanticSearch(workspaceId, query, maxSources);
 
       if (sources.length === 0) {
         return {
@@ -298,30 +298,30 @@ export class RAGService {
     }
   }
 
-  async getCollectionInfo(orgId: string): Promise<{
+  async getCollectionInfo(workspaceId: string): Promise<{
     name: string;
     vectorsCount: number;
     status: string;
   }> {
     try {
-      const info = await this.qdrant.getCollection(orgId);
+      const info = await this.qdrant.getCollection(workspaceId);
       return {
-        name: orgId,
+        name: workspaceId,
         vectorsCount: info.vectors_count || 0,
         status: info.status,
       };
     } catch (error) {
-      this.logger.error(`Failed to get collection info for ${orgId}:`, error);
+      this.logger.error(`Failed to get collection info for ${workspaceId}:`, error);
       throw error;
     }
   }
 
   async deleteDocumentVectors(
-    orgId: string,
+    workspaceId: string,
     documentId: string,
   ): Promise<number> {
     try {
-      const result = await this.qdrant.delete(orgId, {
+      const result = await this.qdrant.delete(workspaceId, {
         filter: {
           must: [
             {
@@ -335,7 +335,7 @@ export class RAGService {
       });
 
       this.logger.log(
-        `Deleted vectors for document ${documentId} in collection ${orgId}`,
+        `Deleted vectors for document ${documentId} in collection ${workspaceId}`,
       );
 
       return result.operation_id ? 1 : 0;
@@ -399,27 +399,27 @@ export class RAGService {
   }
 
   async recreateCollectionWithCorrectDimensions(
-    orgId: string,
+    workspaceId: string,
     vectorSize: number,
   ): Promise<void> {
     try {
       this.logger.warn(
-        `Recreating collection ${orgId} with vector size ${vectorSize}. All existing data will be lost!`,
+        `Recreating collection ${workspaceId} with vector size ${vectorSize}. All existing data will be lost!`,
       );
 
       // Delete existing collection if it exists
       try {
-        await this.qdrant.deleteCollection(orgId);
-        this.logger.log(`Deleted existing collection ${orgId}`);
+        await this.qdrant.deleteCollection(workspaceId);
+        this.logger.log(`Deleted existing collection ${workspaceId}`);
       } catch {
         // Collection might not exist, which is fine
         this.logger.debug(
-          `Collection ${orgId} did not exist or failed to delete`,
+          `Collection ${workspaceId} did not exist or failed to delete`,
         );
       }
 
       // Create new collection with correct dimensions
-      await this.qdrant.createCollection(orgId, {
+      await this.qdrant.createCollection(workspaceId, {
         vectors: {
           size: vectorSize,
           distance: 'Cosine',
@@ -427,30 +427,30 @@ export class RAGService {
       });
 
       this.logger.log(
-        `Successfully recreated collection ${orgId} with vector size ${vectorSize}`,
+        `Successfully recreated collection ${workspaceId} with vector size ${vectorSize}`,
       );
     } catch (error) {
-      this.logger.error(`Failed to recreate collection ${orgId}:`, error);
+      this.logger.error(`Failed to recreate collection ${workspaceId}:`, error);
       throw error;
     }
   }
 
   private async ensureCollectionExists(
-    orgId: string,
+    workspaceId: string,
     vectorSize: number,
   ): Promise<void> {
     try {
       const { collections } = await this.qdrant.getCollections();
       const existingCollection = collections.find(
-        (collection) => collection.name === orgId,
+        (collection) => collection.name === workspaceId,
       );
 
       if (!existingCollection) {
         // Collection doesn't exist, create it
         this.logger.log(
-          `Creating new collection ${orgId} with vector size ${vectorSize}`,
+          `Creating new collection ${workspaceId} with vector size ${vectorSize}`,
         );
-        await this.qdrant.createCollection(orgId, {
+        await this.qdrant.createCollection(workspaceId, {
           vectors: {
             size: vectorSize,
             distance: 'Cosine',
@@ -460,7 +460,7 @@ export class RAGService {
       }
 
       // Check if existing collection has correct dimensions
-      const collectionInfo = await this.qdrant.getCollection(orgId);
+      const collectionInfo = await this.qdrant.getCollection(workspaceId);
       const vectorConfig = collectionInfo.config?.params?.vectors;
 
       // Handle both simple size number and complex vector config
@@ -478,17 +478,17 @@ export class RAGService {
 
       if (currentVectorSize && currentVectorSize !== vectorSize) {
         this.logger.warn(
-          `Collection ${orgId} has incorrect vector size (${currentVectorSize} vs expected ${vectorSize}). This may cause search errors.`,
+          `Collection ${workspaceId} has incorrect vector size (${currentVectorSize} vs expected ${vectorSize}). This may cause search errors.`,
         );
         // Note: We don't automatically recreate the collection as it would lose data
         // Users should manually delete and recreate if needed
       } else {
         this.logger.debug(
-          `Collection ${orgId} exists with correct vector size ${vectorSize}`,
+          `Collection ${workspaceId} exists with correct vector size ${vectorSize}`,
         );
       }
     } catch (error) {
-      this.logger.error(`Failed to ensure collection ${orgId} exists:`, error);
+      this.logger.error(`Failed to ensure collection ${workspaceId} exists:`, error);
       throw error;
     }
   }

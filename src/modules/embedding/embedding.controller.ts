@@ -34,7 +34,7 @@ export class EmbeddingController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiBody({ type: EmbedPdfDto })
   @ApiResponse({
@@ -59,11 +59,11 @@ export class EmbeddingController {
     description: 'Embedding service unavailable - Check Ollama service',
   })
   async embedPdf(
-    @Req() req: { organization?: { id?: string } },
+    @Req() req: { workspace?: { id?: string } },
     @Body() body: EmbedPdfDto,
   ) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
         'Organization not found in request.',
         HttpStatus.BAD_REQUEST,
@@ -73,7 +73,7 @@ export class EmbeddingController {
     try {
       const document = await this.documentService.getDocumentById(
         body.documentId,
-        orgId,
+        workspaceId,
       );
 
       if (!document || !document.url) {
@@ -96,7 +96,7 @@ export class EmbeddingController {
       };
 
       await this.embeddingService.embedPdfAndStore(
-        orgId,
+        workspaceId,
         url,
         body.documentId,
         meta,
@@ -132,7 +132,7 @@ export class EmbeddingController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiBody({ type: UnembedDocumentDto })
   @ApiResponse({
@@ -158,11 +158,11 @@ export class EmbeddingController {
     description: 'Internal server error during unembed process',
   })
   async unembedDocument(
-    @Req() req: { organization?: { id?: string } },
+    @Req() req: { workspace?: { id?: string } },
     @Body() body: UnembedDocumentDto,
   ) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
         'Organization not found in request.',
         HttpStatus.BAD_REQUEST,
@@ -173,7 +173,7 @@ export class EmbeddingController {
       // Check if document exists
       const document = await this.documentService.getDocumentById(
         body.documentId,
-        orgId,
+        workspaceId,
       );
 
       if (!document) {
@@ -182,7 +182,7 @@ export class EmbeddingController {
 
       // Remove embeddings from Qdrant
       await this.embeddingService.removeDocumentEmbeddings(
-        orgId,
+        workspaceId,
         body.documentId,
       );
 

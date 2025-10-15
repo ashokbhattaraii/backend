@@ -10,10 +10,10 @@ export class QueryHistoryDto {
   id: string;
 
   @ApiProperty({
-    description: 'Organization ID',
+    description: 'Workspace ID',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
-  orgId: string;
+  workspaceId: string;
 
   @ApiProperty({
     description: 'User ID who made the query',

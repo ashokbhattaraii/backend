@@ -30,7 +30,7 @@ import { DocumentService } from './document.service';
 
 class DocumentDto {
   id: string;
-  orgId: string;
+  workspaceId: string;
   fileName: string;
   url: string;
   driveFileId?: string;
@@ -70,7 +70,7 @@ export class DocumentController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiCreatedResponse({
     description: 'File uploaded successfully.',
@@ -85,7 +85,7 @@ export class DocumentController {
     @Req()
     req: {
       file: () => Promise<FastifyMultipartFile>;
-      organization?: { id?: string };
+      workspace?: { id?: string };
     },
   ) {
     // Fastify file upload
@@ -123,15 +123,15 @@ export class DocumentController {
       mpFile.file.on('error', reject);
     });
     // Store document record
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
-        'Organization not found in request.',
+        'Workspace not found in request.',
         HttpStatus.BAD_REQUEST,
       );
     }
     const doc = await this.documentService.createDocument(
-      orgId,
+      workspaceId,
       originalName,
       filePath,
     );
@@ -164,7 +164,7 @@ export class DocumentController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiCreatedResponse({
     description: 'Google Drive document registered.',
@@ -175,12 +175,12 @@ export class DocumentController {
     description: 'Demo workspace document limit exceeded (max 2 documents).',
   })
   async uploadDriveFile(
-    @Req() req: { body: any; organization?: { id?: string } },
+    @Req() req: { body: any; workspace?: { id?: string } },
   ) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
-        'Organization not found in request.',
+        'Workspace not found in request.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -192,7 +192,7 @@ export class DocumentController {
       );
     }
     const doc = await this.documentService.createDocument(
-      orgId,
+      workspaceId,
       fileName,
       url,
       driveFileId,
@@ -211,7 +211,7 @@ export class DocumentController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiOkResponse({
     description: 'List of files for the workspace.',
@@ -220,15 +220,15 @@ export class DocumentController {
       items: { $ref: '#/components/schemas/DocumentDto' },
     },
   })
-  async getAllFiles(@Req() req: { organization?: { id?: string } }) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+  async getAllFiles(@Req() req: { workspace?: { id?: string } }) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
-        'Organization not found in request.',
+        'Workspace not found in request.',
         HttpStatus.BAD_REQUEST,
       );
     }
-    return this.documentService.getDocumentsByOrg(orgId);
+    return this.documentService.getDocumentsByOrg(workspaceId);
   }
 
   @Delete(':id')
@@ -237,7 +237,7 @@ export class DocumentController {
     name: 'x-tenant-id',
     description: 'Workspace/Organization Slug',
     required: true,
-    example: 'org-123',
+    example: 'workspace-123',
   })
   @ApiOkResponse({
     description: 'Document deleted.',
@@ -251,17 +251,17 @@ export class DocumentController {
   @ApiResponse({ status: 404, description: 'Document not found.' })
   async deleteDocument(
     @Param('id') id: string,
-    @Req() req: { organization?: { id?: string } },
+    @Req() req: { workspace?: { id?: string } },
   ) {
-    const orgId = req.organization?.id;
-    if (!orgId) {
+    const workspaceId = req.workspace?.id;
+    if (!workspaceId) {
       throw new HttpException(
-        'Organization not found in request.',
+        'Workspace not found in request.',
         HttpStatus.BAD_REQUEST,
       );
     }
     // Find the document
-    const doc = await this.documentService.getDocumentById(id, orgId);
+    const doc = await this.documentService.getDocumentById(id, workspaceId);
     if (!doc) {
       throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
     }
@@ -274,7 +274,7 @@ export class DocumentController {
       }
     }
     // Delete from database
-    await this.documentService.deleteDocument(id, orgId);
+    await this.documentService.deleteDocument(id, workspaceId);
     return { message: 'Document deleted.' };
   }
 }
