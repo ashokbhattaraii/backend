@@ -25,7 +25,7 @@ model Workspace {
   // Relations
   organization   Organization? @relation(fields: [orgId], references: [id])
   settings    OrgSettings?
-  users       UserOrganizationRole[]
+  users       UserWorkspaceRole[]
   documents   Document[]
   queries     QueryHistory[]
   apiKeys     OrganizationApiKey[]
@@ -37,16 +37,19 @@ model Workspace {
 // Organization
 // ---------------------
 model Organization {
-  id           String    @id @default(uuid()) @db.Uuid
-  name         String    @db.VarChar(255)
-  slug        String   @unique @db.VarChar(100)
-  ownerId     String?  @db.Uuid // maps to auth.users.id
-  isVerified   Boolean   @default(true)
-  createdAt    DateTime @default(now()) @db.Timestamptz
-  updatedAt    DateTime @updatedAt @db.Timestamptz
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String    @db.VarChar(255)
+  slug            String   @unique @db.VarChar(100)
+  ownerId         String?  @db.Uuid // maps to auth.users.id
+  isVerified      Boolean   @default(true)
+  createdAt       DateTime @default(now()) @db.Timestamptz
+  updatedAt       DateTime @updatedAt @db.Timestamptz
 
   // Relations
-  workspaces   Workspace[]                       // one org can have many workspaces
+  workspaces                Workspace[]                       // one org can have many workspaces
+  orgSettings               OrgSettings[]
+  userWorkspaceRoles        UserWorkspaceRole[] 
+  userOrganizationRoles     UserOrganizationRole[] 
 
   @@map("organizations")
   @@index([ownerId])
@@ -57,7 +60,8 @@ model Organization {
 // ---------------------
 model OrgSettings {
   id                    String   @id @default(uuid()) @db.Uuid
-  workspaceId                 String   @unique @db.Uuid
+  workspaceId           String   @unique @db.Uuid
+  orgId                 String? @db.Uuid
   // LLM Config
   systemPrompt          String   @default("You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful")
   embeddingModel        String   @default("nomic-embed-text:latest") @db.VarChar(100)
@@ -70,27 +74,50 @@ model OrgSettings {
 
   // Relations
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organization   Organization? @relation(fields: [orgId], references: [id])
 
   @@map("org_settings")
 }
 
 // ---------------------
-// User Organization Roles (Many-to-many)
+// User Workspace Roles (Many-to-many)
 // ---------------------
-model UserOrganizationRole {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @db.Uuid // references auth.users.id
+model UserWorkspaceRole {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid // references auth.users.id
   workspaceId     String   @db.Uuid
-  role      UserRole @default(VIEWER)
-  invitedBy String?  @db.Uuid
-  joinedAt  DateTime @default(now()) @db.Timestamptz
-  isActive  Boolean  @default(true)
+  orgId                 String? @db.Uuid
+  role            UserRole @default(VIEWER)
+  invitedBy       String?  @db.Uuid
+  joinedAt        DateTime @default(now()) @db.Timestamptz
+  isActive        Boolean  @default(true)
 
   // Relations
   workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organization   Organization? @relation(fields: [orgId], references: [id])
 
   @@unique([userId, workspaceId])
   @@index([workspaceId, role])
+  @@map("user_workspace_roles")
+}
+
+// ---------------------
+// User Organization Roles
+// ---------------------
+model UserOrganizationRole {
+  id              String   @id @default(uuid()) @db.Uuid
+  userId          String   @db.Uuid // references auth.users.id
+  orgId           String   @db.Uuid
+  role            UserRole @default(VIEWER)
+  invitedBy       String?  @db.Uuid
+  joinedAt        DateTime @default(now()) @db.Timestamptz
+  isActive        Boolean  @default(true)
+
+  // Relations
+  organization   Organization? @relation(fields: [orgId], references: [id])
+
+  @@unique([userId, orgId])
+  @@index([orgId, role])
   @@map("user_organization_roles")
 }
 

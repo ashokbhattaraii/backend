@@ -41,8 +41,8 @@ export class WorkspaceService {
         ownerId,
       },
     });
-    // Add the owner as ADMIN in userOrganizationRole
-    await this.prisma.userOrganizationRole.create({
+    // Add the owner as ADMIN in userWorkspaceRole
+    await this.prisma.userWorkspaceRole.create({
       data: {
         workspaceId: workspace.id,
         userId: ownerId,
@@ -75,7 +75,7 @@ export class WorkspaceService {
       );
 
     // OWNER-only check
-    const inviterRole = await this.prisma.userOrganizationRole.findFirst({
+    const inviterRole = await this.prisma.userWorkspaceRole.findFirst({
       where: { workspaceId, userId: inviterId },
     });
     if (!inviterRole || inviterRole.role.toLowerCase() !== 'owner') {
@@ -94,7 +94,7 @@ export class WorkspaceService {
     }
 
     // 3. Prevent duplicate membership
-    const existingMembership = await this.prisma.userOrganizationRole.findFirst(
+    const existingMembership = await this.prisma.userWorkspaceRole.findFirst(
       {
         where: { workspaceId, userId: user.id },
       },
@@ -106,7 +106,7 @@ export class WorkspaceService {
     }
 
     // 4. Add user to workspace
-    return this.prisma.userOrganizationRole.create({
+    return this.prisma.userWorkspaceRole.create({
       data: {
         workspaceId,
         userId: user.id,
@@ -140,7 +140,7 @@ export class WorkspaceService {
       throw new ForbiddenException('Demo workspace has no members list');
 
     // Get all members for this org
-    const roles = await this.prisma.userOrganizationRole.findMany({
+    const roles = await this.prisma.userWorkspaceRole.findMany({
       where: { workspaceId },
     });
 

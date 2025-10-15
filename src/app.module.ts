@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { OrganizationApiKeyModule } from './modules/organization-api-key/organization-api-key.module';
 import { AdminDocumentModule } from './modules/admin/document/document.module';
 import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module';
+import { OrgModule } from './modules/org/org.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module
     EmbeddingModule,
     RAGModule,
     WorkspaceModule,
+    OrgModule,
     PrismaModule,
   ],
 })
