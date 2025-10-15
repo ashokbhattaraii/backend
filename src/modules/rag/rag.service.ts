@@ -56,16 +56,16 @@ export class RAGService {
     systemPrompt: string;
   }> {
     try {
-      const orgSettings = await this.prisma.orgSettings.findFirst({
+      const workspaceSettings = await this.prisma.workspaceSettings.findFirst({
         where: { workspaceId },
       });
 
       const embeddingModel =
-        orgSettings?.embeddingModel || 'nomic-embed-text:latest';
-      const chatModel = orgSettings?.llmModel || 'llama3.1:latest';
-      const temperature = orgSettings?.temperature || 0.7;
+        workspaceSettings?.embeddingModel || 'nomic-embed-text:latest';
+      const chatModel = workspaceSettings?.llmModel || 'llama3.1:latest';
+      const temperature = workspaceSettings?.temperature || 0.7;
       const systemPrompt =
-        orgSettings?.systemPrompt ||
+        workspaceSettings?.systemPrompt ||
         'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful';
 
       this.logger.debug(

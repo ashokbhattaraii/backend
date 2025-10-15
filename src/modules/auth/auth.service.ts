@@ -24,8 +24,8 @@ export class AuthService {
         },
       });
 
-      // Create default OrgSettings
-      await this.prisma.orgSettings.create({
+      // Create default WorkspaceSettings
+      await this.prisma.workspaceSettings.create({
         data: {
           workspaceId: workspace.id,
         },

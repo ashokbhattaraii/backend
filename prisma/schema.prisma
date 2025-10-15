@@ -24,7 +24,7 @@ model Workspace {
 
   // Relations
   organization   Organization? @relation(fields: [orgId], references: [id])
-  settings    OrgSettings?
+  settings    WorkspaceSettings?
   users       UserWorkspaceRole[]
   documents   Document[]
   queries     QueryHistory[]
@@ -46,19 +46,19 @@ model Organization {
   updatedAt       DateTime @updatedAt @db.Timestamptz
 
   // Relations
-  workspaces                Workspace[]                       // one org can have many workspaces
-  orgSettings               OrgSettings[]
-  userWorkspaceRoles        UserWorkspaceRole[] 
-  userOrganizationRoles     UserOrganizationRole[] 
+  workspaces                      Workspace[]                       // one org can have many workspaces
+  workspaceSettings               WorkspaceSettings[]
+  userWorkspaceRoles              UserWorkspaceRole[] 
+  userOrganizationRoles           UserOrganizationRole[] 
 
   @@map("organizations")
   @@index([ownerId])
 }
 
 // ---------------------
-// Org Settings
+// Workspace Settings
 // ---------------------
-model OrgSettings {
+model WorkspaceSettings {
   id                    String   @id @default(uuid()) @db.Uuid
   workspaceId           String   @unique @db.Uuid
   orgId                 String? @db.Uuid
@@ -76,7 +76,7 @@ model OrgSettings {
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   organization   Organization? @relation(fields: [orgId], references: [id])
 
-  @@map("org_settings")
+  @@map("workspace_settings")
 }
 
 // ---------------------

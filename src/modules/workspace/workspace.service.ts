@@ -50,8 +50,8 @@ export class WorkspaceService {
       },
     });
 
-    // Create default OrgSettings
-    await this.prisma.orgSettings.create({
+    // Create default WorkspaceSettings
+    await this.prisma.workspaceSettings.create({
       data: {
         workspaceId: workspace.id,
       },
@@ -113,7 +113,7 @@ export class WorkspaceService {
         role: dto.role.toUpperCase() as UserRole,
       },
     });
-  }
+  }s
 
   async getOrgSetting(workspaceId: string) {
     // Only allow for non-personal orgs
@@ -121,7 +121,7 @@ export class WorkspaceService {
       where: { id: workspaceId },
     });
     if (!workspace) throw new BadRequestException('Workspace not found');
-    return this.prisma.orgSettings.findUnique({
+    return this.prisma.workspaceSettings.findUnique({
       where: { workspaceId },
       omit: {
         id: true,
@@ -163,7 +163,7 @@ export class WorkspaceService {
   }
 
   async setSystemPrompt(workspaceId: string, systemPrompt: string) {
-    return this.prisma.orgSettings.update({
+    return this.prisma.workspaceSettings.update({
       where: { workspaceId },
       data: { systemPrompt },
     });
@@ -175,7 +175,7 @@ export class WorkspaceService {
     llmModel: string,
     temperature: number,
   ) {
-    return this.prisma.orgSettings.update({
+    return this.prisma.workspaceSettings.update({
       where: { workspaceId },
       data: { embeddingModel, llmModel, temperature },
       omit: {
