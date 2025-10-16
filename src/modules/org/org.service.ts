@@ -56,6 +56,24 @@ async createOrganization(name: string, tenantId: string, ownerId: string) {
   return org;
 }
 
+async checkOwnership(ownerId: string, orgId: string) {
+  const org = await this.prisma.organization.findFirst({
+    where: {
+      id: orgId,
+      ownerId: ownerId,
+    },
+    include: {
+      workspaces: true,
+    },
+  });
+
+  if (!org) {
+    throw new NotFoundException('Organization not found or not owned by user');
+  }
+
+  return org;
+}
+
   async listOrganizations(userId: string) {
     return this.prisma.organization.findMany({ where: { ownerId: userId }, orderBy: { createdAt: 'desc' }, include: {
       workspaces: true,

@@ -77,4 +77,13 @@ async deleteOrganization(
   return this.orgService.deleteOrganization(id, req.user.id);
 }
 
+  @Get('owner')
+@ApiOperation({ summary: 'Check organization ownership' })
+@ApiResponse({ status: 200, description: 'Ownership details.' })
+checkOwnership(
+  @Req() req: { user: { id: string }, orgId: string },
+) {
+  return this.orgService.checkOwnership(req.user.id, req.orgId);
+}
+
 }

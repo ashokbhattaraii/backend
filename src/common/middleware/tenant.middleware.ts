@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NestMiddleware,
   UnauthorizedException,
@@ -39,6 +40,23 @@ export class TenantMiddleware implements NestMiddleware {
       throw new UnauthorizedException('Workspace not found');
     }
     req.workspace = workspace;
+
+       // Fetch the organization ID for this workspace
+    const orgId = workspace.orgId;
+    if (!orgId) {
+      throw new BadRequestException('Workspace does not belong to an organization');
+    }
+
+    const org = await this.prisma.organization.findFirst({
+      where: { id: orgId },
+    });
+
+    if (!org) {
+      throw new BadRequestException('Organization not found for this workspace');
+    }
+
+    // Store orgId in the request object
+    req.orgId = org.id;
     next();
   }
 }
