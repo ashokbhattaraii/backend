@@ -59,6 +59,38 @@ export class WorkspaceService {
     return workspace;
   }
 
+   async createWorkspaceAdmin(name: string, description: string, ownerId: string, orgId: string) {
+    // Generate a slug for the team workspace
+    const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+    // Create the workspace first
+    const workspace = await this.prisma.workspace.create({
+      data: {
+        name,
+        description,
+        slug,
+        isPersonal: false,
+        ownerId,
+        orgId,
+      },
+    });
+    // Add the owner as ADMIN in userWorkspaceRole
+    await this.prisma.userWorkspaceRole.create({
+      data: {
+        workspaceId: workspace.id,
+        userId: ownerId,
+        role: UserRole.OWNER,
+      },
+    });
+
+    // Create default WorkspaceSettings
+    await this.prisma.workspaceSettings.create({
+      data: {
+        workspaceId: workspace.id,
+      },
+    });
+    return workspace;
+  }
+
   async addUser(
     workspaceId: string,
     inviterId: string,

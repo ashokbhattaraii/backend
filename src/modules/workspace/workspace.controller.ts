@@ -61,6 +61,18 @@ export class WorkspaceController {
     return this.workspaceService.createWorkspace(dto.name, dto.description, req.user.id);
   }
 
+   @Post('admin')
+  @ApiOperation({ summary: 'Create a new org workspace' })
+   @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+  })
+  @ApiResponse({ status: 201, description: 'Org workspace created.' })
+  createWorkspaceByAdmin(@Body() dto: CreateWorkspaceDto, @Req() req: { user: { id: string },orgId: string }) {
+    return this.workspaceService.createWorkspaceAdmin(dto.name, dto.description, req.user.id, req.orgId);
+  }
+
   @Get('members')
   @ApiHeader({
     name: 'x-tenant-id',
