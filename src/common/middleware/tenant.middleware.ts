@@ -12,8 +12,9 @@ export class TenantMiddleware implements NestMiddleware {
 
   async use(req: any, res: any, next: () => void) {
     // Skip tenant check for auth routes, docs, admin and org creation
-    const url =req.url || '';
-    const orgIdRouteRegex = /^\/api\/v1\/organizations\/[^\/]+(\/workspaces)?\/?$/;
+    const url = req.url || '';
+    const orgIdRouteRegex =
+      /^\/api\/v1\/organizations\/[^\/]+(\/workspaces)?\/?$/;
 
     if (
       url.startsWith('/api/v1/auth') ||
@@ -41,22 +42,8 @@ export class TenantMiddleware implements NestMiddleware {
     }
     req.workspace = workspace;
 
-       // Fetch the organization ID for this workspace
-    const orgId = workspace.orgId;
-    if (!orgId) {
-      throw new BadRequestException('Workspace does not belong to an organization');
-    }
-
-    const org = await this.prisma.organization.findFirst({
-      where: { id: orgId },
-    });
-
-    if (!org) {
-      throw new BadRequestException('Organization not found for this workspace');
-    }
-
-    // Store orgId in the request object
-    req.orgId = org.id;
+    // Fetch the organization ID for this workspace
+    req.orgId = workspace.orgId;
     next();
   }
 }
