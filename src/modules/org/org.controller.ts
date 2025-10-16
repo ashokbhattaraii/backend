@@ -22,7 +22,8 @@ export class OrgController {
   })
   @ApiResponse({ status: 201, description: 'Organization created.' })
   createOrganization(
-    @Body()  dto: CreateOrgDto, @Req() req: { user: { id: string } },@Headers('x-tenant-id') tenantId: string,
+    @Body()  dto: CreateOrgDto, @Req() req: { user: { id: string } },
+    @Headers('x-tenant-id') tenantId: string,
 ) : Record<string, any>{
     return this.orgService.createOrganization(dto.name, tenantId, req.user.id);
   }
@@ -40,18 +41,25 @@ export class OrgController {
     return this.orgService.listOrganizations(req.user.id);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get organization by ID' })
-   @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
-    required: true,
-    example: 'user-123',
-  })
-  @ApiResponse({ status: 200, description: 'Organization details.' })
-  getOrganizationById(@Param('id') id: string) {
-    return this.orgService.getOrganizationById(id);
+  @Get(':id/workspaces')
+  @ApiOperation({ summary: "List workspaces of a specific organization" })
+  @ApiResponse({ status: 200, description: 'List of workspaces.' })
+  async listOrganizationWorkspaces(
+    @Param('id') orgId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.orgService.listOrganizationWorkspaces(req.user.id, orgId);
   }
+
+  @Get(':id')
+@ApiOperation({ summary: 'Get organization by ID' })
+@ApiResponse({ status: 200, description: 'Organization details.' })
+getOrganizationById(
+  @Req() req: { user: { id: string } },
+  @Param('id') id: string,
+) {
+  return this.orgService.getOrganizationById(req.user.id, id);
+}
 
   @Delete(':id')
 @ApiOperation({ summary: 'Delete organization' })

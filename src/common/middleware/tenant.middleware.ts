@@ -11,12 +11,15 @@ export class TenantMiddleware implements NestMiddleware {
 
   async use(req: any, res: any, next: () => void) {
     // Skip tenant check for auth routes, docs, admin and org creation
-    const url = req.url || '';
+    const url =req.url || '';
+    const orgIdRouteRegex = /^\/api\/v1\/organizations\/[^\/]+(\/workspaces)?\/?$/;
+
     if (
       url.startsWith('/api/v1/auth') ||
       url.startsWith('/api/docs') ||
       url.startsWith('/api/v1/admin') ||
       url.startsWith('/api/v1/workspaces/my-workspaces') ||
+      orgIdRouteRegex.test(url) ||
       (url === '/api/v1/workspaces' && req.method === 'POST') ||
       url.startsWith('/api/v1/rag/health')
     ) {
