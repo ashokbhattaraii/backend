@@ -86,13 +86,13 @@ export class OrgController {
     return this.orgService.deleteOrganization(id, req.user.id);
   }
 
-  @Get(':id/owner')
+  @Get(':orgId/owner')
   @ApiOperation({ summary: 'Check organization ownership' })
-  @ApiResponse({ status: 200, description: 'Ownership details.' })
+  @ApiResponse({ status: 200, description: 'Ownership status true/false.' })
   checkOwnership(
-    @Param('id') id: string,
+    @Param('id') orgId: string,
     @Req() req: { user: { id: string } },
   ) {
-    return this.orgService.checkOwnership(req.user.id, id);
+    return this.orgService.checkOwnership(req.user.id, orgId);
   }
 }
