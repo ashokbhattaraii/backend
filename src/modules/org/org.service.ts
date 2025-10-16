@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -41,15 +41,38 @@ async createOrganization(name: string, tenantId: string, ownerId: string) {
 });
 }
 
-  async getOrganizationById(id: string) {
-    return this.prisma.organization.findUnique({ where: { id } });
+  async getOrganizationById(ownerId: string, id: string) {
+  const org = await this.prisma.organization.findUnique({
+    where: { id, ownerId },
+  });
+
+  if (!org) {
+    throw new NotFoundException('Organization not found or not owned by user');
   }
+
+  return org;
+}
 
   async listOrganizations(userId: string) {
     return this.prisma.organization.findMany({ where: { ownerId: userId }, orderBy: { createdAt: 'desc' }, include: {
       workspaces: true,
     }, });
   }
+
+ async listOrganizationWorkspaces(userId: string, orgId: string) {
+  // Ensure the org belongs to the user
+  const org = await this.prisma.organization.findFirst({
+    where: { id: orgId, ownerId: userId },
+    include: { workspaces: true },
+  });
+
+
+  if (!org) {
+    throw new NotFoundException('Organization not found or not owned by user');
+  }
+
+  return org.workspaces;
+}
 
  async deleteOrganization(orgId: string, userId: string) {
   const org = await this.prisma.organization.findUnique({
