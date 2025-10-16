@@ -44,6 +44,9 @@ async createOrganization(name: string, tenantId: string, ownerId: string) {
   async getOrganizationById(ownerId: string, id: string) {
   const org = await this.prisma.organization.findUnique({
     where: { id, ownerId },
+    include: {
+      workspaces: true,
+    },
   });
 
   if (!org) {
