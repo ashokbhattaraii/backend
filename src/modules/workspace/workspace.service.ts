@@ -79,6 +79,7 @@ export class WorkspaceService {
         workspaceId: workspace.id,
         userId: ownerId,
         role: UserRole.OWNER,
+        orgId: orgId,
       },
     });
 
@@ -86,6 +87,7 @@ export class WorkspaceService {
     await this.prisma.workspaceSettings.create({
       data: {
         workspaceId: workspace.id,
+        orgId: orgId,
       },
     });
     return workspace;
