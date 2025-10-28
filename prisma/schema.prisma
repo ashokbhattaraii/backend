@@ -12,13 +12,12 @@ datasource db {
 // ---------------------
 model Workspace {
   id          String   @id @default(uuid()) @db.Uuid
-  orgId       String? @db.Uuid
+  orgId       String @db.Uuid
   name        String   @db.VarChar(255)
   slug        String   @unique @db.VarChar(100)
   description String?  @db.Text
   isActive    Boolean  @default(true)
-  isPersonal  Boolean  @default(false)
-  ownerId     String?  @db.Uuid // maps to auth.users.id
+  ownerId     String  @db.Uuid // maps to auth.users.id
   createdAt   DateTime @default(now()) @db.Timestamptz
   updatedAt   DateTime @default(now()) @db.Timestamptz
 
@@ -29,6 +28,7 @@ model Workspace {
   documents   Document[]
   queries     QueryHistory[]
   apiKeys     OrganizationApiKey[]
+  invitations Invitation[]
 
   @@map("workspaces")
 }
@@ -50,6 +50,7 @@ model Organization {
   workspaceSettings               WorkspaceSettings[]
   userWorkspaceRoles              UserWorkspaceRole[] 
   userOrganizationRoles           UserOrganizationRole[] 
+  invitations                     Invitation[] 
 
   @@map("organizations")
   @@index([ownerId])
@@ -87,7 +88,7 @@ model UserWorkspaceRole {
   userId          String   @db.Uuid // references auth.users.id
   workspaceId     String   @db.Uuid
   orgId                 String? @db.Uuid
-  role            UserRole @default(VIEWER)
+  role            UserRole @default(WORKSPACE_MEMBER)
   invitedBy       String?  @db.Uuid
   joinedAt        DateTime @default(now()) @db.Timestamptz
   isActive        Boolean  @default(true)
@@ -98,7 +99,7 @@ model UserWorkspaceRole {
 
   @@unique([userId, workspaceId])
   @@index([workspaceId, role])
-  @@map("user_workspace_roles")
+  @@map("workspace_members")
 }
 
 // ---------------------
@@ -108,7 +109,7 @@ model UserOrganizationRole {
   id              String   @id @default(uuid()) @db.Uuid
   userId          String   @db.Uuid // references auth.users.id
   orgId           String   @db.Uuid
-  role            UserRole @default(VIEWER)
+  role            UserRole @default(ORG_MEMBER)
   invitedBy       String?  @db.Uuid
   joinedAt        DateTime @default(now()) @db.Timestamptz
   isActive        Boolean  @default(true)
@@ -118,7 +119,7 @@ model UserOrganizationRole {
 
   @@unique([userId, orgId])
   @@index([orgId, role])
-  @@map("user_organization_roles")
+  @@map("organization_members")
 }
 
 // ---------------------
@@ -207,10 +208,18 @@ model user_allowlist {
 // Enums
 // ---------------------
 enum UserRole {
-  OWNER
-  ADMIN
-  MEMBER
-  VIEWER
+  ORG_ADMIN
+  ORG_MEMBER
+  WORKSPACE_ADMIN
+  WORKSPACE_MEMBER
+  WORKSPACE_VIEWER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  CANCELLED
+  EXPIRED
 }
 
 enum DocumentStatus {
@@ -219,4 +228,32 @@ enum DocumentStatus {
   PROCESSED
   FAILED
   DELETED
+}
+
+// ---------------------
+// Invitations
+// ---------------------
+model Invitation {
+  id          String   @id @default(uuid()) @db.Uuid
+  email       String   @db.VarChar(255)
+  token       String   @unique @db.VarChar(255)
+  orgId       String?  @db.Uuid
+  workspaceId String?  @db.Uuid
+  role        UserRole
+  invitedBy   String   @db.Uuid // references auth.users.id
+  status      InvitationStatus @default(PENDING)
+  message     String?  @db.Text
+  expiresAt   DateTime @db.Timestamptz
+  acceptedAt  DateTime? @db.Timestamptz
+  createdAt   DateTime @default(now()) @db.Timestamptz
+
+  // Relations
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workspace    Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([token])
+  @@index([orgId])
+  @@index([workspaceId])
+  @@map("invitations")
 }
