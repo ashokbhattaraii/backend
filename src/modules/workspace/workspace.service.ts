@@ -5,48 +5,99 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
+import { AddUserDto } from './dto';
+import { InvitationService } from '../invitation/invitation.service';
 
 @Injectable()
 export class WorkspaceService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private invitationService: InvitationService,
+  ) {}
 
+  /**
+   * Get all workspaces for a user (both as member and through organization access)
+   * According to PRD: Users can access workspaces they are members of
+   */
   async getUserWorkspaces(userId: string) {
-    // Personal workspace
-    const personal = await this.prisma.workspace.findFirst({
-      where: { isPersonal: true, ownerId: userId },
-    });
-    // Team workspaces
-    const teams = await this.prisma.workspace.findMany({
+    // Get workspaces where user is directly a member
+    const userWorkspaces = await this.prisma.workspace.findMany({
       where: {
-        isPersonal: false,
-        users: { some: { userId } },
+        users: {
+          some: {
+            userId,
+            isActive: true,
+          },
+        },
+      },
+      include: {
+        organization: {
+          select: { id: true, name: true, slug: true },
+        },
+        users: {
+          where: { userId },
+          select: { role: true, joinedAt: true },
+        },
+        _count: {
+          select: { users: true },
+        },
       },
     });
+
+    // Get organizations where user is a member to see available workspaces
+    const orgMemberships = await this.prisma.userOrganizationRole.findMany({
+      where: { userId, isActive: true },
+      include: {
+        organization: {
+          select: { id: true, name: true, slug: true },
+        },
+      },
+    });
+
     return {
-      personal,
-      teams,
+      myWorkspaces: userWorkspaces,
+      organizations: orgMemberships,
     };
   }
 
   async createWorkspace(name: string, description: string, ownerId: string) {
+    // First, check if user belongs to any organization
+    const userOrgMembership = await this.prisma.userOrganizationRole.findFirst({
+      where: {
+        userId: ownerId,
+        isActive: true,
+        role: { in: [UserRole.ORG_ADMIN] }, // Only org admins can create workspaces
+      },
+      include: { organization: true },
+    });
+
+    if (!userOrgMembership) {
+      throw new BadRequestException(
+        'You must be an organization admin to create workspaces. Please create an organization first.',
+      );
+    }
+
     // Generate a slug for the team workspace
     const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
-    // Create the workspace first
+
+    // Create the workspace linked to the user's organization
     const workspace = await this.prisma.workspace.create({
       data: {
         name,
         description,
         slug,
-        isPersonal: false,
         ownerId,
+        orgId: userOrgMembership.orgId, // Link to organization
       },
     });
-    // Add the owner as ADMIN in userWorkspaceRole
+
+    // Add the owner as WORKSPACE_ADMIN in workspace_members
     await this.prisma.userWorkspaceRole.create({
       data: {
         workspaceId: workspace.id,
         userId: ownerId,
-        role: UserRole.OWNER,
+        role: UserRole.WORKSPACE_ADMIN,
+        orgId: userOrgMembership.orgId, // Link to organization
       },
     });
 
@@ -54,102 +105,122 @@ export class WorkspaceService {
     await this.prisma.workspaceSettings.create({
       data: {
         workspaceId: workspace.id,
+        orgId: userOrgMembership.orgId, // Link to organization
       },
     });
+
     return workspace;
   }
 
-   async createWorkspaceAdmin(name: string, description: string, ownerId: string, orgId: string) {
-    // Generate a slug for the team workspace
-    const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
-    // Create the workspace first
-    const workspace = await this.prisma.workspace.create({
-      data: {
-        name,
-        description,
-        slug,
-        isPersonal: false,
-        ownerId,
-        orgId,
-      },
-    });
-    // Add the owner as ADMIN in userWorkspaceRole
-    await this.prisma.userWorkspaceRole.create({
-      data: {
-        workspaceId: workspace.id,
-        userId: ownerId,
-        role: UserRole.OWNER,
-        orgId: orgId,
-      },
-    });
-
-    // Create default WorkspaceSettings
-    await this.prisma.workspaceSettings.create({
-      data: {
-        workspaceId: workspace.id,
-        orgId: orgId,
-      },
-    });
-    return workspace;
-  }
-
-  async addUser(
-    workspaceId: string,
-    inviterId: string,
-    dto: { email: string; role: 'owner' | 'admin' | 'member' | 'viewer' },
-  ) {
-    // 1. Fetch org and inviter's membership/role
+  async addUser(workspaceId: string, inviterId: string, dto: AddUserDto) {
+    // 1. Fetch workspace and verify permissions
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
+      include: { organization: true },
     });
-    if (!workspace) throw new BadRequestException('Organization not found');
-    if (workspace.isPersonal)
+
+    if (!workspace) {
+      throw new BadRequestException('Workspace not found');
+    }
+
+    if (!workspace.orgId) {
       throw new ForbiddenException(
         'Cannot add members to a personal workspace',
       );
+    }
 
-    // OWNER-only check
+    // Only WORKSPACE_ADMIN can invite members
     const inviterRole = await this.prisma.userWorkspaceRole.findFirst({
       where: { workspaceId, userId: inviterId },
     });
-    if (!inviterRole || inviterRole.role.toLowerCase() !== 'owner') {
+
+    if (!inviterRole || inviterRole.role !== UserRole.WORKSPACE_ADMIN) {
       throw new ForbiddenException(
-        'Only OWNER can add members to this workspace.',
+        'Only WORKSPACE_ADMIN can add members to this workspace.',
       );
     }
 
-    // 2. Check if user exists by email in Supabase auth.users
+    // 2. Check if user exists in the system
     const users = await this.prisma.$queryRawUnsafe<
       { id: string; email: string }[]
     >(`SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`, dto.email);
-    const user = users[0];
-    if (!user) {
-      throw new BadRequestException('User with this email does not exist.');
-    }
 
-    // 3. Prevent duplicate membership
-    const existingMembership = await this.prisma.userWorkspaceRole.findFirst(
-      {
-        where: { workspaceId, userId: user.id },
-      },
-    );
-    if (existingMembership) {
-      throw new BadRequestException(
-        'User is already a member of this workspace.',
+    const existingUser = users[0];
+
+    if (existingUser) {
+      // User exists - check if already a member and add directly
+      const existingMembership = await this.prisma.userWorkspaceRole.findFirst({
+        where: { workspaceId, userId: existingUser.id },
+      });
+
+      if (existingMembership) {
+        throw new BadRequestException(
+          'User is already a member of this workspace.',
+        );
+      }
+
+      // Map role and add user directly to workspace
+      const roleMap: Record<string, UserRole> = {
+        admin: UserRole.WORKSPACE_ADMIN,
+        member: UserRole.WORKSPACE_MEMBER,
+        viewer: UserRole.WORKSPACE_VIEWER,
+      };
+
+      const mappedRole = roleMap[dto.role.toLowerCase()];
+      if (!mappedRole) {
+        throw new BadRequestException('Invalid role');
+      }
+
+      // Add user to workspace
+      const workspaceRole = await this.prisma.userWorkspaceRole.create({
+        data: {
+          workspaceId,
+          userId: existingUser.id,
+          role: mappedRole,
+        },
+      });
+
+      return {
+        success: true,
+        message: 'User added to workspace successfully',
+        userAdded: true,
+        workspaceRole,
+      };
+    } else {
+      // User doesn't exist - send invitation
+      const roleMap: Record<string, UserRole> = {
+        admin: UserRole.WORKSPACE_ADMIN,
+        member: UserRole.WORKSPACE_MEMBER,
+        viewer: UserRole.WORKSPACE_VIEWER,
+      };
+
+      const mappedRole = roleMap[dto.role.toLowerCase()];
+      if (!mappedRole) {
+        throw new BadRequestException('Invalid role');
+      }
+
+      // Create invitation using the existing invitation service
+      const invitation = await this.invitationService.createInvitation(
+        {
+          email: dto.email,
+          role: mappedRole,
+          orgId: workspace.orgId,
+          workspaceId: workspaceId,
+          message: `You have been invited to join the ${workspace.name} workspace in ${workspace.organization?.name || 'the organization'}.`,
+        },
+        inviterId,
       );
+
+      return {
+        success: true,
+        message: 'Invitation sent successfully',
+        userAdded: false,
+        invitation,
+      };
     }
+  }
 
-    // 4. Add user to workspace
-    return this.prisma.userWorkspaceRole.create({
-      data: {
-        workspaceId,
-        userId: user.id,
-        role: dto.role.toUpperCase() as UserRole,
-      },
-    });
-  }s
-
-  async getOrgSetting(workspaceId: string) {
+  async getWorkspaceSetting(workspaceId: string) {
     // Only allow for non-personal orgs
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
@@ -162,38 +233,6 @@ export class WorkspaceService {
         workspaceId: true,
       },
     });
-  }
-
-  async getOrgMembers(workspaceId: string) {
-    // Only allow for non-personal orgs
-    const org = await this.prisma.workspace.findUnique({
-      where: { id: workspaceId },
-    });
-    if (!org) throw new BadRequestException('Organization not found');
-    if (org.isPersonal)
-      throw new ForbiddenException('Demo workspace has no members list');
-
-    // Get all members for this org
-    const roles = await this.prisma.userWorkspaceRole.findMany({
-      where: { workspaceId },
-    });
-
-    if (roles.length === 0) return [];
-
-    // Get user details from auth.users
-    const userIds = roles.map((r) => r.userId);
-    const users = await this.prisma.$queryRawUnsafe<
-      { id: string; email: string; name?: string }[]
-    >(
-      `SELECT id, raw_user_meta_data->>'full_name' AS display_name, email FROM auth.users WHERE id = ANY($1::uuid[])`,
-      userIds,
-    );
-
-    // Merge user details with roles
-    return roles.map((role) => ({
-      ...role,
-      user: users.find((u) => u.id === role.userId),
-    }));
   }
 
   async setSystemPrompt(workspaceId: string, systemPrompt: string) {
@@ -217,5 +256,85 @@ export class WorkspaceService {
         workspaceId: true,
       },
     });
+  }
+
+  /**
+   * Remove user from workspace
+   * Only WORKSPACE_ADMIN can remove users from workspace
+   * Cannot remove self or other admins
+   */
+  async removeUser(
+    workspaceId: string,
+    requesterId: string,
+    removeUserDto: { email: string },
+  ) {
+    // Verify requester is WORKSPACE_ADMIN
+    const requesterRole = await this.prisma.userWorkspaceRole.findUnique({
+      where: {
+        userId_workspaceId: {
+          userId: requesterId,
+          workspaceId,
+        },
+      },
+    });
+
+    if (!requesterRole || requesterRole.role !== 'WORKSPACE_ADMIN') {
+      throw new BadRequestException(
+        'Only workspace admins can remove users from workspace',
+      );
+    }
+
+    // Find user to remove
+    const userToRemove = await this.prisma.$queryRawUnsafe<
+      { id: string; email: string }[]
+    >(
+      `SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`,
+      removeUserDto.email,
+    );
+
+    if (!userToRemove || userToRemove.length === 0) {
+      throw new BadRequestException('User not found');
+    }
+
+    const userToRemoveData = userToRemove[0];
+
+    // Check if user is in the workspace
+    const workspaceMember = await this.prisma.userWorkspaceRole.findUnique({
+      where: {
+        userId_workspaceId: {
+          userId: userToRemoveData.id,
+          workspaceId,
+        },
+      },
+    });
+
+    if (!workspaceMember) {
+      throw new BadRequestException('User is not a member of this workspace');
+    }
+
+    // Prevent self-removal
+    if (userToRemoveData.id === requesterId) {
+      throw new BadRequestException('Cannot remove yourself from workspace');
+    }
+
+    // Prevent removing other workspace admins
+    if (workspaceMember.role === 'WORKSPACE_ADMIN') {
+      throw new BadRequestException('Cannot remove workspace admin');
+    }
+
+    // Remove user from workspace
+    await this.prisma.userWorkspaceRole.delete({
+      where: {
+        userId_workspaceId: {
+          userId: userToRemoveData.id,
+          workspaceId,
+        },
+      },
+    });
+
+    return {
+      success: true,
+      message: 'User removed from workspace successfully',
+    };
   }
 }

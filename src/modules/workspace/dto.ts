@@ -1,64 +1,59 @@
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsOptional, IsString, IsEmail, IsNotEmpty } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
+/**
+ * PRD Section 3.3: Create workspace DTO
+ * Used by ORG_ADMIN to create workspaces under their organization
+ */
 export class CreateWorkspaceDto {
   @ApiProperty({
-    example: 'Acme Corp',
+    example: 'My Team Workspace',
     description: 'Name of the workspace',
   })
   @IsString()
   name!: string;
 
+  @ApiProperty({
+    example: 'A workspace for our team collaboration',
+    description: 'Optional description of the workspace',
+    required: false,
+  })
   @IsString()
   @IsOptional()
-  description!: string;
+  description?: string;
 }
 
+/**
+ * PRD Section 3.4: Add user DTO for workspace invitations
+ * Used by WORKSPACE_ADMIN to invite users by email
+ */
 export class AddUserDto {
   @ApiProperty({
     example: 'user@example.com',
-    description: 'Email of the user to invite',
+    description: 'Email of the user to invite to the workspace',
   })
   @IsString()
   email!: string;
 
   @ApiProperty({
-    example: 'admin',
-    enum: ['owner', 'admin', 'member', 'viewer'],
-    description: 'Role to assign',
+    example: 'member',
+    enum: ['admin', 'member', 'viewer'],
+    description: 'Role to assign to the invited user',
   })
   @IsString()
-  role!: 'owner' | 'admin' | 'member' | 'viewer';
+  role!: 'admin' | 'member' | 'viewer';
 }
 
-export class SetModelDto {
+/**
+ * PRD Section 3.4: Remove user DTO for workspace management
+ * Used by WORKSPACE_ADMIN to remove users from workspace
+ */
+export class RemoveUserDto {
   @ApiProperty({
-    example: 'text-embedding-3-small',
-    description: 'Embedding model name',
+    description: 'Email of the user to remove from workspace',
+    example: 'user@example.com',
   })
-  @IsString()
-  embeddingModel!: string;
-
-  @ApiProperty({
-    example: 'llama3.1:latest',
-    description: 'LLM Model name',
-  })
-  @IsString()
-  llmModel!: string;
-
-  @ApiProperty({
-    example: '0.7',
-    description: '0.1-1.0',
-  })
-  @IsNumber()
-  temperature!: number;
-}
-
-export class SetSystemPromptDto {
-  @ApiProperty({
-    example: 'You are a helpful AI assistant',
-    description: 'System Prompt',
-  })
-  @IsString()
-  systemPrompt!: string;
+  @IsEmail({}, { message: 'Please provide a valid email address' })
+  @IsNotEmpty({ message: 'Email is required' })
+  email: string;
 }

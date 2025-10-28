@@ -7,11 +7,12 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { DocumentModule } from './modules/document/document.module';
 import { EmbeddingModule } from './modules/embedding/embedding.module';
 import { RAGModule } from './modules/rag/rag.module';
-import { AuthModule } from './modules/auth/auth.module';
 import { OrganizationApiKeyModule } from './modules/organization-api-key/organization-api-key.module';
 import { AdminDocumentModule } from './modules/admin/document/document.module';
 import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module';
 import { OrgModule } from './modules/org/org.module';
+import { InvitationModule } from './modules/invitation/invitation.module';
+import { EmailModule } from './services/email/email.module';
 
 @Module({
   imports: [
@@ -23,17 +24,18 @@ import { OrgModule } from './modules/org/org.module';
       secret: process.env.JWT_SECRET,
       signOptions: { expiresIn: process.env.JWT_DURATION },
     }),
-    OrganizationApiKeyModule,
-    AuthModule,
-    CoreModule,
     AdminDocumentModule,
-    DocumentModule,
     AdminEmbeddingModule,
+    CoreModule,
+    DocumentModule,
+    EmailModule,
     EmbeddingModule,
-    RAGModule,
-    WorkspaceModule,
+    InvitationModule,
+    OrganizationApiKeyModule,
     OrgModule,
     PrismaModule,
+    RAGModule,
+    WorkspaceModule,
   ],
 })
 export class AppModule {}

@@ -219,6 +219,7 @@ enum InvitationStatus {
   PENDING
   ACCEPTED
   CANCELLED
+  REVOKED
   EXPIRED
 }
 

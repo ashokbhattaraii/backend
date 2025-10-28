@@ -33,9 +33,6 @@ async function bootstrap() {
   const { UserMiddleware } = await import(
     './common/middleware/user.middleware'
   );
-  const { TenantMiddleware } = await import(
-    './common/middleware/tenant.middleware'
-  );
   const { AdminMiddleware } = await import(
     './common/middleware/admin.middleware'
   );
@@ -67,7 +64,6 @@ async function bootstrap() {
     .addHook('preHandler', async (req, res) => {
       await new UserMiddleware(jwtService, prisma).use(req, res, () => {});
       await new AdminMiddleware(prisma, jwtService).use(req, res, () => {});
-      await new TenantMiddleware(prisma).use(req, res, () => {});
     });
 
   app.setGlobalPrefix('api').enableVersioning({

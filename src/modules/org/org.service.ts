@@ -2,120 +2,249 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { UserRole } from '@prisma/client';
+
+export interface OrganizationMembership {
+  id: string;
+  name: string;
+  slug: string;
+  role: string;
+  joinedAt: Date;
+}
+
+export interface UserOrganizationStatus {
+  hasOrganization: boolean;
+  redirectTo: string;
+  message?: string;
+  organizations?: {
+    owned: Array<{ id: string; name: string; slug: string }>;
+    member: OrganizationMembership[];
+  };
+}
+
+export interface OnboardingStep {
+  action: string;
+  title: string;
+  description: string;
+  priority: string;
+}
+
+export interface PendingInvitation {
+  id: string;
+  email: string;
+  status: string;
+  expiresAt: Date;
+  workspace?: {
+    name: string;
+    slug: string;
+  } | null;
+  organization?: {
+    name: string;
+    slug: string;
+  } | null;
+}
 
 @Injectable()
 export class OrgService {
   constructor(private prisma: PrismaService) {}
 
   async createOrganization(name: string, tenantId: string, ownerId: string) {
-    if (!name) throw new BadRequestException('Organization name is required');
+    const baseSlug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .replace(/-+/g, '-');
+    const slug = `${baseSlug}-${Date.now()}`;
 
-    // Create the organization
-    const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
-    const org = await this.prisma.organization.create({
-      data: { name, slug, ownerId },
+    const organization = await this.prisma.organization.create({
+      data: {
+        name,
+        slug,
+        ownerId,
+      },
     });
 
-    // Find the workspace by tenantId (workspace.slug)
-    const workspace = await this.prisma.workspace.findUnique({
-      where: { slug: tenantId },
+    await this.prisma.userOrganizationRole.create({
+      data: {
+        userId: ownerId,
+        orgId: organization.id,
+        role: UserRole.ORG_ADMIN,
+      },
     });
 
-    if (!workspace) throw new BadRequestException('Workspace not found');
+    return organization;
+  }
 
-    return await this.prisma.$transaction(async (prisma) => {
-      await prisma.workspace.update({
-        where: { id: workspace.id },
-        data: { orgId: org.id },
-      });
-
-      await prisma.userWorkspaceRole.updateMany({
-        where: { workspaceId: workspace.id },
-        data: { orgId: org.id },
-      });
-
-      await prisma.workspaceSettings.update({
-        where: { workspaceId: workspace.id },
-        data: { orgId: org.id },
-      });
-
-      return org;
+  async checkUserOrganizationStatus(
+    userId: string,
+  ): Promise<UserOrganizationStatus> {
+    const ownedOrganizations = await this.prisma.organization.findMany({
+      where: { ownerId: userId },
+      select: { id: true, name: true, slug: true },
     });
+
+    const organizationMemberships =
+      await this.prisma.userOrganizationRole.findMany({
+        where: { userId, isActive: true },
+        include: {
+          organization: {
+            select: { id: true, name: true, slug: true },
+          },
+        },
+      });
+
+    const hasOrganizations =
+      ownedOrganizations.length > 0 || organizationMemberships.length > 0;
+
+    if (!hasOrganizations) {
+      return {
+        hasOrganization: false,
+        redirectTo: '/create-organization',
+        message: 'Please create an organization to get started',
+      };
+    }
+
+    const isAdmin =
+      ownedOrganizations.length > 0 ||
+      organizationMemberships.some((m) => m.role === UserRole.ORG_ADMIN);
+
+    return {
+      hasOrganization: true,
+      redirectTo: isAdmin ? '/admin-dashboard' : '/user-dashboard',
+      organizations: {
+        owned: ownedOrganizations,
+        member: organizationMemberships.map((m) => ({
+          id: m.organization!.id,
+          name: m.organization!.name,
+          slug: m.organization!.slug,
+          role: m.role,
+          joinedAt: m.joinedAt,
+        })),
+      },
+    };
   }
 
   async getOrganizationById(ownerId: string, id: string) {
-    const org = await this.prisma.organization.findUnique({
-      where: { id, ownerId },
+    const organization = await this.prisma.organization.findFirst({
+      where: {
+        id,
+        OR: [
+          { ownerId },
+          {
+            userOrganizationRoles: {
+              some: { userId: ownerId, isActive: true },
+            },
+          },
+        ],
+      },
       include: {
-        workspaces: true,
+        userOrganizationRoles: {
+          where: { isActive: true },
+          select: { userId: true, role: true, joinedAt: true },
+        },
+        workspaces: {
+          select: { id: true, name: true, slug: true },
+        },
       },
     });
 
-    if (!org) {
-      throw new NotFoundException(
-        'Organization not found or not owned by user',
-      );
+    if (!organization) {
+      throw new NotFoundException('Organization not found or access denied');
     }
 
-    return org;
+    return organization;
   }
 
   async checkOwnership(ownerId: string, orgId: string) {
-    const org = await this.prisma.organization.findFirst({
-      where: {
-        id: orgId,
-        ownerId: ownerId,
-      },
+    const organization = await this.prisma.organization.findFirst({
+      where: { id: orgId, ownerId },
     });
-
-    return org?.id ? true : false;
+    return !!organization;
   }
 
   async listOrganizations(userId: string) {
-    return this.prisma.organization.findMany({
+    const ownedOrgs = await this.prisma.organization.findMany({
       where: { ownerId: userId },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        workspaces: true,
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        createdAt: true,
+        _count: { select: { workspaces: true, userOrganizationRoles: true } },
       },
     });
+
+    const memberOrgs = await this.prisma.userOrganizationRole.findMany({
+      where: { userId, isActive: true },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            createdAt: true,
+            _count: {
+              select: { workspaces: true, userOrganizationRoles: true },
+            },
+          },
+        },
+      },
+    });
+
+    return {
+      owned: ownedOrgs.map((org) => ({ ...org, role: 'ORG_ADMIN' })),
+      member: memberOrgs.map((m) => ({
+        ...m.organization,
+        role: m.role,
+        joinedAt: m.joinedAt,
+      })),
+    };
   }
 
   async listOrganizationWorkspaces(userId: string, orgId: string) {
-    // Ensure the org belongs to the user
-    const org = await this.prisma.organization.findFirst({
-      where: { id: orgId, ownerId: userId },
-      include: { workspaces: true },
+    const membership = await this.prisma.userOrganizationRole.findFirst({
+      where: { userId, orgId, isActive: true },
     });
 
-    if (!org) {
-      throw new NotFoundException(
-        'Organization not found or not owned by user',
-      );
+    const isOwner = await this.prisma.organization.findFirst({
+      where: { id: orgId, ownerId: userId },
+    });
+
+    if (!membership && !isOwner) {
+      throw new ForbiddenException('Access denied to this organization');
     }
 
-    return org.workspaces;
+    return this.prisma.workspace.findMany({
+      where: { orgId },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        createdAt: true,
+        _count: { select: { users: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
   }
 
   async deleteOrganization(orgId: string, userId: string) {
-    const org = await this.prisma.organization.findUnique({
+    const organization = await this.prisma.organization.findFirst({
+      where: { id: orgId, ownerId: userId },
+    });
+
+    if (!organization) {
+      throw new ForbiddenException(
+        'Only organization owners can delete organizations',
+      );
+    }
+
+    await this.prisma.organization.delete({
       where: { id: orgId },
-      include: { workspaces: true },
     });
 
-    if (!org) throw new BadRequestException('Organization not found');
-    if (org.ownerId !== userId) throw new BadRequestException('Not authorized');
-
-    // Delete all linked workspaces first
-    await this.prisma.workspace.deleteMany({
-      where: { orgId },
-    });
-
-    // Then delete organization
-    await this.prisma.organization.delete({ where: { id: orgId } });
-
-    return { message: `Organization "${org.name}" deleted successfully` };
+    return { message: 'Organization deleted successfully' };
   }
 }

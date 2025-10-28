@@ -65,38 +65,30 @@ export class DocumentService {
   }
 
   /**
-   * Validates document limit for personal workspaces (max 2 documents)
-   * Team workspaces have no limit
+   * Validate document upload (placeholder for future limits)
+   * According to PRD: All workspaces belong to organizations
    * @param workspaceId Workspace ID
-   * @throws HttpException if limit is exceeded in personal workspace
+   * @throws HttpException if workspace is invalid
    */
   private async validateDocumentLimit(workspaceId: string): Promise<void> {
-    // Get workspace details to check if it's a personal workspace
+    // Verify workspace exists and belongs to an organization
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
-      select: { isPersonal: true },
+      select: { orgId: true },
     });
 
     if (!workspace) {
       throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
     }
 
-    // Only enforce limit for personal workspaces
-    if (workspace.isPersonal) {
-      const documentCount = await this.prisma.document.count({
-        where: {
-          workspaceId,
-          status: { not: 'DELETED' }, // Don't count deleted documents
-        },
-      });
-
-      if (documentCount >= 2) {
-        throw new HttpException(
-          'Demo workspace is limited to 2 documents. Please upgrade to a team workspace for unlimited documents.',
-          HttpStatus.FORBIDDEN,
-        );
-      }
+    if (!workspace.orgId) {
+      throw new HttpException(
+        'Invalid workspace configuration',
+        HttpStatus.BAD_REQUEST,
+      );
     }
+
+    // Future: Add organization-based limits here if needed
   }
 
   async createDocument(
@@ -134,7 +126,9 @@ export class DocumentService {
    */
   async cleanupOrphanedVectors(workspaceId: string): Promise<number> {
     try {
-      this.logger.log(`Starting cleanup of orphaned vectors for org ${workspaceId}`);
+      this.logger.log(
+        `Starting cleanup of orphaned vectors for org ${workspaceId}`,
+      );
 
       // Get all document IDs from database for this org
       const documents = await this.prisma.document.findMany({

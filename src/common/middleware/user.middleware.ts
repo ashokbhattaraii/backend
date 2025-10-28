@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
+import { EnhancedUser } from '../types/user.types';
 
 @Injectable()
 export class UserMiddleware implements NestMiddleware {
@@ -17,7 +18,6 @@ export class UserMiddleware implements NestMiddleware {
     // Skip user check for auth and docs routes
     const url = req.url || req.raw?.url || '';
     if (
-      url.startsWith('/api/v1/auth') ||
       url.startsWith('/api/docs') ||
       url.startsWith('/api/v1/rag/query-api') ||
       url.startsWith('/api/v1/rag/health')
@@ -46,10 +46,63 @@ export class UserMiddleware implements NestMiddleware {
       >`SELECT id, email FROM auth.users WHERE email = ${payload.email} LIMIT 1`;
       const user = users[0];
       if (!user) throw new UnauthorizedException('User not found in Supabase');
-      req.user = { id: user.id, email: user.email } as {
-        id: string;
-        email: string;
-      };
+
+      // Get user's organization roles
+      const organizationRoles = await this.prisma.userOrganizationRole.findMany(
+        {
+          where: {
+            userId: user.id,
+            isActive: true,
+          },
+          select: {
+            orgId: true,
+            role: true,
+            organization: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+              },
+            },
+          },
+        },
+      );
+
+      // Get user's workspace roles
+      const workspaceRoles = await this.prisma.userWorkspaceRole.findMany({
+        where: {
+          userId: user.id,
+          isActive: true,
+        },
+        select: {
+          workspaceId: true,
+          orgId: true,
+          role: true,
+          workspace: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      });
+
+      req.user = {
+        id: user.id,
+        email: user.email,
+        organizationRoles: organizationRoles.map((orgRole) => ({
+          orgId: orgRole.orgId,
+          role: orgRole.role,
+          organization: orgRole.organization,
+        })),
+        workspaceRoles: workspaceRoles.map((wsRole) => ({
+          workspaceId: wsRole.workspaceId,
+          orgId: wsRole.orgId,
+          role: wsRole.role,
+          workspace: wsRole.workspace,
+        })),
+      } as EnhancedUser;
       next();
     } catch {
       throw new UnauthorizedException('Invalid access token');
