@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Organization Invitation</title>
+   <style>
+      body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        line-height: 1.6;
+        color: #333;
+        max-width: 600px;
+        margin: 0 auto;
+        padding: 20px;
+        background-color: #f4f4f4;
+      }
+      .container {
+        background: white;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 0 20px rgba(0,0,0,0.1);
+      }
+      .header { text-align: center; margin-bottom: 30px; }
+      .logo { font-size: 28px; font-weight: bold; color: #4f46e5; margin-bottom: 10px; }
+      .title { font-size: 24px; color: #1f2937; margin-bottom: 20px; }
+      .content { margin-bottom: 30px; }
+      .highlight {
+        background-color: #f3f4f6;
+        padding: 15px;
+        border-radius: 8px;
+        border-left: 4px solid #4f46e5;
+        margin: 20px 0;
+      }
+      .button {
+        display: inline-block;
+        background-color: #4f46e5;
+        color: white !important;
+        padding: 12px 30px;
+        text-decoration: none;
+        border-radius: 8px;
+        font-weight: 600;
+        text-align: center;
+        margin: 20px 0;
+      }
+      .button:hover { background-color: #4338ca; }
+      .footer {
+        margin-top: 30px;
+        padding-top: 20px;
+        border-top: 1px solid #e5e7eb;
+        text-align: center;
+        color: #6b7280;
+        font-size: 14px;
+      }
+      .expiry { color: #ef4444; font-weight: 600; }
+    </style> 
+  
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <div class="logo">{{companyName}}</div>
+        <h1 class="title">You're Invited!</h1>
+      </div>
+      <div class="content">
+        <p>Hello!</p>
+        <p>You've been invited by <strong>{{inviterName}}</strong> to join <strong>{{organizationName}}</strong>{{workspaceText}}.</p>
+
+        {{#if message}}
+        <div class="highlight">
+        <strong>Personal message from {{inviterName}}:</strong><br>
+        "{{message}}"
+        </div>
+        {{/if}}
+       
+
+        <p>Click the button below to accept your invitation:</p>
+        <div style="text-align: center;">
+          <a href="{{invitationUrl}}" class="button">Accept Invitation</a>
+        </div>
+
+        <p>Or copy and paste this link into your browser:</p>
+        <p style="word-break: break-all; background-color: #f9fafb; padding: 10px; border-radius: 4px; font-family: monospace;">
+          {{invitationUrl}}
+        </p>
+
+        <div class="highlight">
+          <p><strong>Important:</strong> This invitation will expire on <span class="expiry">{{expiresAt}}</span>.</p>
+        </div>
+
+        <p>If you have any questions, please contact {{inviterName}} or your organization administrator.</p>
+      </div>
+
+      <div class="footer">
+        <p>This invitation was sent to {{email}}. If you believe you received this email in error, please ignore it.</p>
+        <p>&copy; {{year}} {{companyName}}. All rights reserved.</p>
+      </div>
+    </div>
+  </body>
+</html>
