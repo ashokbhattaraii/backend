@@ -33,7 +33,6 @@ export class InvitationService {
     dto: CreateInvitationDto,
     invitedBy: string,
   ): Promise<any> {
-    console.log({ dto });
     // Check if user already exists in the system by email
     const existingUsers = await this.prisma.$queryRawUnsafe<
       { id: string; email: string }[]
@@ -63,7 +62,7 @@ export class InvitationService {
       where: {
         email: dto.email,
         orgId: dto.orgId,
-        workspaceId: dto.workspaceId,
+        workspaceId: dto?.workspaceId ?? '',
         status: 'PENDING',
         expiresAt: { gt: new Date() },
       },
