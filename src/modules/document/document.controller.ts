@@ -68,7 +68,7 @@ export class DocumentController {
   })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -162,7 +162,7 @@ export class DocumentController {
   })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -209,7 +209,7 @@ export class DocumentController {
   @ApiOperation({ summary: 'Get all files for the current workspace' })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -235,7 +235,7 @@ export class DocumentController {
   @ApiOperation({ summary: 'Delete a document by ID' })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })

@@ -62,7 +62,7 @@ export class RAGController {
   })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -121,7 +121,7 @@ export class RAGController {
   })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -212,7 +212,7 @@ export class RAGController {
   })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'user-123',
   })
@@ -345,7 +345,7 @@ export class RAGController {
   })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -381,9 +381,9 @@ export class RAGController {
     description:
       'Returns detailed information about a specific collection including vector count.',
   })
-    @ApiHeader({
+  @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -421,7 +421,7 @@ export class RAGController {
   })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -508,9 +508,9 @@ export class RAGController {
     description:
       'Returns detailed statistics about documents and vectors in a collection.',
   })
-    @ApiHeader({
+  @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })

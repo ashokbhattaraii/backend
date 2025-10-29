@@ -32,7 +32,7 @@ export class EmbeddingController {
   @ApiOperation({ summary: 'Embed a PDF and store its embeddings in Qdrant' })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })
@@ -125,12 +125,11 @@ export class EmbeddingController {
     }
   }
 
-
   @Post('unembed')
   @ApiOperation({ summary: 'Remove embeddings for a document from Qdrant' })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
   })

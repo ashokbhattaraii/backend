@@ -25,7 +25,7 @@ export class UserMiddleware implements NestMiddleware {
       return next();
     }
     const token = req.headers['access_token'];
-    const workspaceId = req.headers['x-tenant-id'];
+    const workspaceSlug = req.headers['x-tenant-id'] as string; // Now expecting workspace slug instead of ID
 
     if (!token) {
       throw new UnauthorizedException('Missing access_token header');
@@ -105,16 +105,21 @@ export class UserMiddleware implements NestMiddleware {
           workspace: wsRole.workspace,
         })),
       } as EnhancedUser;
-      if (workspaceId) {
+      if (workspaceSlug) {
         const isUserAssocWorkspace = workspaceRoles.some(
-          (ws) => ws.workspaceId === workspaceId,
+          (ws) => ws.workspace.slug === workspaceSlug,
         );
         if (!isUserAssocWorkspace)
           throw new UnauthorizedException(
             "User doesn't belong to the requested workspace",
           );
+
+        // Find the workspace ID from the slug for req.workspace
+        const userWorkspace = workspaceRoles.find(
+          (ws) => ws.workspace.slug === workspaceSlug,
+        );
+        req.workspace = { id: userWorkspace?.workspaceId };
       }
-      req.workspace = { id: workspaceId };
       next();
     } catch (e: unknown) {
       let errMsg = 'Invalid access token';
