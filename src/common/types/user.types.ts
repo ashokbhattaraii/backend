@@ -1,6 +1,8 @@
 export interface EnhancedUser {
   id: string;
   email: string;
+  effectiveOrgId?: string;
+  isAllowlisted?: boolean;
   organizationRoles: Array<{
     orgId: string;
     role: string;

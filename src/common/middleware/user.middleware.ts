@@ -24,7 +24,9 @@ export class UserMiddleware implements NestMiddleware {
     ) {
       return next();
     }
-    const token = req.headers['access_token'] as string | undefined;
+    const token = req.headers['access_token'];
+    const workspaceId = req.headers['x-tenant-id'];
+
     if (!token) {
       throw new UnauthorizedException('Missing access_token header');
     }
@@ -103,9 +105,36 @@ export class UserMiddleware implements NestMiddleware {
           workspace: wsRole.workspace,
         })),
       } as EnhancedUser;
+      if (workspaceId) {
+        const isUserAssocWorkspace = workspaceRoles.some(
+          (ws) => ws.workspaceId === workspaceId,
+        );
+        if (!isUserAssocWorkspace)
+          throw new UnauthorizedException(
+            "User doesn't belong to the requested workspace",
+          );
+      }
+      req.workspace = { id: workspaceId };
       next();
-    } catch {
-      throw new UnauthorizedException('Invalid access token');
+    } catch (e: unknown) {
+      let errMsg = 'Invalid access token';
+      if (typeof e === 'string') {
+        errMsg = e;
+      } else if (e && typeof e === 'object') {
+        const maybeResponse = (e as { response?: unknown }).response;
+        if (maybeResponse && typeof maybeResponse === 'object') {
+          const maybeMessage = (maybeResponse as { message?: unknown }).message;
+          if (typeof maybeMessage === 'string' && maybeMessage.length > 0) {
+            errMsg = maybeMessage;
+          }
+        } else {
+          const maybeMessage = (e as { message?: unknown }).message;
+          if (typeof maybeMessage === 'string' && maybeMessage.length > 0) {
+            errMsg = maybeMessage;
+          }
+        }
+      }
+      throw new UnauthorizedException(errMsg);
     }
   }
 }
