@@ -6,18 +6,21 @@ import {
   Get,
   Param,
   Delete,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiHeader, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 import { WorkspaceService } from './workspace.service';
 import { CreateWorkspaceDto, AddUserDto, RemoveUserDto } from './dto';
-import { RolesGuard } from '../../common/guards/role.guard';
 import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
+import { ContextualRolesGuard } from 'src/common/guards/contextual-roles.guard';
+import { ContextualRoles } from '../../common/decorators/role.decorator';
 
 @ApiTags('Workspace')
 @Controller('workspaces')
-@UseGuards(RolesGuard)
+@UseGuards(ContextualRolesGuard)
 export class WorkspaceController {
   constructor(private readonly workspaceService: WorkspaceService) {}
 
@@ -50,6 +53,7 @@ export class WorkspaceController {
       'Creates workspace under organization where user is ORG_ADMIN. Creator becomes WORKSPACE_ADMIN.',
   })
   @ApiResponse({ status: 201, description: 'Workspace created successfully.' })
+  @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   createWorkspace(
     @Body() dto: CreateWorkspaceDto,
     @Req() req: { user: { id: string } },
@@ -66,7 +70,13 @@ export class WorkspaceController {
    * WORKSPACE_ADMIN can invite users by email to join workspace
    * System generates invitation token and sends email
    */
-  @Post(':workspaceId/invite')
+  @Post('invite')
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace Slug Only',
+    required: true,
+    example: 'workspace-123',
+  })
   @ApiOperation({
     summary: 'Invite user to workspace by email',
     description:
@@ -95,11 +105,22 @@ export class WorkspaceController {
       },
     },
   })
+  @ContextualRoles({ roles: ['WORKSPACE_ADMIN', 'ORG_ADMIN'] })
   inviteUser(
-    @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Body() dto: AddUserDto,
-    @Req() req: { user: { id: string } },
+    @Req()
+    req: {
+      workspace: { id: string };
+      user: { id: string };
+    },
   ) {
+    const workspaceId = req?.workspace?.id;
+    if (!workspaceId) {
+      throw new HttpException(
+        'Workspace not found in request.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     return this.workspaceService.addUser(workspaceId, req.user.id, dto);
   }
 
@@ -132,6 +153,7 @@ export class WorkspaceController {
     status: 400,
     description: 'Bad request - invalid permissions or user not found.',
   })
+  @ContextualRoles({ roles: ['WORKSPACE_ADMIN', 'ORG_ADMIN'] })
   removeUser(
     @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Body() dto: RemoveUserDto,

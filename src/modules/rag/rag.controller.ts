@@ -156,7 +156,7 @@ export class RAGController {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
       throw new HttpException(
-        'Organization not found in request.',
+        'Workspace not found in request.',
         HttpStatus.BAD_REQUEST,
       );
     }

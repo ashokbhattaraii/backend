@@ -16,17 +16,17 @@ export class UserMiddleware implements NestMiddleware {
 
   async use(req: any, res: any, next: () => void) {
     // Skip user check for auth and docs routes
-       const SKIP_PATHS = [
-        '/api/docs',
-        '/api/v1/rag/query-api',
-        '/api/v1/rag/health',
-      ];
+    const SKIP_PATHS = [
+      '/api/docs',
+      '/api/v1/rag/query-api',
+      '/api/v1/rag/health',
+    ];
 
-      const url = req.url || req.raw?.url || '';
+    const url = req.url || req.raw?.url || '';
 
-      if (SKIP_PATHS.some(path => url.startsWith(path))) {
-        return next();
-      }
+    if (SKIP_PATHS.some((path) => url.startsWith(path))) {
+      return next();
+    }
     const token = req.headers['access_token'];
     const workspaceSlug = req.headers['x-tenant-id'] as string; // Now expecting workspace slug instead of ID
 
@@ -72,7 +72,6 @@ export class UserMiddleware implements NestMiddleware {
           },
         },
       );
-
       // Get user's workspace roles
       const workspaceRoles = await this.prisma.userWorkspaceRole.findMany({
         where: {
@@ -108,6 +107,7 @@ export class UserMiddleware implements NestMiddleware {
           workspace: wsRole.workspace,
         })),
       } as EnhancedUser;
+
       if (workspaceSlug) {
         const isUserAssocWorkspace = workspaceRoles.some(
           (ws) => ws.workspace.slug === workspaceSlug,
@@ -123,6 +123,8 @@ export class UserMiddleware implements NestMiddleware {
         );
         req.workspace = { id: userWorkspace?.workspaceId };
       }
+
+      console.dir({ u: req.user, w: req.workspace }, { depth: null });
       next();
     } catch (e: unknown) {
       let errMsg = 'Invalid access token';
