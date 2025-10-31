@@ -55,9 +55,6 @@ export class ContextualRolesGuard implements CanActivate {
     const hasContextualRole = (): boolean => {
 
     // Organization check
-    // If org context exists, check the user's role in that org.
-    // If org role is ORG_ADMIN -> allow immediately.
-    // If org role is not ORG_ADMIN -> proceed to workspace check.
         if (contextOrgId) {
       const orgRoleObj = user.organizationRoles.find(
         (r) => r.orgId === contextOrgId,
@@ -67,26 +64,19 @@ export class ContextualRolesGuard implements CanActivate {
       if (orgRole === 'ORG_ADMIN') {
         return true;
       }
-      // if orgRole exists but is not admin, we explicitly continue to workspace check
-      // if orgRole does not exist, still proceed to workspace check (no implicit allow)
     }
 
-       // Workspace check
-    // Require workspace id to be present (from metadata, params, or middleware).
-    // If workspace role is WORKSPACE_ADMIN -> allow, otherwise deny.
-    
+      // Workspace check
       if (contextWorkspaceId) {
         const wsRoleObj = user.workspaceRoles.find(
           (r) => r.workspaceId === contextWorkspaceId,
         );
         const wsRole = wsRoleObj?.role;
 
-        // WORKSPACE_ADMIN → allow
         if (wsRole === 'WORKSPACE_ADMIN') {
           return true;
         }
 
-        // If not admin, check if any required role matches
         if (requiredRoles.includes(wsRole ?? '')) {
           return true;
         }
