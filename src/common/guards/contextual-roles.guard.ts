@@ -25,6 +25,7 @@ export class ContextualRolesGuard implements CanActivate {
     interface RequestWithUser extends Request {
       user?: EnhancedUser;
       params?: { [key: string]: string };
+      workspace?: { id: string };
     }
 
     const request = context.switchToHttp().getRequest<RequestWithUser>();
@@ -39,8 +40,10 @@ export class ContextualRolesGuard implements CanActivate {
     // If orgId or workspaceId is specified in requirement, use that
     // Otherwise, try to extract from request params
     const contextOrgId =
-      orgId || request.params?.orgId || request.params?.organizationId;
-    const contextWorkspaceId = workspaceId || request.params?.workspaceId;
+    orgId || request.params?.orgId || request.params?.organizationId
+    || user.organizationRoles.find(r => r.role === 'ORG_ADMIN')?.orgId;
+
+    const contextWorkspaceId = workspaceId || request.params?.workspaceId || request.workspace?.id;
 
     console.log({
       user: { id: user.id, email: user.email },
@@ -50,39 +53,50 @@ export class ContextualRolesGuard implements CanActivate {
     });
 
     const hasContextualRole = (): boolean => {
-      let userRoles: string[] = [];
 
-      if (contextOrgId) {
-        // Check roles within specific organization
-        const orgRoles = user.organizationRoles
-          .filter((orgRole) => orgRole.orgId === contextOrgId)
-          .map((orgRole) => orgRole.role);
-        userRoles.push(...orgRoles);
-      }
-
-      if (contextWorkspaceId) {
-        // Check roles within specific workspace
-        const wsRoles = user.workspaceRoles
-          .filter((wsRole) => wsRole.workspaceId === contextWorkspaceId)
-          .map((wsRole) => wsRole.role);
-        userRoles.push(...wsRoles);
-      }
-
-      if (!contextOrgId && !contextWorkspaceId) {
-        // No specific context, check all roles
-        userRoles = [
-          ...user.organizationRoles.map((orgRole) => orgRole.role),
-          ...user.workspaceRoles.map((wsRole) => wsRole.role),
-        ];
-      }
-
-      // Remove duplicates
-      const uniqueUserRoles = [...new Set(userRoles)];
-
-      // Check if user has any of the required roles
-      return uniqueUserRoles.some((userRole) =>
-        requiredRoles.includes(userRole),
+    // Organization check
+    // If org context exists, check the user's role in that org.
+    // If org role is ORG_ADMIN -> allow immediately.
+    // If org role is not ORG_ADMIN -> proceed to workspace check.
+        if (contextOrgId) {
+      const orgRoleObj = user.organizationRoles.find(
+        (r) => r.orgId === contextOrgId,
       );
+      const orgRole = orgRoleObj?.role;
+
+      if (orgRole === 'ORG_ADMIN') {
+        return true;
+      }
+      // if orgRole exists but is not admin, we explicitly continue to workspace check
+      // if orgRole does not exist, still proceed to workspace check (no implicit allow)
+    }
+
+       // Workspace check
+    // Require workspace id to be present (from metadata, params, or middleware).
+    // If workspace role is WORKSPACE_ADMIN -> allow, otherwise deny.
+    
+      if (contextWorkspaceId) {
+        const wsRoleObj = user.workspaceRoles.find(
+          (r) => r.workspaceId === contextWorkspaceId,
+        );
+        const wsRole = wsRoleObj?.role;
+
+        // WORKSPACE_ADMIN → allow
+        if (wsRole === 'WORKSPACE_ADMIN') {
+          return true;
+        }
+
+        // If not admin, check if any required role matches
+        if (requiredRoles.includes(wsRole ?? '')) {
+          return true;
+        }
+
+        // Workspace exists but user doesn't match → deny
+        return false;
+      }
+
+      //  No org/workspace context → deny
+      return false;
     };
 
     return hasContextualRole();

@@ -177,6 +177,7 @@ export class WorkspaceService {
           workspaceId,
           userId: existingUser.id,
           role: mappedRole,
+          orgId: workspace.orgId,
         },
       });
 
