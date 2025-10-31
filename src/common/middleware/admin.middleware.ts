@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../../prisma/prisma.service';
-
 @Injectable()
 export class AdminMiddleware implements NestMiddleware {
   constructor(
@@ -32,7 +31,9 @@ export class AdminMiddleware implements NestMiddleware {
       // Decode base64 token
       const baseToken = token.replace('base64-', '');
       const tokenData = Buffer.from(baseToken, 'base64').toString('utf-8');
-      const { access_token } = JSON.parse(tokenData);
+      const { access_token } = JSON.parse(tokenData) as {
+        access_token: string;
+      };
 
       // Verify JWT
       const payload = this.jwtService.verify<{ email: string }>(access_token, {

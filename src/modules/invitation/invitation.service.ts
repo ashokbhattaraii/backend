@@ -62,6 +62,7 @@ export class InvitationService {
       where: {
         email: dto.email,
         orgId: dto.orgId,
+        workspaceId: dto?.workspaceId ?? '',
         status: 'PENDING',
         expiresAt: { gt: new Date() },
       },

@@ -25,8 +25,6 @@ export class RolesGuard implements CanActivate {
       return false;
     }
 
-    console.log({ user, requiredRoles });
-
     const hasRole = (): boolean => {
       // Get all user roles from both organization and workspace roles
       const userRoles: string[] = [

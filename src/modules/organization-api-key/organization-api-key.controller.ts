@@ -22,7 +22,7 @@ export class OrganizationApiKeyController {
   @ApiResponse({ status: 201, description: 'API key successfully created.' })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'user-123',
   })
@@ -31,6 +31,7 @@ export class OrganizationApiKeyController {
     @Body() dto: CreateApiKeyDto,
     @Req() req: { user: { id: string } },
   ) {
+    console.log({ tenantId });
     return this.apiKeyService.createApiKey({
       ...dto,
       slug: tenantId,
@@ -43,7 +44,7 @@ export class OrganizationApiKeyController {
   @ApiResponse({ status: 200, description: 'API keys successfully retrieved.' })
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'tenant-123',
   })
@@ -54,7 +55,7 @@ export class OrganizationApiKeyController {
   @Delete(':id')
   @ApiHeader({
     name: 'x-tenant-id',
-    description: 'Workspace/Organization Slug',
+    description: 'Workspace Slug Only',
     required: true,
     example: 'user-123',
   })

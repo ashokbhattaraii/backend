@@ -27,7 +27,9 @@ export class UserMiddleware implements NestMiddleware {
       if (SKIP_PATHS.some(path => url.startsWith(path))) {
         return next();
       }
-    const token = req.headers['access_token'] as string | undefined;
+    const token = req.headers['access_token'];
+    const workspaceSlug = req.headers['x-tenant-id'] as string; // Now expecting workspace slug instead of ID
+
     if (!token) {
       throw new UnauthorizedException('Missing access_token header');
     }
@@ -106,9 +108,41 @@ export class UserMiddleware implements NestMiddleware {
           workspace: wsRole.workspace,
         })),
       } as EnhancedUser;
+      if (workspaceSlug) {
+        const isUserAssocWorkspace = workspaceRoles.some(
+          (ws) => ws.workspace.slug === workspaceSlug,
+        );
+        if (!isUserAssocWorkspace)
+          throw new UnauthorizedException(
+            "User doesn't belong to the requested workspace",
+          );
+
+        // Find the workspace ID from the slug for req.workspace
+        const userWorkspace = workspaceRoles.find(
+          (ws) => ws.workspace.slug === workspaceSlug,
+        );
+        req.workspace = { id: userWorkspace?.workspaceId };
+      }
       next();
-    } catch {
-      throw new UnauthorizedException('Invalid access token');
+    } catch (e: unknown) {
+      let errMsg = 'Invalid access token';
+      if (typeof e === 'string') {
+        errMsg = e;
+      } else if (e && typeof e === 'object') {
+        const maybeResponse = (e as { response?: unknown }).response;
+        if (maybeResponse && typeof maybeResponse === 'object') {
+          const maybeMessage = (maybeResponse as { message?: unknown }).message;
+          if (typeof maybeMessage === 'string' && maybeMessage.length > 0) {
+            errMsg = maybeMessage;
+          }
+        } else {
+          const maybeMessage = (e as { message?: unknown }).message;
+          if (typeof maybeMessage === 'string' && maybeMessage.length > 0) {
+            errMsg = maybeMessage;
+          }
+        }
+      }
+      throw new UnauthorizedException(errMsg);
     }
   }
 }
