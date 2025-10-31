@@ -16,14 +16,17 @@ export class UserMiddleware implements NestMiddleware {
 
   async use(req: any, res: any, next: () => void) {
     // Skip user check for auth and docs routes
-    const url = req.url || req.raw?.url || '';
-    if (
-      url.startsWith('/api/docs') ||
-      url.startsWith('/api/v1/rag/query-api') ||
-      url.startsWith('/api/v1/rag/health')
-    ) {
-      return next();
-    }
+       const SKIP_PATHS = [
+        '/api/docs',
+        '/api/v1/rag/query-api',
+        '/api/v1/rag/health',
+      ];
+
+      const url = req.url || req.raw?.url || '';
+
+      if (SKIP_PATHS.some(path => url.startsWith(path))) {
+        return next();
+      }
     const token = req.headers['access_token'];
     const workspaceSlug = req.headers['x-tenant-id'] as string; // Now expecting workspace slug instead of ID
 
