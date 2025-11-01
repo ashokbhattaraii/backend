@@ -123,8 +123,6 @@ export class UserMiddleware implements NestMiddleware {
         );
         req.workspace = { id: userWorkspace?.workspaceId };
       }
-
-      console.dir({ u: req.user, w: req.workspace }, { depth: null });
       next();
     } catch (e: unknown) {
       let errMsg = 'Invalid access token';
