@@ -2,14 +2,14 @@ import {
   Controller,
   Post,
   Get,
-  Delete,
   Body,
+  Delete,
   Req,
   Param,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrgService } from './org.service';
-import { CreateOrganizationDto } from './dto';
+import { CreateOrganizationDto, UserRedirectionResponseDto } from './dto';
 import { RolesGuard } from '../../common/guards/role.guard';
 import { UseGuards } from '@nestjs/common';
 
@@ -68,18 +68,36 @@ export class OrgController {
     return this.orgService.listOrganizationWorkspaces(req.user.id, orgId);
   }
 
-  // @Delete(':orgId')
-  // @ApiOperation({
-  //   summary: 'Delete organization',
-  // })
-  // @ApiResponse({
-  //   status: 200,
-  //   description: 'Organization deleted successfully.',
-  // })
-  // async deleteOrganization(
-  //   @Param('orgId') orgId: string,
-  //   @Req() req: { user: { id: string } },
-  // ) {
-  //   return this.orgService.deleteOrganization(orgId, req.user.id);
-  // }
+  @Delete(':orgId')
+  @ApiOperation({
+    summary: 'Delete organization',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Organization deleted successfully.',
+  })
+  async deleteOrganization(
+    @Param('orgId') orgId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.orgService.deleteOrganization(orgId, req.user.id);
+  }
+
+  @Get('context')
+  @ApiOperation({
+    summary: 'Get user redirection logic and state',
+    description:
+      'Determines where to redirect the user based on their organization status, role, and provides organization/workspace data.',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'User redirection information with organization and workspace details.',
+    type: UserRedirectionResponseDto,
+  })
+  async getUserRedirectionLogic(
+    @Req() req: { user: { id: string; email: string } },
+  ) {
+    return this.orgService.getUserRedirectionLogic(req.user.id, req.user.email);
+  }
 }

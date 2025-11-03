@@ -27,3 +27,112 @@ export class CreateOrganizationDto {
   @IsOptional()
   logoUrl?: string;
 }
+
+export class UserRedirectionResponseDto {
+  @ApiProperty({
+    example: 'dashboard',
+    description: 'Where to redirect the user',
+    enum: ['onboarding', 'admin', 'dashboard'],
+  })
+  redirectTo!: string;
+
+  @ApiProperty({
+    example: 'USER_WITH_ORG_ADMIN_ROLE',
+    description: 'User state for frontend handling',
+    enum: [
+      'FIRST_TIME_USER',
+      'USER_WITH_ORG_ADMIN_ROLE',
+      'USER_WITH_ORG_MEMBER_ROLE',
+      'USER_WITH_PENDING_INVITATIONS',
+    ],
+  })
+  userState!: string;
+
+  @ApiProperty({
+    example: 'Welcome back! You have admin access.',
+    description: 'Message to display to the user',
+    required: false,
+  })
+  message?: string;
+
+  @ApiProperty({
+    description: 'User organization details',
+    required: false,
+  })
+  organizationData?: {
+    primary: {
+      id: string;
+      name: string;
+      slug: string;
+      role: string;
+      isOwner: boolean;
+      joinedAt: Date;
+      workspacesCount: number;
+      membersCount: number;
+    };
+    all: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      role: string;
+      isOwner: boolean;
+      joinedAt: Date;
+    }>;
+  };
+
+  @ApiProperty({
+    description: 'User workspaces data',
+    required: false,
+  })
+  workspacesData?: {
+    accessible: Array<{
+      id: string;
+      name: string;
+      slug: string;
+      description?: string;
+      role: string;
+      organization: {
+        id: string;
+        name: string;
+        slug: string;
+      };
+      joinedAt: Date;
+      isActive: boolean;
+    }>;
+    totalCount: number;
+  };
+
+  @ApiProperty({
+    description: 'Pending invitations for the user',
+    required: false,
+  })
+  pendingInvitations?: Array<{
+    id: string;
+    email: string;
+    role: string;
+    expiresAt: Date;
+    invitedBy: string;
+    organization?: {
+      id: string;
+      name: string;
+      slug: string;
+    };
+    workspace?: {
+      id: string;
+      name: string;
+      slug: string;
+    };
+  }>;
+
+  @ApiProperty({
+    description: 'Next actions or onboarding steps',
+    required: false,
+  })
+  nextActions?: Array<{
+    action: string;
+    title: string;
+    description: string;
+    priority: 'high' | 'medium' | 'low';
+    url?: string;
+  }>;
+}
