@@ -343,7 +343,7 @@ export class OrgService {
     if (!hasAnyOrganization && pendingInvitations.length === 0) {
       // Case 1: First-time user (no org)
       return {
-        redirectTo: '/onboarding',
+        redirectTo: 'onboarding',
         userState: 'FIRST_TIME_USER',
         message: "Welcome! Let's start by creating your organization.",
         nextActions: [
@@ -361,7 +361,7 @@ export class OrgService {
     if (pendingInvitations.length > 0 && !hasAnyOrganization) {
       // Case 2: User with pending invitations but no existing organizations
       return {
-        redirectTo: '/dashboard',
+        redirectTo: 'dashboard',
         userState: 'USER_WITH_PENDING_INVITATIONS',
         message: `You have ${pendingInvitations.length} pending invitation${pendingInvitations.length > 1 ? 's' : ''}.`,
         pendingInvitations: pendingInvitations.map((inv) => ({
@@ -464,7 +464,7 @@ export class OrgService {
     if (primaryRole === 'ORG_ADMIN' || isOwner) {
       // Case 3: Admin users → Admin Dashboard
       return {
-        redirectTo: '/admin',
+        redirectTo: 'admin',
         userState: 'USER_WITH_ORG_ADMIN_ROLE',
         message: 'Welcome back! You have admin access to your organization.',
         organizations: {
@@ -489,7 +489,7 @@ export class OrgService {
     } else {
       // Case 4: Member users → User Dashboard
       return {
-        redirectTo: '/dashboard',
+        redirectTo: 'dashboard',
         userState: 'USER_WITH_ORG_MEMBER_ROLE',
         message: 'Welcome back! Access your workspaces below.',
         organizations: {
