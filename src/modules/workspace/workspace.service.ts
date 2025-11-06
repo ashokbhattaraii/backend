@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { UserRole } from '@prisma/client';
+import {  UserRole } from '@prisma/client';
 import { AddUserDto } from './dto';
 import { InvitationService } from '../invitation/invitation.service';
 
@@ -220,6 +220,74 @@ export class WorkspaceService {
       };
     }
   }
+
+async getWorkspaceMembers(workspaceId: string) {
+  //Fetch workspace members + invitations
+  const workspace = await this.prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    include: {
+      users: {
+        where: { isActive: true },
+        orderBy: { joinedAt: 'asc' },
+      },
+      invitations: {
+        orderBy: { createdAt: 'desc' },
+      },
+    },
+  });
+
+  if (!workspace) {
+    throw new BadRequestException('Workspace not found');
+  }
+
+  //Collect all user IDs we need emails for
+  const memberIds = workspace.users.map((m) => m.userId);
+  const inviterIds = workspace.invitations.map((i) => i.invitedBy);
+  const allIds = [...new Set([...memberIds, ...inviterIds])]; // remove duplicates
+
+  // Fetch user emails from auth.users
+  const usersFromAuth = await this.prisma.$queryRawUnsafe<
+    { id: string; email: string }[]
+  >(
+    `SELECT id, email 
+     FROM auth.users 
+     WHERE id = ANY($1::uuid[])`,
+    allIds
+  );
+
+  const emailMap = Object.fromEntries(
+    usersFromAuth.map((u) => [u.id, u.email]),
+  );
+
+  const members = workspace.users.map((m) => ({
+    id: m.id,
+    user: { email: emailMap[m.userId] || null },
+    role: m.role,
+    joinedAt: m.joinedAt,
+    isActive: m.isActive,
+  }));
+
+  const invitations = workspace.invitations
+    .filter((i) => i.status === 'PENDING')
+    .map((i) => ({
+      id: i.id,
+      email: i.email,
+      workspaceId: i.workspaceId,
+      role: i.role,
+      invitedBy: {
+        id: i.invitedBy,
+        email: emailMap[i.invitedBy] || null,
+      },
+      status: i.status,
+      expiresAt: i.expiresAt,
+      acceptedAt: i.acceptedAt,
+      createdAt: i.createdAt,
+    }));
+
+  return { members, invitations };
+}
+
+
 
   async getWorkspaceSetting(workspaceId: string) {
     // Only allow for non-personal orgs

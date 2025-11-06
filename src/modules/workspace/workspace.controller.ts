@@ -125,6 +125,36 @@ export class WorkspaceController {
   }
 
   /**
+   * List workspace members
+   * Accessible to workspace members and admins
+   */
+  @Get(':workspaceId/members')
+  @ApiOperation({
+    summary: 'List workspace members',
+    description: 'Returns list of users in the workspace with role and joinedAt.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace members list',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          email: { type: 'string' },
+          role: { type: 'string' },
+          joinedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+    },
+  })
+  // @ContextualRoles({ roles: ['WORKSPACE_ADMIN','WORKSPACE_MEMBER','WORKSPACE_VIEWER','ORG_ADMIN'] })
+  getMembers(@Param('workspaceId', ParseUuidPipe) workspaceId: string) {
+    return this.workspaceService.getWorkspaceMembers(workspaceId);
+  }
+
+  /**
    * PRD Section 3.4: Remove member from workspace
    * WORKSPACE_ADMIN can remove users from workspace
    * Cannot remove self or other workspace admins
@@ -162,6 +192,8 @@ export class WorkspaceController {
     return this.workspaceService.removeUser(workspaceId, req.user.id, dto);
   }
 }
+
+
 
 function UseGuards(...guards: any[]): any {
   return applyDecorators(NestUseGuards(...guards));
