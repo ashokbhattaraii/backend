@@ -171,4 +171,21 @@ export class DocumentService {
       throw error;
     }
   }
+
+async getDocumentsByIndustry(industry?: string) {
+  const where: any = {
+    workspaceId: null,
+  };
+
+  if (industry) {
+    const industries = industry.split(',').map((i) => i.trim());
+    where.industry = { in: industries };
+  }
+
+  return this.prisma.document.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
 }

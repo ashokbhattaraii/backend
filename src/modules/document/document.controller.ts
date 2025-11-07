@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Req,
   applyDecorators,
+  Query,
 } from '@nestjs/common';
 import { UseGuards as NestUseGuards } from '@nestjs/common';
 import {
@@ -20,6 +21,7 @@ import {
   ApiExtraModels,
   ApiOkResponse,
   ApiCreatedResponse,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { join, extname } from 'path';
 import slugify from 'slugify';
@@ -277,6 +279,22 @@ export class DocumentController {
     await this.documentService.deleteDocument(id, workspaceId);
     return { message: 'Document deleted.' };
   }
+
+  @Get("industry-docs")
+@ApiOperation({ summary: "Get documents filtered by industry ( workspaceId = null)" })
+@ApiOkResponse({
+  description: "List of documents filtered by industry",
+
+})
+@ApiQuery({
+  name: 'industry',
+  required: false,
+  description: 'Comma-separated industries to filter documents',
+  type: String,
+})
+async getDocumentsByIndustry(@Query('industry') industry?: string) {
+  return this.documentService.getDocumentsByIndustry(industry);
+}
 }
 
 interface FastifyMultipartFile {
