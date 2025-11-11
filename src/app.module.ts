@@ -13,6 +13,7 @@ import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module
 import { OrgModule } from './modules/org/org.module';
 import { InvitationModule } from './modules/invitation/invitation.module';
 import { EmailModule } from './services/email/email.module';
+import { WorkspaceSettingsModule } from './modules/workspace-settings/workspace-settings.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { EmailModule } from './services/email/email.module';
     PrismaModule,
     RAGModule,
     WorkspaceModule,
+    WorkspaceSettingsModule,
   ],
 })
 export class AppModule {}
