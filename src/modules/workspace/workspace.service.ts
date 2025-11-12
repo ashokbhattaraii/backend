@@ -16,10 +16,6 @@ export class WorkspaceService {
     private invitationService: InvitationService,
   ) {}
 
-  /**
-   * Get all workspaces for a user (both as member and through organization access)
-   * According to PRD: Users can access workspaces they are members of
-   */
   async getUserWorkspaces(userId: string) {
     // Get workspaces where user is directly a member
     const userWorkspaces = await this.prisma.workspace.findMany({
@@ -202,7 +198,7 @@ export class WorkspaceService {
       }
 
       // Create invitation using the existing invitation service
-      const invitation = await this.invitationService.createInvitation(
+      const invitation: unknown = await this.invitationService.createInvitation(
         {
           email: dto.email,
           role: mappedRole,
@@ -418,7 +414,15 @@ export class WorkspaceService {
     return workspaceSettings;
   }
 
-  async updateWorkspaceSettings(tenantId: string, data: any) {
+  async updateWorkspaceSettings(
+    tenantId: string,
+    data: {
+      systemPrompt?: string;
+      embeddingModel?: string;
+      llmModel?: string;
+      temperature?: number;
+    },
+  ) {
     const workSpace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
