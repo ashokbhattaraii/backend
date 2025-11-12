@@ -368,6 +368,7 @@ export class OrgService {
           id: inv.id,
           email: inv.email,
           role: inv.role,
+          token: inv.token,
           expiresAt: inv.expiresAt,
           invitedBy: inv.invitedBy,
           organization: inv.organization,
