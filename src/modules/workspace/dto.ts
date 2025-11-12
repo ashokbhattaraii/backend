@@ -97,3 +97,12 @@ export class UpdateWorkspaceSettingsDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   temperature?: number;
 }
+
+export class SetSystemPromptDto {
+  @ApiProperty({
+    example: 'You are a helpful AI assistant',
+    description: 'System Prompt',
+  })
+  @IsString()
+  systemPrompt!: string;
+}
