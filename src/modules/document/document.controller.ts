@@ -9,6 +9,7 @@ import {
   Req,
   applyDecorators,
   Query,
+  Patch,
 } from '@nestjs/common';
 import { UseGuards as NestUseGuards } from '@nestjs/common';
 import {
@@ -286,14 +287,55 @@ export class DocumentController {
   description: "List of documents filtered by industry",
 
 })
+ @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace Slug Only',
+    required: true,
+    example: 'workspace-123',
+  })
 @ApiQuery({
   name: 'industry',
   required: false,
   description: 'Comma-separated industries to filter documents',
   type: String,
 })
-async getDocumentsByIndustry(@Query('industry') industry?: string) {
-  return this.documentService.getDocumentsByIndustry(industry);
+async getDocumentsByIndustry(@Req() req: { workspace?: { id?: string } }, @Query('industry') industry?: string) {
+  const workspaceId = req.workspace?.id;
+  return this.documentService.getDocumentsByIndustry(industry,workspaceId);
+}
+
+@Patch(':documentId/toggle')
+@ApiOperation({ summary: 'Toggle document enabled/disabled status for a workspace (negative check)' })
+@ApiHeader({
+  name: 'x-tenant-id',
+  description: 'Workspace Slug Only',
+  required: true,
+  example: 'workspace-123',
+})
+@ApiOkResponse({
+  description: 'Document status toggled successfully.',
+  schema: {
+    type: 'object',
+    properties: {
+      documentId: { type: 'string' },
+      enabled: { type: 'boolean' },
+      message: { type: 'string' },
+    },
+  },
+})
+async toggleDocumentStatus(
+  @Param('documentId') documentId: string,
+  @Req() req: { workspace?: { id?: string } },
+) {
+  const workspaceId = req.workspace?.id;
+  if (!workspaceId) {
+    throw new HttpException(
+      'Workspace not found in request.',
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+
+  return this.documentService.toggleDocumentStatus(workspaceId, documentId);
 }
 }
 
