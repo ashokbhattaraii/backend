@@ -1,4 +1,11 @@
-import { IsOptional, IsString, IsEmail, IsNotEmpty } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsEmail,
+  IsNotEmpty,
+  IsInt,
+  IsNumber,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 /**
@@ -56,4 +63,46 @@ export class RemoveUserDto {
   @IsEmail({}, { message: 'Please provide a valid email address' })
   @IsNotEmpty({ message: 'Email is required' })
   email: string;
+}
+export class UpdateWorkspaceSettingsDto {
+  @ApiProperty({
+    example: 'nomic-embed-text:latest',
+    description: 'Embedding model used for the workspace',
+  })
+  @IsOptional()
+  @IsString()
+  embeddingModel?: string;
+
+  @ApiProperty({
+    example: 'llama3.1:latest',
+    description: 'LLM model used for the workspace',
+  })
+  @IsOptional()
+  @IsString()
+  llmModel?: string;
+
+  @ApiProperty({
+    example: 4000,
+    description: 'Maximum tokens allowed per query',
+  })
+  @IsOptional()
+  @IsInt()
+  maxTokensPerQuery?: number;
+
+  @ApiProperty({
+    example: '0.7',
+    description: 'Temperature setting for the LLM responses',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  temperature?: number;
+}
+
+export class SetSystemPromptDto {
+  @ApiProperty({
+    example: 'You are a helpful AI assistant',
+    description: 'System Prompt',
+  })
+  @IsString()
+  systemPrompt!: string;
 }

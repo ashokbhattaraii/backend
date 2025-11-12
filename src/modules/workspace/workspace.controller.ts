@@ -8,11 +8,19 @@ import {
   Delete,
   HttpException,
   HttpStatus,
+  Headers,
+  Put,
 } from '@nestjs/common';
 import { ApiHeader, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
 import { WorkspaceService } from './workspace.service';
-import { CreateWorkspaceDto, AddUserDto, RemoveUserDto } from './dto';
+import {
+  CreateWorkspaceDto,
+  AddUserDto,
+  RemoveUserDto,
+  UpdateWorkspaceSettingsDto,
+  SetSystemPromptDto,
+} from './dto';
 import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
 import { ContextualRolesGuard } from 'src/common/guards/contextual-roles.guard';
@@ -40,6 +48,32 @@ export class WorkspaceController {
   })
   async getMyWorkspaces(@Req() req: { user: { id: string } }) {
     return this.workspaceService.getUserWorkspaces(req.user.id);
+  }
+
+  @Get('settings')
+  @ApiOperation({
+    summary: 'Get workspace settings',
+    description: 'Retrieves the settings for the specified workspace.',
+  })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace Slug Only',
+    required: true,
+    example: 'workspace-123',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace settings retrieved successfully.',
+  })
+  @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
+  async getWorkspaceSettings(@Headers('x-tenant-id') tenantId: string) {
+    if (!tenantId) {
+      throw new HttpException(
+        'Workspace not found in request.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return this.workspaceService.getWorkspaceSettings(tenantId);
   }
 
   /**
@@ -131,7 +165,8 @@ export class WorkspaceController {
   @Get(':workspaceId/members')
   @ApiOperation({
     summary: 'List workspace members',
-    description: 'Returns list of users in the workspace with role and joinedAt.',
+    description:
+      'Returns list of users in the workspace with role and joinedAt.',
   })
   @ApiResponse({
     status: 200,
@@ -154,6 +189,37 @@ export class WorkspaceController {
     return this.workspaceService.getWorkspaceMembers(workspaceId);
   }
 
+  /* update workspace setting*/
+  @Put('settings')
+  @ApiOperation({
+    summary: 'Update workspace settings',
+    description: 'Updates the settings for the specified workspace.',
+  })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace Slug Only',
+    required: true,
+    example: 'user-123',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace settings updated successfully.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request - Invalid data provided.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workspace settings not found.',
+  })
+  @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
+  async updateWorkspaceSettings(
+    @Headers('x-tenant-id') tenantId: string,
+    @Body() data: UpdateWorkspaceSettingsDto,
+  ) {
+    return this.workspaceService.updateWorkspaceSettings(tenantId, data);
+  }
   /**
    * PRD Section 3.4: Remove member from workspace
    * WORKSPACE_ADMIN can remove users from workspace
@@ -191,9 +257,30 @@ export class WorkspaceController {
   ) {
     return this.workspaceService.removeUser(workspaceId, req.user.id, dto);
   }
+
+  @Post('/settings/systemPrompt')
+  @ApiOperation({ summary: 'Set system prompt for workspace' })
+  @ApiResponse({ status: 200, description: 'System Prompt set.' })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'user-123',
+  })
+  setSystemPrompt(
+    @Req()
+    req: {
+      user: { id: string };
+      workspace: { id: string };
+    },
+    @Body() dto: SetSystemPromptDto,
+  ) {
+    return this.workspaceService.setSystemPrompt(
+      req.workspace.id,
+      dto.systemPrompt,
+    );
+  }
 }
-
-
 
 function UseGuards(...guards: any[]): any {
   return applyDecorators(NestUseGuards(...guards));

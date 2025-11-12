@@ -2,9 +2,10 @@ import {
   Injectable,
   ForbiddenException,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import {  UserRole } from '@prisma/client';
+import { UserRole } from '@prisma/client';
 import { AddUserDto } from './dto';
 import { InvitationService } from '../invitation/invitation.service';
 
@@ -15,10 +16,6 @@ export class WorkspaceService {
     private invitationService: InvitationService,
   ) {}
 
-  /**
-   * Get all workspaces for a user (both as member and through organization access)
-   * According to PRD: Users can access workspaces they are members of
-   */
   async getUserWorkspaces(userId: string) {
     // Get workspaces where user is directly a member
     const userWorkspaces = await this.prisma.workspace.findMany({
@@ -201,7 +198,7 @@ export class WorkspaceService {
       }
 
       // Create invitation using the existing invitation service
-      const invitation = await this.invitationService.createInvitation(
+      const invitation: unknown = await this.invitationService.createInvitation(
         {
           email: dto.email,
           role: mappedRole,
@@ -221,73 +218,71 @@ export class WorkspaceService {
     }
   }
 
-async getWorkspaceMembers(workspaceId: string) {
-  //Fetch workspace members + invitations
-  const workspace = await this.prisma.workspace.findUnique({
-    where: { id: workspaceId },
-    include: {
-      users: {
-        where: { isActive: true },
-        orderBy: { joinedAt: 'asc' },
+  async getWorkspaceMembers(workspaceId: string) {
+    //Fetch workspace members + invitations
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      include: {
+        users: {
+          where: { isActive: true },
+          orderBy: { joinedAt: 'asc' },
+        },
+        invitations: {
+          orderBy: { createdAt: 'desc' },
+        },
       },
-      invitations: {
-        orderBy: { createdAt: 'desc' },
-      },
-    },
-  });
+    });
 
-  if (!workspace) {
-    throw new BadRequestException('Workspace not found');
-  }
+    if (!workspace) {
+      throw new BadRequestException('Workspace not found');
+    }
 
-  //Collect all user IDs we need emails for
-  const memberIds = workspace.users.map((m) => m.userId);
-  const inviterIds = workspace.invitations.map((i) => i.invitedBy);
-  const allIds = [...new Set([...memberIds, ...inviterIds])]; // remove duplicates
+    //Collect all user IDs we need emails for
+    const memberIds = workspace.users.map((m) => m.userId);
+    const inviterIds = workspace.invitations.map((i) => i.invitedBy);
+    const allIds = [...new Set([...memberIds, ...inviterIds])]; // remove duplicates
 
-  // Fetch user emails from auth.users
-  const usersFromAuth = await this.prisma.$queryRawUnsafe<
-    { id: string; email: string }[]
-  >(
-    `SELECT id, email 
+    // Fetch user emails from auth.users
+    const usersFromAuth = await this.prisma.$queryRawUnsafe<
+      { id: string; email: string }[]
+    >(
+      `SELECT id, email 
      FROM auth.users 
      WHERE id = ANY($1::uuid[])`,
-    allIds
-  );
+      allIds,
+    );
 
-  const emailMap = Object.fromEntries(
-    usersFromAuth.map((u) => [u.id, u.email]),
-  );
+    const emailMap = Object.fromEntries(
+      usersFromAuth.map((u) => [u.id, u.email]),
+    );
 
-  const members = workspace.users.map((m) => ({
-    id: m.id,
-    user: { email: emailMap[m.userId] || null },
-    role: m.role,
-    joinedAt: m.joinedAt,
-    isActive: m.isActive,
-  }));
-
-  const invitations = workspace.invitations
-    .filter((i) => i.status === 'PENDING')
-    .map((i) => ({
-      id: i.id,
-      email: i.email,
-      workspaceId: i.workspaceId,
-      role: i.role,
-      invitedBy: {
-        id: i.invitedBy,
-        email: emailMap[i.invitedBy] || null,
-      },
-      status: i.status,
-      expiresAt: i.expiresAt,
-      acceptedAt: i.acceptedAt,
-      createdAt: i.createdAt,
+    const members = workspace.users.map((m) => ({
+      id: m.id,
+      user: { email: emailMap[m.userId] || null },
+      role: m.role,
+      joinedAt: m.joinedAt,
+      isActive: m.isActive,
     }));
 
-  return { members, invitations };
-}
+    const invitations = workspace.invitations
+      .filter((i) => i.status === 'PENDING')
+      .map((i) => ({
+        id: i.id,
+        email: i.email,
+        workspaceId: i.workspaceId,
+        role: i.role,
+        invitedBy: {
+          id: i.invitedBy,
+          email: emailMap[i.invitedBy] || null,
+        },
+        status: i.status,
+        expiresAt: i.expiresAt,
+        acceptedAt: i.acceptedAt,
+        createdAt: i.createdAt,
+      }));
 
-
+    return { members, invitations };
+  }
 
   async getWorkspaceSetting(workspaceId: string) {
     // Only allow for non-personal orgs
@@ -405,5 +400,52 @@ async getWorkspaceMembers(workspaceId: string) {
       success: true,
       message: 'User removed from workspace successfully',
     };
+  }
+  async getWorkspaceSettings(workspaceId: string) {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { slug: workspaceId },
+    });
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found for provided slug');
+    }
+    const workspaceSettings = await this.prisma.workspaceSettings.findUnique({
+      where: { workspaceId: workspace.id },
+    });
+    return workspaceSettings;
+  }
+
+  async updateWorkspaceSettings(
+    tenantId: string,
+    data: {
+      systemPrompt?: string;
+      embeddingModel?: string;
+      llmModel?: string;
+      temperature?: number;
+    },
+  ) {
+    const workSpace = await this.prisma.workspace.findUnique({
+      where: { slug: tenantId },
+    });
+    if (!workSpace) {
+      throw new NotFoundException('Workspace not found for provided slug');
+    }
+
+    const workspaceSetting = await this.prisma.workspaceSettings.findUnique({
+      where: { workspaceId: workSpace.id },
+    });
+
+    if (!workspaceSetting) {
+      throw new NotFoundException('Workspace settings not found');
+    }
+    if (!workSpace || workspaceSetting.workspaceId !== workSpace.id) {
+      throw new ForbiddenException(
+        'Workspace settings do not belong to the specified workspace',
+      );
+    }
+    const updatedSettings = await this.prisma.workspaceSettings.update({
+      where: { id: workspaceSetting.id },
+      data,
+    });
+    return updatedSettings;
   }
 }
