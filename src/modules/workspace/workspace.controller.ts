@@ -19,6 +19,7 @@ import {
   AddUserDto,
   RemoveUserDto,
   UpdateWorkspaceSettingsDto,
+  SetSystemPromptDto,
 } from './dto';
 import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
@@ -255,6 +256,29 @@ export class WorkspaceController {
     @Req() req: { user: { id: string } },
   ) {
     return this.workspaceService.removeUser(workspaceId, req.user.id, dto);
+  }
+
+  @Post('/settings/systemPrompt')
+  @ApiOperation({ summary: 'Set system prompt for workspace' })
+  @ApiResponse({ status: 200, description: 'System Prompt set.' })
+  @ApiHeader({
+    name: 'x-tenant-id',
+    description: 'Workspace/Organization Slug',
+    required: true,
+    example: 'user-123',
+  })
+  setSystemPrompt(
+    @Req()
+    req: {
+      user: { id: string };
+      workspace: { id: string };
+    },
+    @Body() dto: SetSystemPromptDto,
+  ) {
+    return this.workspaceService.setSystemPrompt(
+      req.workspace.id,
+      dto.systemPrompt,
+    );
   }
 }
 
