@@ -208,9 +208,9 @@ export class WorkspaceService {
 
     // Fetch user emails from auth.users
     const usersFromAuth = await this.prisma.$queryRawUnsafe<
-      { id: string; email: string; fullName: string | null }[]
+      { id: string; email: string; full_name: string | null }[]
     >(
-      `SELECT id, email, raw_user_meta_data->>'fullName' AS "fullName"
+      `SELECT id, email, raw_user_meta_data->>'full_name' AS "full_name"
       FROM auth.users
       WHERE id = ANY($1::uuid[])`,
       allIds,
@@ -219,7 +219,7 @@ export class WorkspaceService {
     const emailMap = Object.fromEntries(
       usersFromAuth.map((u) => [
         u.id,
-        { email: u.email, fullName: u.fullName },
+        { email: u.email, full_name: u.full_name },
       ]),
     );
 
@@ -227,7 +227,7 @@ export class WorkspaceService {
       id: m.id,
       user: {
         email: emailMap[m.userId]?.email || null,
-        fullName: emailMap[m.userId]?.fullName || null,
+        full_name: emailMap[m.userId]?.full_name || null,
       },
       role: m.role,
       joinedAt: m.joinedAt,
@@ -244,7 +244,7 @@ export class WorkspaceService {
         invitedBy: {
           id: i.invitedBy,
           email: emailMap[i.invitedBy]?.email || null,
-          fullName: emailMap[i.invitedBy]?.fullName || null,
+          full_name: emailMap[i.invitedBy]?.full_name || null,
         },
         status: i.status,
         expiresAt: i.expiresAt,
