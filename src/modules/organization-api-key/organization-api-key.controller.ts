@@ -31,7 +31,6 @@ export class OrganizationApiKeyController {
     @Body() dto: CreateApiKeyDto,
     @Req() req: { user: { id: string } },
   ) {
-    console.log({ tenantId });
     return this.apiKeyService.createApiKey({
       ...dto,
       slug: tenantId,

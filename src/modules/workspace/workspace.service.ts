@@ -130,7 +130,7 @@ export class WorkspaceService {
 
     if (!inviterRole || inviterRole.role !== UserRole.WORKSPACE_ADMIN) {
       throw new ForbiddenException(
-        'Only WORKSPACE ADMIN can add members to this workspace.',
+        'Only WORKSPACE_ADMIN can add members to this workspace.',
       );
     }
 
@@ -140,17 +140,6 @@ export class WorkspaceService {
     >(`SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`, dto.email);
 
     const existingUser = users[0];
-
-    // User exists - check if already a member
-    const existingMembership = await this.prisma.userWorkspaceRole.findFirst({
-      where: { workspaceId, userId: existingUser.id },
-    });
-
-    if (existingMembership) {
-      throw new BadRequestException(
-        'User is already a member of this workspace.',
-      );
-    }
 
     const roleMap: Record<string, UserRole> = {
       admin: UserRole.WORKSPACE_ADMIN,
@@ -163,7 +152,17 @@ export class WorkspaceService {
       throw new BadRequestException('Invalid role');
     }
 
-    // Create invitation using the existing invitation service
+    if (existingUser) {
+      const existingMembership = await this.prisma.userWorkspaceRole.findFirst({
+        where: { workspaceId, userId: existingUser.id },
+      });
+
+      if (existingMembership) {
+        throw new BadRequestException(
+          'User is already a member of this workspace.',
+        );
+      }
+    }
     const invitation: unknown = await this.invitationService.createInvitation(
       {
         email: dto.email,

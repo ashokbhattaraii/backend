@@ -40,31 +40,26 @@ export class ContextualRolesGuard implements CanActivate {
     // If orgId or workspaceId is specified in requirement, use that
     // Otherwise, try to extract from request params
     const contextOrgId =
-    orgId || request.params?.orgId || request.params?.organizationId
-    || user.organizationRoles.find(r => r.role === 'ORG_ADMIN')?.orgId;
+      orgId ||
+      request.params?.orgId ||
+      request.params?.organizationId ||
+      user.organizationRoles.find((r) => r.role === 'ORG_ADMIN')?.orgId;
 
-    const contextWorkspaceId = workspaceId || request.params?.workspaceId || request.workspace?.id;
-
-    console.log({
-      user: { id: user.id, email: user.email },
-      requiredRoles,
-      contextOrgId,
-      contextWorkspaceId,
-    });
+    const contextWorkspaceId =
+      workspaceId || request.params?.workspaceId || request.workspace?.id;
 
     const hasContextualRole = (): boolean => {
+      // Organization check
+      if (contextOrgId) {
+        const orgRoleObj = user.organizationRoles.find(
+          (r) => r.orgId === contextOrgId,
+        );
+        const orgRole = orgRoleObj?.role;
 
-    // Organization check
-        if (contextOrgId) {
-      const orgRoleObj = user.organizationRoles.find(
-        (r) => r.orgId === contextOrgId,
-      );
-      const orgRole = orgRoleObj?.role;
-
-      if (orgRole === 'ORG_ADMIN') {
-        return true;
+        if (orgRole === 'ORG_ADMIN') {
+          return true;
+        }
       }
-    }
 
       // Workspace check
       if (contextWorkspaceId) {
