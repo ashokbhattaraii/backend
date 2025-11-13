@@ -130,7 +130,7 @@ export class WorkspaceController {
         userAdded: { type: 'boolean', example: true },
         workspaceRole: {
           type: 'object',
-          description: 'Workspace role details (if user was added directly)',
+          description: 'Workspace role details',
         },
         invitation: {
           type: 'object',

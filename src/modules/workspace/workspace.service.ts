@@ -110,7 +110,6 @@ export class WorkspaceService {
   }
 
   async addUser(workspaceId: string, inviterId: string, dto: AddUserDto) {
-    // 1. Fetch workspace and verify permissions
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
       include: { organization: true },
@@ -121,9 +120,7 @@ export class WorkspaceService {
     }
 
     if (!workspace.orgId) {
-      throw new ForbiddenException(
-        'Cannot add members to a personal workspace',
-      );
+      throw new ForbiddenException('Cannot add members to a workspace');
     }
 
     // Only WORKSPACE_ADMIN can invite members
@@ -144,8 +141,18 @@ export class WorkspaceService {
 
     const existingUser = users[0];
 
+    const roleMap: Record<string, UserRole> = {
+      admin: UserRole.WORKSPACE_ADMIN,
+      member: UserRole.WORKSPACE_MEMBER,
+      viewer: UserRole.WORKSPACE_VIEWER,
+    };
+
+    const mappedRole = roleMap[dto.role.toLowerCase()];
+    if (!mappedRole) {
+      throw new BadRequestException('Invalid role');
+    }
+
     if (existingUser) {
-      // User exists - check if already a member and add directly
       const existingMembership = await this.prisma.userWorkspaceRole.findFirst({
         where: { workspaceId, userId: existingUser.id },
       });
@@ -155,67 +162,24 @@ export class WorkspaceService {
           'User is already a member of this workspace.',
         );
       }
-
-      // Map role and add user directly to workspace
-      const roleMap: Record<string, UserRole> = {
-        admin: UserRole.WORKSPACE_ADMIN,
-        member: UserRole.WORKSPACE_MEMBER,
-        viewer: UserRole.WORKSPACE_VIEWER,
-      };
-
-      const mappedRole = roleMap[dto.role.toLowerCase()];
-      if (!mappedRole) {
-        throw new BadRequestException('Invalid role');
-      }
-
-      // Add user to workspace
-      const workspaceRole = await this.prisma.userWorkspaceRole.create({
-        data: {
-          workspaceId,
-          userId: existingUser.id,
-          role: mappedRole,
-          orgId: workspace.orgId,
-        },
-      });
-
-      return {
-        success: true,
-        message: 'User added to workspace successfully',
-        userAdded: true,
-        workspaceRole,
-      };
-    } else {
-      // User doesn't exist - send invitation
-      const roleMap: Record<string, UserRole> = {
-        admin: UserRole.WORKSPACE_ADMIN,
-        member: UserRole.WORKSPACE_MEMBER,
-        viewer: UserRole.WORKSPACE_VIEWER,
-      };
-
-      const mappedRole = roleMap[dto.role.toLowerCase()];
-      if (!mappedRole) {
-        throw new BadRequestException('Invalid role');
-      }
-
-      // Create invitation using the existing invitation service
-      const invitation: unknown = await this.invitationService.createInvitation(
-        {
-          email: dto.email,
-          role: mappedRole,
-          orgId: workspace.orgId,
-          workspaceId: workspaceId,
-          message: `You have been invited to join the ${workspace.name} workspace in ${workspace.organization?.name || 'the organization'}.`,
-        },
-        inviterId,
-      );
-
-      return {
-        success: true,
-        message: 'Invitation sent successfully',
-        userAdded: false,
-        invitation,
-      };
     }
+    const invitation: unknown = await this.invitationService.createInvitation(
+      {
+        email: dto.email,
+        role: mappedRole,
+        orgId: workspace.orgId,
+        workspaceId: workspaceId,
+        message: `You have been invited to join the ${workspace.name} workspace in ${workspace.organization?.name || 'the organization'}.`,
+      },
+      inviterId,
+    );
+
+    return {
+      success: true,
+      message: 'Invitation sent successfully',
+      userAdded: false,
+      invitation,
+    };
   }
 
   async getWorkspaceMembers(workspaceId: string) {
@@ -244,21 +208,27 @@ export class WorkspaceService {
 
     // Fetch user emails from auth.users
     const usersFromAuth = await this.prisma.$queryRawUnsafe<
-      { id: string; email: string }[]
+      { id: string; email: string; fullName: string | null }[]
     >(
-      `SELECT id, email 
-     FROM auth.users 
-     WHERE id = ANY($1::uuid[])`,
+      `SELECT id, email, raw_user_meta_data->>'fullName' AS "fullName"
+      FROM auth.users
+      WHERE id = ANY($1::uuid[])`,
       allIds,
     );
 
     const emailMap = Object.fromEntries(
-      usersFromAuth.map((u) => [u.id, u.email]),
+      usersFromAuth.map((u) => [
+        u.id,
+        { email: u.email, fullName: u.fullName },
+      ]),
     );
 
     const members = workspace.users.map((m) => ({
       id: m.id,
-      user: { email: emailMap[m.userId] || null },
+      user: {
+        email: emailMap[m.userId]?.email || null,
+        fullName: emailMap[m.userId]?.fullName || null,
+      },
       role: m.role,
       joinedAt: m.joinedAt,
       isActive: m.isActive,
@@ -273,7 +243,8 @@ export class WorkspaceService {
         role: i.role,
         invitedBy: {
           id: i.invitedBy,
-          email: emailMap[i.invitedBy] || null,
+          email: emailMap[i.invitedBy]?.email || null,
+          fullName: emailMap[i.invitedBy]?.fullName || null,
         },
         status: i.status,
         expiresAt: i.expiresAt,
