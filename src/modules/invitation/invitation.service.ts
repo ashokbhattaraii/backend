@@ -33,30 +33,6 @@ export class InvitationService {
     dto: CreateInvitationDto,
     invitedBy: string,
   ): Promise<any> {
-    // Check if user already exists in the system by email
-    const existingUsers = await this.prisma.$queryRawUnsafe<
-      { id: string; email: string }[]
-    >(`SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`, dto.email);
-
-    const existingUser = existingUsers[0];
-
-    // If user exists, check if they're already a member of the organization
-    if (existingUser) {
-      const existingMember = await this.prisma.userOrganizationRole.findFirst({
-        where: {
-          userId: existingUser.id,
-          orgId: dto.orgId,
-          isActive: true,
-        },
-      });
-
-      if (existingMember) {
-        throw new ConflictException(
-          'User is already a member of this organization',
-        );
-      }
-    }
-
     // Check if there's already a pending invitation
     const existingInvitation = await this.prisma.invitation.findFirst({
       where: {
