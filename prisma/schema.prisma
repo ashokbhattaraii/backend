@@ -22,13 +22,14 @@ model Workspace {
   updatedAt   DateTime @default(now()) @db.Timestamptz
 
   // Relations
-  organization   Organization? @relation(fields: [orgId], references: [id])
-  settings    WorkspaceSettings?
-  users       UserWorkspaceRole[]
-  documents   Document[]
-  queries     QueryHistory[]
-  apiKeys     OrganizationApiKey[]
-  invitations Invitation[]
+  organization              Organization? @relation(fields: [orgId], references: [id])
+  settings                  WorkspaceSettings?
+  users                     UserWorkspaceRole[]
+  documents                 Document[]
+  globalDocumentStatuses    GlobalDocumentStatus[]
+  queries                   QueryHistory[]
+  apiKeys                   OrganizationApiKey[]
+  invitations               Invitation[]
 
   @@map("workspaces")
 }
@@ -150,19 +151,36 @@ model OrganizationApiKey {
 // Documents
 // ---------------------
 model Document {
-  id          String @id @default(cuid())
-  workspaceId       String? @db.Uuid
-  industry    String? @db.VarChar(500)
-  fileName    String @db.VarChar(500)
-  driveFileId String? @db.VarChar(255)
-  url         String
-  status      DocumentStatus @default(PENDING)
-  createdAt   DateTime @default(now())
-  workspace         Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id                        String @id @default(cuid())
+  workspaceId               String? @db.Uuid
+  industry                  String? @db.VarChar(500)
+  fileName                  String @db.VarChar(500)
+  driveFileId               String? @db.VarChar(255)
+  url                       String
+  status                    DocumentStatus @default(PENDING)
+  createdAt                 DateTime @default(now())
+  workspace                 Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  globalDocumentStatuses    GlobalDocumentStatus[]
 
   @@index([workspaceId, status])
   @@index([driveFileId])
   @@map("documents")
+}
+
+// ---------------------
+// GlobalDocumentStatus
+// ---------------------
+model GlobalDocumentStatus {
+  id           String   @id @default(cuid())
+  workspaceId  String   @db.Uuid
+  documentId   String   
+  enabled      Boolean  @default(true)
+
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document     Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, documentId])
+  @@map("global_document_status")
 }
 
 // ---------------------
