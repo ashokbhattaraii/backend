@@ -54,6 +54,17 @@ export interface NextAction {
   url?: string;
 }
 
+type pendingInvitationItems = {
+  id: string;
+  email: string;
+  role: string;
+  token: string;
+  expiresAt: Date;
+  invitedBy: string;
+  organization: { id: string; name: string; slug: string } | null;
+  workspace: { id: string; name: string; slug: string } | null;
+};
+
 @Injectable()
 export class OrgService {
   constructor(private prisma: PrismaService) {}
@@ -276,6 +287,19 @@ export class OrgService {
         },
       },
     });
+    let pendingInvitationItems: pendingInvitationItems[] = [];
+    if (pendingInvitations.length > 0) {
+      pendingInvitationItems = pendingInvitations.map((inv) => ({
+        id: inv.id,
+        email: inv.email,
+        role: inv.role,
+        token: inv.token,
+        expiresAt: inv.expiresAt,
+        invitedBy: inv.invitedBy,
+        organization: inv.organization,
+        workspace: inv.workspace,
+      }));
+    }
 
     // Get user's organizations (owned and member)
     const ownedOrganizations = await this.prisma.organization.findMany({
@@ -364,16 +388,7 @@ export class OrgService {
         redirectTo: 'dashboard',
         userState: 'USER_WITH_PENDING_INVITATIONS',
         message: `You have ${pendingInvitations.length} pending invitation${pendingInvitations.length > 1 ? 's' : ''}.`,
-        pendingInvitations: pendingInvitations.map((inv) => ({
-          id: inv.id,
-          email: inv.email,
-          role: inv.role,
-          token: inv.token,
-          expiresAt: inv.expiresAt,
-          invitedBy: inv.invitedBy,
-          organization: inv.organization,
-          workspace: inv.workspace,
-        })),
+        pendingInvitations: pendingInvitationItems,
         nextActions: [
           {
             action: 'ACCEPT_INVITATIONS',
@@ -473,15 +488,7 @@ export class OrgService {
           all: allOrganizations,
         },
         workspaces: workspacesData,
-        pendingInvitations: pendingInvitations.map((inv) => ({
-          id: inv.id,
-          email: inv.email,
-          role: inv.role,
-          expiresAt: inv.expiresAt,
-          invitedBy: inv.invitedBy,
-          organization: inv.organization,
-          workspace: inv.workspace,
-        })),
+        pendingInvitations: pendingInvitationItems,
         nextActions: this.getAdminNextActions(
           primaryOrganization,
           workspacesData,
@@ -498,15 +505,7 @@ export class OrgService {
           all: allOrganizations,
         },
         workspacesData: workspacesData,
-        pendingInvitations: pendingInvitations.map((inv) => ({
-          id: inv.id,
-          email: inv.email,
-          role: inv.role,
-          expiresAt: inv.expiresAt,
-          invitedBy: inv.invitedBy,
-          organization: inv.organization,
-          workspace: inv.workspace,
-        })),
+        pendingInvitations: pendingInvitationItems,
         nextActions: this.getMemberNextActions(workspacesData),
       };
     }
