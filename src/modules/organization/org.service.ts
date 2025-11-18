@@ -46,14 +46,6 @@ export interface PendingInvitation {
   } | null;
 }
 
-export interface NextAction {
-  action: string;
-  title: string;
-  description: string;
-  priority: 'high' | 'medium' | 'low';
-  url?: string;
-}
-
 type pendingInvitationItems = {
   id: string;
   email: string;
@@ -63,6 +55,17 @@ type pendingInvitationItems = {
   invitedBy: string;
   organization: { id: string; name: string; slug: string } | null;
   workspace: { id: string; name: string; slug: string } | null;
+};
+
+type primaryOrg = {
+  id: string;
+  name: string;
+  slug: string;
+  role: string;
+  isOwner: boolean;
+  joinedAt: Date;
+  workspacesCount: number;
+  membersCount: number;
 };
 
 @Injectable()
@@ -370,15 +373,6 @@ export class OrgService {
         redirectTo: 'onboarding',
         userState: 'FIRST_TIME_USER',
         message: "Welcome! Let's start by creating your organization.",
-        nextActions: [
-          {
-            action: 'CREATE_ORGANIZATION',
-            title: 'Create Organization',
-            description: 'Set up your organization to get started',
-            priority: 'high' as const,
-            url: '/onboarding/create-organization',
-          },
-        ],
       };
     }
 
@@ -389,19 +383,11 @@ export class OrgService {
         userState: 'USER_WITH_PENDING_INVITATIONS',
         message: `You have ${pendingInvitations.length} pending invitation${pendingInvitations.length > 1 ? 's' : ''}.`,
         pendingInvitations: pendingInvitationItems,
-        nextActions: [
-          {
-            action: 'ACCEPT_INVITATIONS',
-            title: 'Accept Invitations',
-            description: 'Review and accept your pending invitations',
-            priority: 'high' as const,
-          },
-        ],
       };
     }
 
     // Determine primary organization and role
-    let primaryOrganization: any = null;
+    let primaryOrganization: primaryOrg | null = null;
     let primaryRole: string = '';
     let isOwner = false;
 
@@ -440,6 +426,9 @@ export class OrgService {
     }
 
     // Build complete organization data
+    // Create a Set of owned organization IDs to avoid duplicates
+    const ownedOrgIds = new Set(ownedOrganizations.map((org) => org.id));
+
     const allOrganizations = [
       ...ownedOrganizations.map((org) => ({
         id: org.id,
@@ -450,7 +439,11 @@ export class OrgService {
         joinedAt: org.createdAt,
       })),
       ...organizationMemberships
-        .filter((membership) => membership.organization)
+        .filter(
+          (membership) =>
+            membership.organization &&
+            !ownedOrgIds.has(membership.organization.id),
+        )
         .map((membership) => ({
           id: membership.organization!.id,
           name: membership.organization!.name,
@@ -482,17 +475,13 @@ export class OrgService {
       return {
         redirectTo: 'admin',
         userState: 'USER_WITH_ORG_ADMIN_ROLE',
-        message: 'Welcome back! You have admin access to your organization.',
+        message: 'Welcome back, Org Admin!',
         organizations: {
           primary: primaryOrganization,
           all: allOrganizations,
         },
         workspaces: workspacesData,
         pendingInvitations: pendingInvitationItems,
-        nextActions: this.getAdminNextActions(
-          primaryOrganization,
-          workspacesData,
-        ),
       };
     } else {
       // Case 4: Member users → User Dashboard
@@ -506,74 +495,7 @@ export class OrgService {
         },
         workspacesData: workspacesData,
         pendingInvitations: pendingInvitationItems,
-        nextActions: this.getMemberNextActions(workspacesData),
       };
     }
-  }
-
-  /**
-   * Generate next actions for admin users
-   */
-  private getAdminNextActions(
-    primaryOrganization: any,
-    workspacesData: any,
-  ): NextAction[] {
-    const actions: NextAction[] = [];
-
-    if (workspacesData.totalCount === 0) {
-      actions.push({
-        action: 'CREATE_WORKSPACE',
-        title: 'Create Your First Workspace',
-        description: 'Set up a workspace to start collaborating with your team',
-        priority: 'high',
-        url: '/admin/workspaces/create',
-      });
-    }
-
-    if (primaryOrganization?.membersCount <= 1) {
-      actions.push({
-        action: 'INVITE_MEMBERS',
-        title: 'Invite Team Members',
-        description: 'Grow your organization by inviting team members',
-        priority: 'medium',
-        url: '/admin/members/invite',
-      });
-    }
-
-    actions.push({
-      action: 'VIEW_ANALYTICS',
-      title: 'View Organization Analytics',
-      description: "Check your organization's usage and performance",
-      priority: 'low',
-      url: '/admin/analytics',
-    });
-
-    return actions;
-  }
-
-  /**
-   * Generate next actions for member users
-   */
-  private getMemberNextActions(workspacesData: any): NextAction[] {
-    const actions: NextAction[] = [];
-
-    if (workspacesData.totalCount === 0) {
-      actions.push({
-        action: 'BROWSE_WORKSPACES',
-        title: 'Browse Available Workspaces',
-        description: 'Discover workspaces you can join in your organization',
-        priority: 'high',
-        url: '/dashboard/browse-workspaces',
-      });
-    } else {
-      actions.push({
-        action: 'ACCESS_WORKSPACE',
-        title: 'Access Your Workspaces',
-        description: 'Start working in your assigned workspaces',
-        priority: 'medium',
-      });
-    }
-
-    return actions;
   }
 }
