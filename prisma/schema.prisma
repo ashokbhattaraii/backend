@@ -12,24 +12,24 @@ datasource db {
 // ---------------------
 model Workspace {
   id          String   @id @default(uuid()) @db.Uuid
-  orgId       String @db.Uuid
+  orgId       String   @db.Uuid
   name        String   @db.VarChar(255)
   slug        String   @unique @db.VarChar(100)
   description String?  @db.Text
   isActive    Boolean  @default(true)
-  ownerId     String  @db.Uuid // maps to auth.users.id
+  ownerId     String   @db.Uuid // maps to auth.users.id
   createdAt   DateTime @default(now()) @db.Timestamptz
   updatedAt   DateTime @default(now()) @db.Timestamptz
 
   // Relations
-  organization              Organization? @relation(fields: [orgId], references: [id])
-  settings                  WorkspaceSettings?
-  users                     UserWorkspaceRole[]
-  documents                 Document[]
-  globalDocumentStatuses    GlobalDocumentStatus[]
-  queries                   QueryHistory[]
-  apiKeys                   OrganizationApiKey[]
-  invitations               Invitation[]
+  organization   Organization?        @relation(fields: [orgId], references: [id])
+  settings       WorkspaceSettings?
+  users          UserWorkspaceRole[]
+  documents      Document[]
+  KBToDocumentes KBToDocument[]
+  queries        QueryHistory[]
+  apiKeys        OrganizationApiKey[]
+  invitations    Invitation[]
 
   @@map("workspaces")
 }
@@ -38,45 +38,45 @@ model Workspace {
 // Organization
 // ---------------------
 model Organization {
-  id              String    @id @default(uuid()) @db.Uuid
-  name            String    @db.VarChar(255)
-  slug            String   @unique @db.VarChar(100)
-  ownerId         String?  @db.Uuid // maps to auth.users.id
-  isVerified      Boolean   @default(true)
-  createdAt       DateTime @default(now()) @db.Timestamptz
-  updatedAt       DateTime @updatedAt @db.Timestamptz
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @db.VarChar(255)
+  slug       String   @unique @db.VarChar(100)
+  ownerId    String?  @db.Uuid // maps to auth.users.id
+  isVerified Boolean  @default(true)
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @updatedAt @db.Timestamptz
 
   // Relations
-  workspaces                      Workspace[]                       // one org can have many workspaces
-  workspaceSettings               WorkspaceSettings[]
-  userWorkspaceRoles              UserWorkspaceRole[] 
-  userOrganizationRoles           UserOrganizationRole[] 
-  invitations                     Invitation[] 
+  workspaces            Workspace[] // one org can have many workspaces
+  workspaceSettings     WorkspaceSettings[]
+  userWorkspaceRoles    UserWorkspaceRole[]
+  userOrganizationRoles UserOrganizationRole[]
+  invitations           Invitation[]
 
-  @@map("organizations")
   @@index([ownerId])
+  @@map("organizations")
 }
 
 // ---------------------
 // Workspace Settings
 // ---------------------
 model WorkspaceSettings {
-  id                    String   @id @default(uuid()) @db.Uuid
-  workspaceId           String   @unique @db.Uuid
-  orgId                 String? @db.Uuid
+  id                String  @id @default(uuid()) @db.Uuid
+  workspaceId       String  @unique @db.Uuid
+  orgId             String? @db.Uuid
   // LLM Config
-  systemPrompt          String   @default("You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful")
-  embeddingModel        String   @default("nomic-embed-text:latest") @db.VarChar(100)
-  llmModel              String   @default("llama3.1:latest") @db.VarChar(100)
-  maxTokensPerQuery     Int      @default(4000)
-  temperature           Float    @default(0.7) @db.Real
+  systemPrompt      String  @default("You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful")
+  embeddingModel    String  @default("nomic-embed-text:latest") @db.VarChar(100)
+  llmModel          String  @default("llama3.1:latest") @db.VarChar(100)
+  maxTokensPerQuery Int     @default(4000)
+  temperature       Float   @default(0.7) @db.Real
 
-  createdAt             DateTime @default(now()) @db.Timestamptz
-  updatedAt             DateTime @updatedAt @db.Timestamptz
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
 
   // Relations
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  organization   Organization? @relation(fields: [orgId], references: [id])
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [orgId], references: [id])
 
   @@map("workspace_settings")
 }
@@ -85,18 +85,18 @@ model WorkspaceSettings {
 // User Workspace Roles (Many-to-many)
 // ---------------------
 model UserWorkspaceRole {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @db.Uuid // references auth.users.id
-  workspaceId     String   @db.Uuid
-  orgId                 String? @db.Uuid
-  role            UserRole @default(WORKSPACE_MEMBER)
-  invitedBy       String?  @db.Uuid
-  joinedAt        DateTime @default(now()) @db.Timestamptz
-  isActive        Boolean  @default(true)
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid // references auth.users.id
+  workspaceId String   @db.Uuid
+  orgId       String?  @db.Uuid
+  role        UserRole @default(WORKSPACE_MEMBER)
+  invitedBy   String?  @db.Uuid
+  joinedAt    DateTime @default(now()) @db.Timestamptz
+  isActive    Boolean  @default(true)
 
   // Relations
-  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  organization   Organization? @relation(fields: [orgId], references: [id])
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [orgId], references: [id])
 
   @@unique([userId, workspaceId])
   @@index([workspaceId, role])
@@ -107,16 +107,16 @@ model UserWorkspaceRole {
 // User Organization Roles
 // ---------------------
 model UserOrganizationRole {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @db.Uuid // references auth.users.id
-  orgId           String   @db.Uuid
-  role            UserRole @default(ORG_MEMBER)
-  invitedBy       String?  @db.Uuid
-  joinedAt        DateTime @default(now()) @db.Timestamptz
-  isActive        Boolean  @default(true)
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid // references auth.users.id
+  orgId     String   @db.Uuid
+  role      UserRole @default(ORG_MEMBER)
+  invitedBy String?  @db.Uuid
+  joinedAt  DateTime @default(now()) @db.Timestamptz
+  isActive  Boolean  @default(true)
 
   // Relations
-  organization   Organization? @relation(fields: [orgId], references: [id])
+  organization Organization? @relation(fields: [orgId], references: [id])
 
   @@unique([userId, orgId])
   @@index([orgId, role])
@@ -127,40 +127,40 @@ model UserOrganizationRole {
 // API Keys
 // ---------------------
 model OrganizationApiKey {
-  id          String   @id @default(uuid()) @db.Uuid
-  workspaceId       String   @db.Uuid
-  name        String   @db.VarChar(255)
-  keyHash     String   @unique @db.VarChar(255)
-  prefix      String   @db.VarChar(20)
-  permissions Json     @default("{\"read\": true, \"write\": false}")
-  isActive    Boolean  @default(true)
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  name        String    @db.VarChar(255)
+  keyHash     String    @unique @db.VarChar(255)
+  prefix      String    @db.VarChar(20)
+  permissions Json      @default("{\"read\": true, \"write\": false}")
+  isActive    Boolean   @default(true)
   expiresAt   DateTime? @db.Timestamptz
   lastUsedAt  DateTime? @db.Timestamptz
-  createdBy   String   @db.Uuid // references auth.users.id
-  createdAt   DateTime @default(now()) @db.Timestamptz
+  createdBy   String    @db.Uuid // references auth.users.id
+  createdAt   DateTime  @default(now()) @db.Timestamptz
 
   // Relations
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId])
   @@index([keyHash])
-  @@map("organization_api_keys")
+  @@map("organization_keys")
 }
 
 // ---------------------
 // Documents
 // ---------------------
 model Document {
-  id                        String @id @default(cuid())
-  workspaceId               String? @db.Uuid
-  industry                  String? @db.VarChar(500)
-  fileName                  String @db.VarChar(500)
-  driveFileId               String? @db.VarChar(255)
-  url                       String
-  status                    DocumentStatus @default(PENDING)
-  createdAt                 DateTime @default(now())
-  workspace                 Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  globalDocumentStatuses    GlobalDocumentStatus[]
+  id             String         @id @default(cuid())
+  workspaceId    String?        @db.Uuid
+  industry       String?        @db.VarChar(500)
+  fileName       String         @db.VarChar(500)
+  driveFileId    String?        @db.VarChar(255)
+  url            String
+  status         DocumentStatus @default(PENDING)
+  createdAt      DateTime       @default(now())
+  workspace      Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  KBToDocumentes KBToDocument[]
 
   @@index([workspaceId, status])
   @@index([driveFileId])
@@ -168,33 +168,33 @@ model Document {
 }
 
 // ---------------------
-// GlobalDocumentStatus
+// KBToDocument
 // ---------------------
-model GlobalDocumentStatus {
-  id           String   @id @default(cuid())
-  workspaceId  String   @db.Uuid
-  documentId   String   
-  enabled      Boolean  @default(true)
+model KBToDocument {
+  id          String  @id @default(cuid())
+  workspaceId String  @db.Uuid
+  documentId  String
+  enabled     Boolean @default(true)
 
-  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  document     Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  document  Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, documentId])
-  @@map("global_document_status")
+  @@map("kb_to_document")
 }
 
 // ---------------------
 // Query History
 // ---------------------
 model QueryHistory {
-  id              String    @id @default(cuid())
-  workspaceId           String    @db.Uuid
-  userId          String?   @db.Uuid // references auth.users.id
-  question        String    @db.Text
-  answer          String    @db.Text
-  confidence      Float?    @db.Real
-  sourceDocuments String[]
-  contextTokens   Int?
+  id               String   @id @default(cuid())
+  workspaceId      String   @db.Uuid
+  userId           String?  @db.Uuid // references auth.users.id
+  question         String   @db.Text
+  answer           String   @db.Text
+  confidence       Float?   @db.Real
+  sourceDocuments  String[]
+  contextTokens    Int?
   processingTimeMs Int?
   totalTokensUsed  Int?
   cost             Decimal? @db.Decimal(10, 4)
@@ -206,7 +206,7 @@ model QueryHistory {
   createdAt        DateTime @default(now()) @db.Timestamptz
 
   // Relations
-  workspace  Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
   @@index([userId])
@@ -253,18 +253,18 @@ enum DocumentStatus {
 // Invitations
 // ---------------------
 model Invitation {
-  id          String   @id @default(uuid()) @db.Uuid
-  email       String   @db.VarChar(255)
-  token       String   @unique @db.VarChar(255)
-  orgId       String?  @db.Uuid
-  workspaceId String?  @db.Uuid
+  id          String           @id @default(uuid()) @db.Uuid
+  email       String           @db.VarChar(255)
+  token       String           @unique @db.VarChar(255)
+  orgId       String?          @db.Uuid
+  workspaceId String?          @db.Uuid
   role        UserRole
-  invitedBy   String   @db.Uuid // references auth.users.id
+  invitedBy   String           @db.Uuid // references auth.users.id
   status      InvitationStatus @default(PENDING)
-  message     String?  @db.Text
-  expiresAt   DateTime @db.Timestamptz
-  acceptedAt  DateTime? @db.Timestamptz
-  createdAt   DateTime @default(now()) @db.Timestamptz
+  message     String?          @db.Text
+  expiresAt   DateTime         @db.Timestamptz
+  acceptedAt  DateTime?        @db.Timestamptz
+  createdAt   DateTime         @default(now()) @db.Timestamptz
 
   // Relations
   organization Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
