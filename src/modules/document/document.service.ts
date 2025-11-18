@@ -172,71 +172,70 @@ export class DocumentService {
     }
   }
 
-async getDocumentsByIndustry(industry?: string, workspaceId?: string) {
-  const where: any = {
-    workspaceId: null,
-  };
+  async getDocumentsByIndustry(industry?: string, workspaceId?: string) {
+    const where: any = {
+      workspaceId: null,
+    };
 
-  if (industry) {
-    const industries = industry.split(',').map((i) => i.trim());
-    where.industry = { in: industries };
-  }
+    if (industry) {
+      const industries = industry.split(',').map((i) => i.trim());
+      where.industry = { in: industries };
+    }
 
-  const docs = await this.prisma.document.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    include: {
-      globalDocumentStatuses: {
-        where: { workspaceId }, // check if this doc is disabled for this workspace
-        select: { id: true },   // presence → disabled
+    const docs = await this.prisma.document.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        KBToDocumentStatus: {
+          where: { workspaceId }, // check if this doc is disabled for this workspace
+          select: { id: true }, // presence → disabled
+        },
       },
-    },
-  });
+    });
 
-  return docs.map((doc) => ({
-    ...doc,
-    enabled: doc.globalDocumentStatuses.length === 0, // no row → enabled, row exists → disabled
-  }));
-}
-
-async toggleDocumentStatus(workspaceId: string, documentId: string) {
-  if (!workspaceId || !documentId) {
-    throw new HttpException(
-      'workspaceId and documentId are required.',
-      HttpStatus.BAD_REQUEST,
-    );
+    return docs.map((doc) => ({
+      ...doc,
+      enabled: doc.KBToDocumentStatus.length === 0, // no row → enabled, row exists → disabled
+    }));
   }
 
-  // Step 1: Check if this workspace already has this doc disabled
-  const existing = await this.prisma.globalDocumentStatus.findUnique({
-    where: { workspaceId_documentId: { workspaceId, documentId } },
-  });
+  async toggleDocumentStatus(workspaceId: string, documentId: string) {
+    if (!workspaceId || !documentId) {
+      throw new HttpException(
+        'workspaceId and documentId are required.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
 
-  if (existing) {
-    // Step 2: If found, it means doc is currently DISABLED → remove it (enable it)
-    await this.prisma.globalDocumentStatus.delete({
+    // Step 1: Check if this workspace already has this doc disabled
+    const existing = await this.prisma.kBToDocument.findUnique({
       where: { workspaceId_documentId: { workspaceId, documentId } },
     });
 
-    return {
-      workspaceId,
-      documentId,
-      enabled: true,
-      message: 'Document has been ENABLED for this workspace.',
-    };
-  } else {
-    // Step 3: If not found, create it (disable the document)
-    await this.prisma.globalDocumentStatus.create({
-      data: { workspaceId, documentId , enabled: false },
-    });
+    if (existing) {
+      // Step 2: If found, it means doc is currently DISABLED → remove it (enable it)
+      await this.prisma.kBToDocument.delete({
+        where: { workspaceId_documentId: { workspaceId, documentId } },
+      });
 
-    return {
-      workspaceId,
-      documentId,
-      enabled: false,
-      message: 'Document has been DISABLED for this workspace.',
-    };
+      return {
+        workspaceId,
+        documentId,
+        enabled: true,
+        message: 'Document has been ENABLED for this workspace.',
+      };
+    } else {
+      // Step 3: If not found, create it (disable the document)
+      await this.prisma.kBToDocument.create({
+        data: { workspaceId, documentId, enabled: false },
+      });
+
+      return {
+        workspaceId,
+        documentId,
+        enabled: false,
+        message: 'Document has been DISABLED for this workspace.',
+      };
+    }
   }
-}
-
 }

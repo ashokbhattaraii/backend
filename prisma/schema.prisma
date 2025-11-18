@@ -151,16 +151,16 @@ model OrganizationApiKey {
 // Documents
 // ---------------------
 model Document {
-  id             String         @id @default(cuid())
-  workspaceId    String?        @db.Uuid
-  industry       String?        @db.VarChar(500)
-  fileName       String         @db.VarChar(500)
-  driveFileId    String?        @db.VarChar(255)
-  url            String
-  status         DocumentStatus @default(PENDING)
-  createdAt      DateTime       @default(now())
-  workspace      Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  KBToDocumentes KBToDocument[]
+  id                 String         @id @default(cuid())
+  workspaceId        String?        @db.Uuid
+  industry           String?        @db.VarChar(500)
+  fileName           String         @db.VarChar(500)
+  driveFileId        String?        @db.VarChar(255)
+  url                String
+  status             DocumentStatus @default(PENDING)
+  createdAt          DateTime       @default(now())
+  workspace          Workspace?     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  KBToDocumentStatus KBToDocument[]
 
   @@index([workspaceId, status])
   @@index([driveFileId])
