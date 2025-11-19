@@ -214,6 +214,136 @@ export class RAGService {
     }
   }
 
+  async sectorSearch(
+    industry: string,
+    query: string,
+    limit: number = 5,
+  ): Promise<SearchResult[]> {
+    const startTime = Date.now();
+
+    try {
+      // 1. Get workspace-specific models
+       const embeddingModel = "nomic-embed-text:latest";
+
+      // 2. Generate embedding for the query using org-specific model
+      const queryEmbedding = await this.generateEmbedding(
+        query,
+        embeddingModel,
+      );
+
+      // 2. Ensure collection exists and has correct dimensions
+      await this.ensureCollectionExists(industry, queryEmbedding.length);
+
+      // 3. Search in Qdrant
+      const searchResult = await this.qdrant.search(industry, {
+        vector: queryEmbedding,
+        limit,
+        // score_threshold: scoreThreshold,
+        with_payload: true,
+      });
+
+      const results: SearchResult[] = searchResult.map((result) => ({
+        id: result.id,
+        score: result.score || 0,
+        payload: result.payload as SearchResult['payload'],
+      }));
+
+      const processingTime = Date.now() - startTime;
+      this.logger.log(
+        `Semantic search completed in ${processingTime}ms, found ${results.length} results`,
+      );
+
+      return results;
+    } catch (error) {
+      this.logger.error('Failed to perform semantic search:', error);
+      throw error;
+    }
+  }
+
+  async sectorRag(
+    industry: string,
+    query: string,
+    options: {
+      maxSources?: number;
+      scoreThreshold?: number;
+      includeMetadata?: boolean;
+    } = {},
+  ): Promise<RAGResponse> {
+    const startTime = Date.now();
+    const { maxSources = 5, includeMetadata = true } = options;
+
+    try {
+      // 1. hardcoded system prompt
+       const systemPrompt = `
+            You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:
+            1. Use only the information provided in the context below
+            2. If you cannot find relevant information in the context, say so clearly
+            3. Be concise but comprehensive in your answers
+            4. Cite specific parts of the context when possible
+            5. If the context is insufficient, explain what additional information would be helpful
+            `;
+
+        const chatModel = "llama3.1:latest";
+        const temperature = 0.7;
+
+      // 2. Retrieve relevant documents
+      const sources = await this.sectorSearch(industry, query, maxSources);
+
+      if (sources.length === 0) {
+        return {
+          answer:
+            "I couldn't find any relevant information in the knowledge base to answer your question.",
+          sources: [],
+          confidence: 0,
+          processingTime: Date.now() - startTime,
+        };
+      }
+
+      // 3. Prepare context from retrieved documents
+      const context = sources
+        .map((source, index) => `[${index + 1}] ${source.payload.chunk}`)
+        .join('\n\n');
+
+      // 4. Generate response using Ollama with org-specific chat model
+      const answer = await this.generateAnswer(
+        query,
+        context,
+        chatModel,
+        systemPrompt,
+        temperature,
+      );
+
+      // 4. Calculate confidence based on scores
+      const avgScore =
+        sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
+      const confidence = Math.min(avgScore * 100, 100);
+
+      const processingTime = Date.now() - startTime;
+
+      this.logger.log(
+        `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
+      );
+
+      return {
+        answer,
+        sources: includeMetadata
+          ? sources
+          : sources.map((s) => ({
+              ...s,
+              payload: {
+                documentId: s.payload.documentId,
+                chunk: s.payload.chunk,
+              },
+            })),
+        confidence: Math.round(confidence),
+        processingTime,
+      };
+    } catch (error) {
+      this.logger.error('Failed to process RAG query:', error);
+      throw error;
+    }
+  }
+
   private async generateEmbedding(
     text: string,
     embeddingModel: string,

@@ -20,6 +20,7 @@ export class UserMiddleware implements NestMiddleware {
       '/api/docs',
       '/api/v1/rag/query-api',
       '/api/v1/rag/health',
+      '/api/v1/rag/industry',
     ];
 
     const url = req.url || req.raw?.url || '';
