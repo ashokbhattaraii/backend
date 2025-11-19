@@ -65,7 +65,9 @@ export class WorkspaceController {
     status: 200,
     description: 'Workspace settings retrieved successfully.',
   })
-  @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
+  @ContextualRoles({
+    roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN', 'WORKSPACE_MEMBER'],
+  })
   async getWorkspaceSettings(@Headers('x-tenant-id') tenantId: string) {
     if (!tenantId) {
       throw new HttpException(
