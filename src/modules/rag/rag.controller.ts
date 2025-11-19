@@ -204,6 +204,90 @@ export class RAGController {
     }
   }
 
+
+  @Post('industry')
+  @ApiOperation({
+    summary: 'Ask questions using RAG pipeline',
+    description:
+      'Combines semantic search with AI generation to provide comprehensive answers based on document knowledge base.',
+  })
+
+  @ApiBody({ type: RAGQueryDto })
+  @ApiResponse({
+    status: 200,
+    description: 'AI-generated answer with source documents',
+    type: RAGResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid request parameters',
+  })
+
+  @ApiResponse({
+    status: 503,
+    description: 'AI service unavailable',
+  })
+  async sectorRAG(
+    @Body() queryDto: RAGQueryDto,
+     @Query('sector') industry: string, 
+      @Req()
+    req: {
+     
+      ip?: string;
+      headers?: { 'user-agent'?: string };
+    },
+  ): Promise<RAGResponseDto> {
+
+    if (!industry) {
+      throw new HttpException(
+        'Industry not found in request.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    try {
+      const response = await this.ragService.sectorRag(
+        industry,
+        queryDto.query,
+      );
+
+      // Store query history in database
+      try {
+        const sourceDocuments = response.sources.map(
+          (source) => source.payload.documentId,
+        );
+        const contextTokens = this.estimateTokenCount(
+          response.sources.map((source) => source.payload.chunk).join(' '),
+        );
+        const answerTokens = this.estimateTokenCount(response.answer);
+
+        await this.queryHistoryService.createQueryHistory({
+          workspaceId: null,
+          userId: null,
+          question: queryDto.query,
+          answer: response.answer,
+          confidence: response.confidence,
+          sourceDocuments: [...new Set(sourceDocuments)],
+          contextTokens,
+          processingTimeMs: response.processingTime,
+          totalTokensUsed: contextTokens + answerTokens,
+          ipAddress: req.ip,
+          userAgent: req.headers?.['user-agent'],
+        });
+      } catch (historyError) {
+        // Log error but don't fail the main request
+        console.error('Failed to store query history:', historyError);
+      }
+
+      return response;
+    } catch (error) {
+      throw new HttpException(
+        `Query processing failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
   @Post('query-api')
   @ApiOperation({
     summary: 'Ask questions api for widgets',
@@ -326,6 +410,7 @@ export class RAGController {
       );
     }
   }
+  
 
   /**
    * Estimate token count for text (rough approximation)

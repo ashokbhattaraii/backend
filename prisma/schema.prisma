@@ -188,7 +188,7 @@ model KBToDocument {
 // ---------------------
 model QueryHistory {
   id               String   @id @default(cuid())
-  workspaceId      String   @db.Uuid
+  workspaceId      String?   @db.Uuid
   userId           String?  @db.Uuid // references auth.users.id
   question         String   @db.Text
   answer           String   @db.Text
@@ -206,7 +206,7 @@ model QueryHistory {
   createdAt        DateTime @default(now()) @db.Timestamptz
 
   // Relations
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
   @@index([userId])
