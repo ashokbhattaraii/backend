@@ -231,8 +231,8 @@ export class InvitationService {
       );
     }
 
-    // Check if user is already a member
-    const existingMember = await this.prisma.userOrganizationRole.findFirst({
+    // Check if user is already a member of the organization
+    const existingOrgMember = await this.prisma.userOrganizationRole.findFirst({
       where: {
         userId,
         orgId: invitation.orgId!,
@@ -240,8 +240,30 @@ export class InvitationService {
       },
     });
 
-    if (existingMember) {
-      // Mark invitation as accepted even if user is already a member
+    // If invitation is for a workspace, check if user is already in that workspace
+    if (invitation.workspaceId) {
+      const existingWorkspaceMember =
+        await this.prisma.userWorkspaceRole.findFirst({
+          where: {
+            userId,
+            workspaceId: invitation.workspaceId,
+            isActive: true,
+          },
+        });
+
+      if (existingWorkspaceMember) {
+        // Mark invitation as accepted
+        await this.prisma.invitation.update({
+          where: { id: invitation.id },
+          data: { status: 'ACCEPTED', acceptedAt: new Date() },
+        });
+
+        throw new ConflictException(
+          'You are already a member of this workspace',
+        );
+      }
+    } else if (existingOrgMember) {
+      // If invitation is only for organization (no workspace) and user is already a member
       await this.prisma.invitation.update({
         where: { id: invitation.id },
         data: { status: 'ACCEPTED', acceptedAt: new Date() },
@@ -259,15 +281,19 @@ export class InvitationService {
         data: { status: 'ACCEPTED', acceptedAt: new Date() },
       });
 
-      // Add user to organization
-      const orgMembership = await prisma.userOrganizationRole.create({
-        data: {
-          userId,
-          orgId: invitation.orgId!,
-          role: invitation.role,
-          joinedAt: new Date(),
-        },
-      });
+      let orgMembership = existingOrgMember;
+
+      // Add user to organization if not already a member
+      if (!existingOrgMember) {
+        orgMembership = await prisma.userOrganizationRole.create({
+          data: {
+            userId,
+            orgId: invitation.orgId!,
+            role: invitation.role,
+            joinedAt: new Date(),
+          },
+        });
+      }
 
       // If workspace is specified, add user to workspace
       if (invitation.workspaceId) {

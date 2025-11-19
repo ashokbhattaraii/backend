@@ -29,31 +29,15 @@ export class WorkspaceService {
       },
       include: {
         organization: {
-          select: { id: true, name: true, slug: true },
-        },
-        users: {
-          where: { userId },
-          select: { role: true, joinedAt: true },
+          select: { name: true, slug: true },
         },
         _count: {
           select: { users: true },
         },
       },
     });
-
-    // Get organizations where user is a member to see available workspaces
-    const orgMemberships = await this.prisma.userOrganizationRole.findMany({
-      where: { userId, isActive: true },
-      include: {
-        organization: {
-          select: { id: true, name: true, slug: true },
-        },
-      },
-    });
-
     return {
       myWorkspaces: userWorkspaces,
-      organizations: orgMemberships,
     };
   }
 
@@ -372,6 +356,7 @@ export class WorkspaceService {
       message: 'User removed from workspace successfully',
     };
   }
+
   async getWorkspaceSettings(workspaceId: string) {
     const workspace = await this.prisma.workspace.findUnique({
       where: { slug: workspaceId },

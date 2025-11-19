@@ -62,26 +62,32 @@ export class EmailService {
       return false;
     }
   }
-private getInvitationEmailTemplate(data: InvitationEmailData): EmailTemplate {
-  const frontendUrl = this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
-  const invitationUrl = `${frontendUrl}/accept-invitation?token=${data.token}`;
-  const workspaceText = data.workspaceName ? ` to join the "${data.workspaceName}" workspace` : '';
+  private getInvitationEmailTemplate(data: InvitationEmailData): EmailTemplate {
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
+    const invitationUrl = `${frontendUrl}/accept-invitation?token=${data.token}`;
+    const workspaceText = data.workspaceName
+      ? ` to join the "${data.workspaceName}" workspace`
+      : '';
 
-  const html = loadEmailTemplate('invitation', {
-    inviterName: data.inviterName,
-    organizationName: data.organizationName,
-    workspaceText,
-    invitationUrl,
-    message: data.message || '',
-    email: data.email,
-    companyName: this.configService.get('EMAIL_FROM_NAME', 'Your Company'),
-    expiresAt: new Date(data.expiresAt).toLocaleDateString(),
-    year: new Date().getFullYear().toString(),
-  });
+    const html = loadEmailTemplate('invitation', {
+      inviterName: data.inviterName,
+      organizationName: data.organizationName,
+      workspaceText,
+      invitationUrl,
+      message: data.message || '',
+      email: data.email,
+      companyName: this.configService.get<string>(
+        'EMAIL_FROM_NAME',
+        'Your Company',
+      ),
+      expiresAt: new Date(data.expiresAt).toLocaleDateString(),
+      year: new Date().getFullYear().toString(),
+    });
 
-  const subject = `Invitation to join ${data.organizationName}${workspaceText}`;
+    const subject = `Invitation to join ${data.organizationName}${workspaceText}`;
 
-  const text = `
+    const text = `
     You're Invited to ${data.organizationName}!
       
     Hello!
@@ -91,8 +97,8 @@ private getInvitationEmailTemplate(data: InvitationEmailData): EmailTemplate {
      To accept your invitation, visit the following link:
      ${invitationUrl}
     Important: This invitation will expire on ${new Date(
-        data.expiresAt,
-      ).toLocaleDateString()}.
+      data.expiresAt,
+    ).toLocaleDateString()}.
       
       If you have any questions, please contact ${
         data.inviterName
@@ -103,7 +109,6 @@ private getInvitationEmailTemplate(data: InvitationEmailData): EmailTemplate {
       }. If you believe you received this email in error, please ignore it.
     `;
 
-  return { subject, html, text };
-}
-
+    return { subject, html, text };
   }
+}
