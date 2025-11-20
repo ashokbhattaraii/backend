@@ -26,6 +26,14 @@ export class CreateOrganizationDto {
   @IsString()
   @IsOptional()
   logoUrl?: string;
+
+  @ApiProperty({
+    example: 'Technology',
+    description: 'Optional sector/industry of the organization',
+    required: true,
+  })
+  @IsString()
+  sector: string;
 }
 
 export class UserRedirectionResponseDto {

@@ -72,7 +72,12 @@ type primaryOrg = {
 export class OrgService {
   constructor(private prisma: PrismaService) {}
 
-  async createOrganization(name: string, tenantId: string, ownerId: string) {
+  async createOrganization(
+    name: string,
+    tenantId: string,
+    ownerId: string,
+    sector: string,
+  ) {
     const baseSlug = name
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '-')
@@ -84,6 +89,7 @@ export class OrgService {
         name,
         slug,
         ownerId,
+        sector,
       },
     });
 
