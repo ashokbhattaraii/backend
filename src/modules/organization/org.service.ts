@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
+import { UpdateOrganizationDto } from './dto';
 
 export interface OrganizationMembership {
   id: string;
@@ -256,6 +257,48 @@ export class OrgService {
       orderBy: { createdAt: 'desc' },
     });
   }
+
+  async updateOrganization(
+  orgId: string,
+  dto: UpdateOrganizationDto,
+  userId: string,
+) {
+  const organization = await this.prisma.organization.findUnique({
+    where: { id: orgId },
+  });
+  if (!organization) {
+    throw new NotFoundException('Organization not found');
+  }
+
+  const isOwner = organization.ownerId === userId;
+  const membership = await this.prisma.userOrganizationRole.findFirst({
+    where: { orgId, userId, isActive: true },
+  });
+  const isAdmin = membership?.role === UserRole.ORG_ADMIN;
+
+  if (!isOwner && !isAdmin) {
+    throw new ForbiddenException(
+      'Only organization owners or org admins can update this organization',
+    );
+  }
+
+  const data: Record<string, any> = {};
+  if (dto.name) {
+    const baseSlug = dto.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '-')
+      .replace(/-+/g, '-');
+    data.name = dto.name;
+    data.slug = `${baseSlug}-${Date.now()}`;
+  }
+
+  const updated = await this.prisma.organization.update({
+    where: { id: orgId },
+    data,
+  });
+
+  return updated;
+}
 
   async deleteOrganization(orgId: string, userId: string) {
     const organization = await this.prisma.organization.findFirst({
