@@ -292,6 +292,10 @@ export class OrgService {
     data.slug = `${baseSlug}-${Date.now()}`;
   }
 
+  if (dto.sector !== undefined) {
+  data.sector = dto.sector;
+}
+
   const updated = await this.prisma.organization.update({
     where: { id: orgId },
     data,

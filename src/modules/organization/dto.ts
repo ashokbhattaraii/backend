@@ -41,10 +41,6 @@ export class UpdateOrganizationDto {
   @IsString()
   name?: string;
 
-  // @IsOptional()
-  // @IsString()
-  // description?: string;
-
   @IsOptional()
   @IsString()
   sector?: string;
