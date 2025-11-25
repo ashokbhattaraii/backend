@@ -36,6 +36,16 @@ export class CreateOrganizationDto {
   sector: string;
 }
 
+export class UpdateOrganizationDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  sector?: string;
+}
+
 export class UserRedirectionResponseDto {
   @ApiProperty({
     example: 'dashboard',
