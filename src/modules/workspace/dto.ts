@@ -31,6 +31,46 @@ export class CreateWorkspaceDto {
 }
 
 /**
+ * PRD Section 3.3: Update workspace DTO
+ * Used by ORG_ADMIN to update workspaces under their organization
+ */
+export class UpdateWorkspaceDto {
+  @ApiProperty({
+    example: 'My Team Workspace',
+    description: 'The display name of the workspace.',
+  })
+  @IsString()
+  name?: string;
+
+  @ApiProperty({
+    example: 'A workspace for our team collaboration.',
+    description: 'An optional longer description explaining the workspace purpose.',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  description?: string;
+
+  @ApiProperty({
+    example: 'Banking',
+    description: 'The sector or industry category for the workspace (optional).',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  sector?: string;
+
+  @ApiProperty({
+    example: 'Rumsan AI',
+    description: 'Custom bot name that will be used across the workspace.',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  botName?: string;
+}
+
+/**
  * PRD Section 3.4: Add user DTO for workspace invitations
  * Used by WORKSPACE_ADMIN to invite users by email
  */
