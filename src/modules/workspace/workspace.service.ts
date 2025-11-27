@@ -41,7 +41,12 @@ export class WorkspaceService {
     };
   }
 
-  async createWorkspace(name: string, description: string, ownerId: string) {
+  async createWorkspace(
+    name: string,
+    description: string,
+    sector: string,
+    ownerId: string,
+  ) {
     // First, check if user belongs to any organization
     const userOrgMembership = await this.prisma.userOrganizationRole.findFirst({
       where: {
@@ -67,6 +72,7 @@ export class WorkspaceService {
         name,
         description,
         slug,
+        sector,
         ownerId,
         orgId: userOrgMembership.orgId, // Link to organization
       },
@@ -93,39 +99,39 @@ export class WorkspaceService {
     return workspace;
   }
 
-async updateWorkspace(
-  workspaceId: string,
-  dto: UpdateWorkspaceDto,
-  userId: string,
-) {
-  const workspace = await this.prisma.workspace.findUnique({
-    where: { id: workspaceId },
-  });
-   const data: Record<string, any> = {};
-   if (dto.name) {
-     const slug = `${dto.name.toLowerCase().replace(/\s+/g, '-')}`;
-    data.name = dto.name;
-    data.slug = `${slug}-${Date.now()}`;
-  }
+  async updateWorkspace(
+    workspaceId: string,
+    dto: UpdateWorkspaceDto,
+    userId: string,
+  ) {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+    });
+    const data: Record<string, any> = {};
+    if (dto.name) {
+      const slug = `${dto.name.toLowerCase().replace(/\s+/g, '-')}`;
+      data.name = dto.name;
+      data.slug = `${slug}-${Date.now()}`;
+    }
 
     if (dto.sector !== undefined) {
-  data.sector = dto.sector;
-}
+      data.sector = dto.sector;
+    }
 
-  if (dto.description !== undefined) {
-    data.description = dto.description;
+    if (dto.description !== undefined) {
+      data.description = dto.description;
+    }
+    if (dto.botName !== undefined) {
+      data.botName = dto.botName;
+    }
+
+    const updated = await this.prisma.workspace.update({
+      where: { id: workspaceId },
+      data,
+    });
+
+    return updated;
   }
-  if(dto.botName !== undefined){
-    data.botName = dto.botName;
-  }
-
- const updated = await this.prisma.workspace.update({
-    where: { id: workspaceId },
-    data,
-  });
-
-  return updated;
-}
 
   async addUser(workspaceId: string, inviterId: string, dto: AddUserDto) {
     const workspace = await this.prisma.workspace.findUnique({
