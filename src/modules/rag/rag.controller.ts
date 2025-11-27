@@ -176,7 +176,6 @@ export class RAGController {
           response.sources.map((source) => source.payload.chunk).join(' '),
         );
         const answerTokens = this.estimateTokenCount(response.answer);
-
         await this.queryHistoryService.createQueryHistory({
           workspaceId,
           userId: req.user?.id,
@@ -194,7 +193,6 @@ export class RAGController {
         // Log error but don't fail the main request
         console.error('Failed to store query history:', historyError);
       }
-
       return response;
     } catch (error) {
       throw new HttpException(
@@ -204,14 +202,12 @@ export class RAGController {
     }
   }
 
-
   @Post('industry')
   @ApiOperation({
     summary: 'Ask questions using RAG pipeline',
     description:
       'Combines semantic search with AI generation to provide comprehensive answers based on document knowledge base.',
   })
-
   @ApiBody({ type: RAGQueryDto })
   @ApiResponse({
     status: 200,
@@ -222,22 +218,19 @@ export class RAGController {
     status: 400,
     description: 'Invalid request parameters',
   })
-
   @ApiResponse({
     status: 503,
     description: 'AI service unavailable',
   })
   async sectorRAG(
     @Body() queryDto: RAGQueryDto,
-     @Query('sector') industry: string, 
-      @Req()
+    @Query('sector') industry: string,
+    @Req()
     req: {
-     
       ip?: string;
       headers?: { 'user-agent'?: string };
     },
   ): Promise<RAGResponseDto> {
-
     if (!industry) {
       throw new HttpException(
         'Industry not found in request.',
@@ -410,7 +403,6 @@ export class RAGController {
       );
     }
   }
-  
 
   /**
    * Estimate token count for text (rough approximation)

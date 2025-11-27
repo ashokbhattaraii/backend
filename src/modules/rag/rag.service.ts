@@ -10,6 +10,7 @@ export interface SearchResult {
   payload: {
     documentId: string;
     chunk: string;
+    fileName: string;
     [key: string]: any;
   };
 }
@@ -139,9 +140,10 @@ export class RAGService {
       }));
 
       // 6. If organization has a sector, search sector collection
-      if (workspace.organization?.sector) {
-        const sector = workspace.organization.sector as string;
-
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      const sector: string | null | undefined =
+        workspace.sector ?? workspace.organization?.sector;
+      if (sector) {
         try {
           // Ensure sector collection exists
           await this.ensureCollectionExists(sector, queryEmbedding.length);
@@ -204,7 +206,6 @@ export class RAGService {
       this.logger.log(
         `Semantic search completed in ${processingTime}ms, found ${finalResults.length} results (workspace + sector)`,
       );
-
       return finalResults;
     } catch (error) {
       this.logger.error('Failed to perform semantic search:', error);
@@ -241,12 +242,10 @@ export class RAGService {
           processingTime: Date.now() - startTime,
         };
       }
-
       // 3. Prepare context from retrieved documents
       const context = sources
         .map((source, index) => `[${index + 1}] ${source.payload.chunk}`)
         .join('\n\n');
-
       // 4. Generate response using Ollama with org-specific chat model
       const answer = await this.generateAnswer(
         query,
@@ -255,30 +254,28 @@ export class RAGService {
         systemPrompt,
         temperature,
       );
-
-      // 4. Calculate confidence based on scores
+      // 5. Calculate confidence based on scores
       const avgScore =
         sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
       const confidence = Math.min(avgScore * 100, 100);
-
       const processingTime = Date.now() - startTime;
-
       this.logger.log(
         `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
       );
-
       return {
         answer,
-        sources: includeMetadata
-          ? sources
-          : sources.map((s) => ({
-              ...s,
-              payload: {
-                documentId: s.payload.documentId,
-                chunk: s.payload.chunk,
-              },
-            })),
-        confidence: Math.round(confidence),
+        sources:
+          includeMetadata && +avgScore > 0.4
+            ? sources.map((s) => ({
+                ...s,
+                payload: {
+                  documentId: s.payload.documentId,
+                  chunk: s.payload.chunk,
+                  fileName: s.payload.fileName,
+                },
+              }))
+            : [],
+        confidence: +avgScore < 0.4 ? 0 : Math.round(confidence),
         processingTime,
       };
     } catch (error) {
@@ -311,7 +308,6 @@ export class RAGService {
       const searchResult = await this.qdrant.search(industry, {
         vector: queryEmbedding,
         limit,
-        // score_threshold: scoreThreshold,
         with_payload: true,
       });
 
@@ -406,6 +402,7 @@ export class RAGService {
               payload: {
                 documentId: s.payload.documentId,
                 chunk: s.payload.chunk,
+                fileName: s.payload.fileName || '',
               },
             })),
         confidence: Math.round(confidence),
