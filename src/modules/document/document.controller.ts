@@ -28,8 +28,10 @@ import { join, extname } from 'path';
 import slugify from 'slugify';
 import { createWriteStream } from 'fs';
 import { unlink } from 'fs/promises';
+import { pipeline } from 'stream/promises';
 import { RolesGuard } from '../../common/guards/role.guard';
 import { DocumentService } from './document.service';
+import { FastifyMultipartOptions } from '@fastify/multipart';
 
 class DocumentDto {
   id: string;
@@ -87,12 +89,14 @@ export class DocumentController {
   async uploadFile(
     @Req()
     req: {
-      file: () => Promise<FastifyMultipartFile>;
+      file: (
+        options?: FastifyMultipartOptions,
+      ) => Promise<FastifyMultipartFile>;
       workspace?: { id?: string };
     },
   ) {
     // Fastify file upload
-    const mpFile = await req.file();
+    const mpFile: FastifyMultipartFile = await req.file();
     if (!mpFile) {
       throw new HttpException('File is required.', HttpStatus.BAD_REQUEST);
     }
@@ -102,12 +106,7 @@ export class DocumentController {
         HttpStatus.BAD_REQUEST,
       );
     }
-    if (mpFile.file.truncated) {
-      throw new HttpException(
-        'File too large. Max 10MB.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
+
     // Sanitize and slugify filename
     const originalName = mpFile.filename || mpFile.fieldname || 'file';
     const name = originalName.replace(/\.[^/.]+$/, '');
@@ -119,12 +118,29 @@ export class DocumentController {
     const slugifiedName = `${safeName}-${Date.now()}${ext}`;
     const filePath = `uploads/${slugifiedName}`;
     const absPath = join(process.cwd(), filePath);
-    await new Promise((resolve, reject) => {
-      const ws = createWriteStream(absPath);
-      mpFile.file.pipe(ws);
-      mpFile.file.on('end', resolve);
-      mpFile.file.on('error', reject);
+    const writeStream = createWriteStream(absPath);
+    let sizeLimitExceeded = false;
+    mpFile.file.on('limit', () => {
+      sizeLimitExceeded = true;
     });
+    try {
+      await pipeline(mpFile.file, writeStream);
+    } catch (error: unknown) {
+      console.error('pipeline error', error);
+      await unlink(absPath).catch(() => undefined);
+      throw new HttpException(
+        'Failed to upload file.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+    // Check if file is too large and delete the incomplete uploaded file
+    if (sizeLimitExceeded || mpFile.file.truncated) {
+      await unlink(absPath).catch(() => undefined);
+      throw new HttpException(
+        'File too large. Max 10MB.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     // Store document record
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
