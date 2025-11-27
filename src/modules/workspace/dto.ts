@@ -28,6 +28,14 @@ export class CreateWorkspaceDto {
   @IsString()
   @IsOptional()
   description?: string;
+
+  @ApiProperty({
+    example: 'Banking',
+    description: 'Sector or industry category for the workspace',
+  })
+  @IsString()
+  @IsOptional()
+  sector?: string;
 }
 
 /**
@@ -44,7 +52,8 @@ export class UpdateWorkspaceDto {
 
   @ApiProperty({
     example: 'A workspace for our team collaboration.',
-    description: 'An optional longer description explaining the workspace purpose.',
+    description:
+      'An optional longer description explaining the workspace purpose.',
     required: false,
   })
   @IsString()
@@ -53,7 +62,8 @@ export class UpdateWorkspaceDto {
 
   @ApiProperty({
     example: 'Banking',
-    description: 'The sector or industry category for the workspace (optional).',
+    description:
+      'The sector or industry category for the workspace (optional).',
     required: false,
   })
   @IsString()
