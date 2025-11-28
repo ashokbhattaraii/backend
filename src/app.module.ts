@@ -13,7 +13,6 @@ import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module
 import { OrgModule } from './modules/organization/org.module';
 import { InvitationModule } from './modules/invitation/invitation.module';
 import { EmailModule } from './services/email/email.module';
-import { EventEmitter } from 'stream';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 
 @Module({
@@ -24,7 +23,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     }),
     JwtModule.register({
       secret: process.env.JWT_SECRET,
-      signOptions: { expiresIn: process.env.JWT_DURATION },
+      signOptions: { expiresIn: parseInt(process.env.JWT_DURATION!) },
     }),
     EventEmitterModule.forRoot(),
     AdminDocumentModule,

@@ -507,7 +507,7 @@ export class RAGService {
       const info = await this.qdrant.getCollection(workspaceId);
       return {
         name: workspaceId,
-        vectorsCount: info.vectors_count || 0,
+        vectorsCount: info.points_count || 0,
         status: info.status,
       };
     } catch (error) {
