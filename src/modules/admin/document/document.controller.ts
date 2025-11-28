@@ -34,7 +34,7 @@ class DocumentDto {
   fileName: string;
   url: string;
   driveFileId?: string;
-  industry?: string
+  industry?: string;
   status: string;
   createdAt: Date;
   updatedAt: Date;
@@ -67,12 +67,12 @@ export class AdminDocumentController {
       },
     },
   })
-    @ApiHeader({
-      name: 'x-industry',
-      description: 'Add Industry for categorizing the document',
-      required: true,
-      example: 'Banking',
-    })
+  @ApiHeader({
+    name: 'x-industry',
+    description: 'Add Industry for categorizing the document',
+    required: true,
+    example: 'Banking',
+  })
   @ApiCreatedResponse({
     description: 'File uploaded successfully.',
     type: UploadResponseDto,
@@ -107,31 +107,30 @@ export class AdminDocumentController {
     const ext = extname(originalName) || '.pdf';
     const safeName = slugify(name, {
       lower: true,
-      strict: true,
     });
     const slugifiedName = `${safeName}-${Date.now()}${ext}`;
 
-        // Determine industry: prefer provided industry field, then header x-industry, then query param, then 'misc'
-        const providedindustry =
-          (mpFile.fields && (mpFile.fields.industry as string)) ||
-          ((req as any).headers && (req as any).headers['x-industry']) ||
-          ((req as any).query && (req as any).query.industry) ||
-          undefined;
-        const rawindustry = providedindustry || 'misc';
-        const industry = slugify(rawindustry, { lower: true, strict: true });
-    
-        // Ensure uploads/<industry> directory exists
-        const destDir = join(process.cwd(), 'uploads', industry);
-        try {
-          mkdirSync(destDir, { recursive: true });
-        } catch (err) {
-          throw new HttpException(
-            'Failed to create upload directory',
-            HttpStatus.INTERNAL_SERVER_ERROR,
-          );
-        }
-    
-        const filePath = `uploads/${industry}/${slugifiedName}`;
+    // Determine industry: prefer provided industry field, then header x-industry, then query param, then 'misc'
+    const providedindustry =
+      (mpFile.fields && (mpFile.fields.industry as string)) ||
+      ((req as any).headers && (req as any).headers['x-industry']) ||
+      ((req as any).query && (req as any).query.industry) ||
+      undefined;
+    const rawindustry = providedindustry || 'misc';
+    const industry = slugify(rawindustry, { lower: true, strict: true });
+
+    // Ensure uploads/<industry> directory exists
+    const destDir = join(process.cwd(), 'uploads', industry);
+    try {
+      mkdirSync(destDir, { recursive: true });
+    } catch (err) {
+      throw new HttpException(
+        'Failed to create upload directory',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    const filePath = `uploads/${industry}/${slugifiedName}`;
     const absPath = join(process.cwd(), filePath);
     await new Promise((resolve, reject) => {
       const ws = createWriteStream(absPath);
@@ -171,7 +170,6 @@ export class AdminDocumentController {
       required: ['fileName', 'driveFileId', 'url'],
     },
   })
-
   @ApiCreatedResponse({
     description: 'Google Drive document registered.',
     type: UploadResponseDto,
@@ -194,7 +192,8 @@ export class AdminDocumentController {
       );
     }
     // Accept industry from request body or x-industry header (optional)
-    const providedIndustry = req.body?.industry || (req as any).headers?.['x-industry'];
+    const providedIndustry =
+      req.body?.industry || (req as any).headers?.['x-industry'];
     const rawindustry = providedIndustry || 'misc';
     const industry = slugify(rawindustry, { lower: true, strict: true });
     const doc = await this.documentService.createDocument(
@@ -220,13 +219,12 @@ export class AdminDocumentController {
       items: { $ref: '#/components/schemas/DocumentDto' },
     },
   })
-async getAllAdminDocuments() {
-  return this.documentService.getAllAdminDocuments(); // or rename to getAllAdminDocuments
-}
+  async getAllAdminDocuments() {
+    return this.documentService.getAllAdminDocuments(); // or rename to getAllAdminDocuments
+  }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a document by ID' })
-
   @ApiOkResponse({
     description: 'Document deleted.',
     schema: {

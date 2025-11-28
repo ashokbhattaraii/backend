@@ -113,7 +113,6 @@ export class DocumentController {
     const ext = extname(originalName) || '.pdf';
     const safeName = slugify(name, {
       lower: true,
-      strict: true,
     });
     const slugifiedName = `${safeName}-${Date.now()}${ext}`;
     const filePath = `uploads/${slugifiedName}`;

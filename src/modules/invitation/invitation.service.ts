@@ -11,12 +11,15 @@ import { InvitationIdentifierDto } from './dto/invitation-identifier.dto';
 import { InvitationStatus } from '@prisma/client';
 import { InvitationEmailData } from '../../services/email/email.interface';
 import * as crypto from 'crypto';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { InvitationCreatedEvent } from './events/invitation-created.event';
 
 @Injectable()
 export class InvitationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
+    private eventEmitter: EventEmitter2,
   ) {}
 
   /**
@@ -129,7 +132,11 @@ export class InvitationService {
     });
 
     // Send email notification
-    await this.sendInvitationEmail(invitation);
+    // await this.sendInvitationEmail(invitation);
+    this.eventEmitter.emit(
+      'invitation.created',
+      new InvitationCreatedEvent(invitation),
+    );
 
     return {
       id: invitation.id,
@@ -502,7 +509,11 @@ export class InvitationService {
     });
 
     // Send email
-    await this.sendInvitationEmail(updatedInvitation);
+    // await this.sendInvitationEmail(updatedInvitation);
+    this.eventEmitter.emit(
+      'invitation.created',
+      new InvitationCreatedEvent(updatedInvitation),
+    );
 
     return {
       message: 'Invitation resent successfully',
