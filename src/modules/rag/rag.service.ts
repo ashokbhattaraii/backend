@@ -10,6 +10,7 @@ export interface SearchResult {
   payload: {
     documentId: string;
     chunk: string;
+    fileName: string;
     [key: string]: any;
   };
 }
@@ -101,38 +102,111 @@ export class RAGService {
     const startTime = Date.now();
 
     try {
-      // 1. Get workspace-specific models
+      // 1. Get workspace info including organization sector
+      const workspace = await this.prisma.workspace.findUnique({
+        where: { id: workspaceId },
+        include: {
+          organization: true,
+        },
+      });
+
+      if (!workspace) {
+        throw new Error(`Workspace ${workspaceId} not found`);
+      }
+
+      // 2. Get workspace-specific models
       const { embeddingModel } = await this.getOrgSpecificSettings(workspaceId);
 
-      // 2. Generate embedding for the query using org-specific model
+      // 3. Generate embedding for the query using org-specific model
       const queryEmbedding = await this.generateEmbedding(
         query,
         embeddingModel,
       );
 
-      // 2. Ensure collection exists and has correct dimensions
+      // 4. Ensure workspace collection exists and has correct dimensions
       await this.ensureCollectionExists(workspaceId, queryEmbedding.length);
 
-      // 3. Search in Qdrant
-      const searchResult = await this.qdrant.search(workspaceId, {
+      // 5. Search in workspace collection
+      const workspaceSearchResult = await this.qdrant.search(workspaceId, {
         vector: queryEmbedding,
         limit,
-        // score_threshold: scoreThreshold,
         with_payload: true,
       });
 
-      const results: SearchResult[] = searchResult.map((result) => ({
+      let allResults: SearchResult[] = workspaceSearchResult.map((result) => ({
         id: result.id,
         score: result.score || 0,
         payload: result.payload as SearchResult['payload'],
       }));
 
+      // 6. If organization has a sector, search sector collection
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+      const sector: string | null | undefined =
+        workspace.sector ?? workspace.organization?.sector;
+      if (sector) {
+        try {
+          // Ensure sector collection exists
+          await this.ensureCollectionExists(sector, queryEmbedding.length);
+
+          // Search in sector collection
+          const sectorSearchResult = await this.qdrant.search(sector, {
+            vector: queryEmbedding,
+            limit,
+            with_payload: true,
+          });
+
+          const sectorResults: SearchResult[] = sectorSearchResult.map(
+            (result) => ({
+              id: result.id,
+              score: result.score || 0,
+              payload: result.payload as SearchResult['payload'],
+            }),
+          );
+
+          // 7. Get disabled documents for this workspace
+          const disabledDocs = await this.prisma.kBToDocument.findMany({
+            where: {
+              workspaceId,
+              enabled: false,
+            },
+            select: {
+              documentId: true,
+            },
+          });
+
+          const disabledDocIds = new Set(
+            disabledDocs.map((doc) => doc.documentId),
+          );
+
+          // 8. Filter sector results - exclude disabled documents
+          const filteredSectorResults = sectorResults.filter((result) => {
+            const docId = result.payload.documentId;
+            return !disabledDocIds.has(docId);
+          });
+
+          this.logger.debug(
+            `Sector search: found ${sectorResults.length} results, ${filteredSectorResults.length} after filtering`,
+          );
+
+          // 9. Merge results from both collections
+          allResults = [...allResults, ...filteredSectorResults];
+        } catch (error) {
+          this.logger.warn(
+            `Failed to search sector collection ${sector}, continuing with workspace results only:`,
+            error,
+          );
+        }
+      }
+
+      // 10. Sort by score and limit results
+      allResults.sort((a, b) => b.score - a.score);
+      const finalResults = allResults.slice(0, limit);
+
       const processingTime = Date.now() - startTime;
       this.logger.log(
-        `Semantic search completed in ${processingTime}ms, found ${results.length} results`,
+        `Semantic search completed in ${processingTime}ms, found ${finalResults.length} results (workspace + sector)`,
       );
-
-      return results;
+      return finalResults;
     } catch (error) {
       this.logger.error('Failed to perform semantic search:', error);
       throw error;
@@ -168,12 +242,10 @@ export class RAGService {
           processingTime: Date.now() - startTime,
         };
       }
-
       // 3. Prepare context from retrieved documents
       const context = sources
         .map((source, index) => `[${index + 1}] ${source.payload.chunk}`)
         .join('\n\n');
-
       // 4. Generate response using Ollama with org-specific chat model
       const answer = await this.generateAnswer(
         query,
@@ -182,30 +254,28 @@ export class RAGService {
         systemPrompt,
         temperature,
       );
-
-      // 4. Calculate confidence based on scores
+      // 5. Calculate confidence based on scores
       const avgScore =
         sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
       const confidence = Math.min(avgScore * 100, 100);
-
       const processingTime = Date.now() - startTime;
-
       this.logger.log(
         `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
       );
-
       return {
         answer,
-        sources: includeMetadata
-          ? sources
-          : sources.map((s) => ({
-              ...s,
-              payload: {
-                documentId: s.payload.documentId,
-                chunk: s.payload.chunk,
-              },
-            })),
-        confidence: Math.round(confidence),
+        sources:
+          includeMetadata && +avgScore > 0.4
+            ? sources.map((s) => ({
+                ...s,
+                payload: {
+                  documentId: s.payload.documentId,
+                  chunk: s.payload.chunk,
+                  fileName: s.payload.fileName,
+                },
+              }))
+            : [],
+        confidence: +avgScore < 0.4 ? 0 : Math.round(confidence),
         processingTime,
       };
     } catch (error) {
@@ -223,7 +293,7 @@ export class RAGService {
 
     try {
       // 1. Get workspace-specific models
-       const embeddingModel = "nomic-embed-text:latest";
+      const embeddingModel = 'nomic-embed-text:latest';
 
       // 2. Generate embedding for the query using org-specific model
       const queryEmbedding = await this.generateEmbedding(
@@ -238,7 +308,6 @@ export class RAGService {
       const searchResult = await this.qdrant.search(industry, {
         vector: queryEmbedding,
         limit,
-        // score_threshold: scoreThreshold,
         with_payload: true,
       });
 
@@ -274,7 +343,7 @@ export class RAGService {
 
     try {
       // 1. hardcoded system prompt
-       const systemPrompt = `
+      const systemPrompt = `
             You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:
             1. Use only the information provided in the context below
             2. If you cannot find relevant information in the context, say so clearly
@@ -283,8 +352,8 @@ export class RAGService {
             5. If the context is insufficient, explain what additional information would be helpful
             `;
 
-        const chatModel = "llama3.1:latest";
-        const temperature = 0.7;
+      const chatModel = 'llama3.1:latest';
+      const temperature = 0.7;
 
       // 2. Retrieve relevant documents
       const sources = await this.sectorSearch(industry, query, maxSources);
@@ -333,6 +402,7 @@ export class RAGService {
               payload: {
                 documentId: s.payload.documentId,
                 chunk: s.payload.chunk,
+                fileName: s.payload.fileName || '',
               },
             })),
         confidence: Math.round(confidence),
@@ -441,7 +511,10 @@ export class RAGService {
         status: info.status,
       };
     } catch (error) {
-      this.logger.error(`Failed to get collection info for ${workspaceId}:`, error);
+      this.logger.error(
+        `Failed to get collection info for ${workspaceId}:`,
+        error,
+      );
       throw error;
     }
   }
@@ -618,7 +691,10 @@ export class RAGService {
         );
       }
     } catch (error) {
-      this.logger.error(`Failed to ensure collection ${workspaceId} exists:`, error);
+      this.logger.error(
+        `Failed to ensure collection ${workspaceId} exists:`,
+        error,
+      );
       throw error;
     }
   }

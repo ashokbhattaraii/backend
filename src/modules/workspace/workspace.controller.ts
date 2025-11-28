@@ -10,6 +10,7 @@ import {
   HttpStatus,
   Headers,
   Put,
+  Patch,
 } from '@nestjs/common';
 import { ApiHeader, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 
@@ -20,6 +21,7 @@ import {
   RemoveUserDto,
   UpdateWorkspaceSettingsDto,
   SetSystemPromptDto,
+  UpdateWorkspaceDto,
 } from './dto';
 import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
@@ -97,6 +99,7 @@ export class WorkspaceController {
     return this.workspaceService.createWorkspace(
       dto.name,
       dto.description || '',
+      dto.sector || '',
       req.user.id,
     );
   }
@@ -189,6 +192,22 @@ export class WorkspaceController {
   // @ContextualRoles({ roles: ['WORKSPACE_ADMIN','WORKSPACE_MEMBER','WORKSPACE_VIEWER','ORG_ADMIN'] })
   getMembers(@Param('workspaceId', ParseUuidPipe) workspaceId: string) {
     return this.workspaceService.getWorkspaceMembers(workspaceId);
+  }
+
+  @Patch(':workspaceId')
+  @ApiOperation({
+    summary: "Update the workspace under user's organization",
+    description:
+      'Updates workspace under organization where user is ORG_ADMIN or WORKSPACE_ADMIN',
+  })
+  @ApiResponse({ status: 200, description: 'Workspace updated successfully.' })
+  @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
+  updateWorkspace(
+    @Param('workspaceId') workspaceId: string,
+    @Body() dto: UpdateWorkspaceDto,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.workspaceService.updateWorkspace(workspaceId, dto, req.user.id);
   }
 
   /* update workspace setting*/

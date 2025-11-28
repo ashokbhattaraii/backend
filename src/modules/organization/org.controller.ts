@@ -6,10 +6,11 @@ import {
   Delete,
   Req,
   Param,
+  Patch,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrgService } from './org.service';
-import { CreateOrganizationDto, UserRedirectionResponseDto } from './dto';
+import { CreateOrganizationDto, UpdateOrganizationDto, UserRedirectionResponseDto } from './dto';
 import { RolesGuard } from '../../common/guards/role.guard';
 import { UseGuards } from '@nestjs/common';
 
@@ -32,7 +33,12 @@ export class OrgController {
     @Body() dto: CreateOrganizationDto,
     @Req() req: { user: { id: string } },
   ) {
-    return this.orgService.createOrganization(dto.name, '', req.user.id);
+    return this.orgService.createOrganization(
+      dto.name,
+      '',
+      req.user.id,
+      dto.sector,
+    );
   }
 
   @Get()
@@ -67,6 +73,18 @@ export class OrgController {
   ) {
     return this.orgService.listOrganizationWorkspaces(req.user.id, orgId);
   }
+
+@Patch(':orgId')
+@ApiOperation({ summary: 'Update organization details' })
+@ApiResponse({ status: 200, description: 'Organization updated successfully.' })
+async updateOrganization(
+  @Param('orgId') orgId: string,
+  @Body() dto: UpdateOrganizationDto,
+  @Req() req: { user: { id: string } },
+) {
+  return this.orgService.updateOrganization(orgId, dto, req.user.id);
+}
+
 
   @Delete(':orgId')
   @ApiOperation({

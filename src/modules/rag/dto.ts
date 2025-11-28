@@ -52,7 +52,8 @@ export class SemanticSearchDto {
   scoreThreshold?: number = 0.7;
 
   @ApiPropertyOptional({
-    description: "Optional industry/collection name to search within (e.g. 'bank', 'dentist'). If omitted, tenant's default slug will be used.",
+    description:
+      "Optional industry/collection name to search within (e.g. 'bank', 'dentist'). If omitted, tenant's default slug will be used.",
     example: 'bank',
   })
   @IsOptional()
@@ -88,7 +89,8 @@ export class RAGQueryDto {
   temperature?: number = 0.7;
 
   @ApiPropertyOptional({
-    description: "Optional industry/collection name to run RAG against (e.g. 'bank', 'dentist'). If omitted, tenant's default slug will be used.",
+    description:
+      "Optional industry/collection name to run RAG against (e.g. 'bank', 'dentist'). If omitted, tenant's default slug will be used.",
     example: 'bank',
   })
   @IsOptional()
