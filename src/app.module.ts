@@ -14,9 +14,15 @@ import { OrgModule } from './modules/organization/org.module';
 import { InvitationModule } from './modules/invitation/invitation.module';
 import { EmailModule } from './services/email/email.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ServeStaticModule } from '@nestjs/serve-static';
+import { join } from 'path';
 
 @Module({
   imports: [
+     ServeStaticModule.forRoot({
+      rootPath: join(__dirname, '..', 'uploads'),
+      serveRoot: '/assets/',
+    }),
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: `.env`,
