@@ -1,19 +1,22 @@
 import {
-  Injectable,
-  ForbiddenException,
   BadRequestException,
+  ForbiddenException,
+  Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
-import { AddUserDto, UpdateWorkspaceDto } from './dto';
+import { removeWorkspaceUploadDir } from '../../common/utils/upload-path.util';
+import { PrismaService } from '../../prisma/prisma.service';
+import { EmbeddingService } from '../embedding/embedding.service';
 import { InvitationService } from '../invitation/invitation.service';
+import { AddUserDto, UpdateWorkspaceDto } from './dto';
 
 @Injectable()
 export class WorkspaceService {
   constructor(
     private prisma: PrismaService,
     private invitationService: InvitationService,
+    private embeddingService: EmbeddingService,
   ) {}
 
   async getUserWorkspaces(userId: string) {
@@ -95,6 +98,49 @@ export class WorkspaceService {
         orgId: userOrgMembership.orgId, // Link to organization
       },
     });
+
+    return workspace;
+  }
+
+  async ensureWorkspaceAdminAccess(workspaceId: string, userId: string) {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+    });
+
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found');
+    }
+
+    if (workspace.ownerId === userId) {
+      return workspace;
+    }
+
+    const workspaceAdmin = await this.prisma.userWorkspaceRole.findFirst({
+      where: {
+        workspaceId,
+        userId,
+        role: UserRole.WORKSPACE_ADMIN,
+      },
+    });
+
+    if (workspaceAdmin) {
+      return workspace;
+    }
+
+    const orgAdmin = await this.prisma.userOrganizationRole.findFirst({
+      where: {
+        orgId: workspace.orgId,
+        userId,
+        isActive: true,
+        role: UserRole.ORG_ADMIN,
+      },
+    });
+
+    if (!orgAdmin) {
+      throw new ForbiddenException(
+        'Only workspace or organization admins can perform this action',
+      );
+    }
 
     return workspace;
   }
@@ -299,6 +345,29 @@ export class WorkspaceService {
       where: { workspaceId },
       data: { systemPrompt },
     });
+  }
+
+  async deleteWorkspace(workspaceId: string, userId: string) {
+    const workspace = await this.ensureWorkspaceAdminAccess(
+      workspaceId,
+      userId,
+    );
+
+    const orgId = workspace.orgId;
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.workspace.delete({
+        where: { id: workspaceId },
+      });
+
+      await this.embeddingService._deleteEntireCollection(workspaceId);
+
+      if (orgId) {
+        await removeWorkspaceUploadDir(orgId, workspaceId);
+      }
+    });
+
+    return { message: 'Workspace deleted successfully' };
   }
 
   async setModel(

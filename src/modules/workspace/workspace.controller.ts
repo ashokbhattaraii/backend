@@ -1,38 +1,62 @@
 import {
-  Controller,
-  Post,
   Body,
-  Req,
-  Get,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Headers,
   HttpException,
   HttpStatus,
-  Headers,
-  Put,
+  Param,
   Patch,
+  Post,
+  Put,
+  Req,
 } from '@nestjs/common';
-import { ApiHeader, ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-
-import { WorkspaceService } from './workspace.service';
 import {
-  CreateWorkspaceDto,
-  AddUserDto,
-  RemoveUserDto,
-  UpdateWorkspaceSettingsDto,
-  SetSystemPromptDto,
-  UpdateWorkspaceDto,
-} from './dto';
-import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
+  ApiBody,
+  ApiConsumes,
+  ApiHeader,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { FastifyMultipartOptions } from '@fastify/multipart';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
 import { ContextualRolesGuard } from 'src/common/guards/contextual-roles.guard';
+import { getWorkspaceImagesDirPath } from 'src/common/utils/upload-path.util';
 import { ContextualRoles } from '../../common/decorators/role.decorator';
+import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
+import { FastifyMultipartFile } from '../../common/types/multipart';
+import {
+  persistMultipartFile,
+  requestMultipartFile,
+  validateMultipartFile,
+} from '../../common/utils/multipart-upload.util';
+import {
+  AddUserDto,
+  CreateWorkspaceDto,
+  RemoveUserDto,
+  SetSystemPromptDto,
+  UpdateWorkspaceDto,
+  UpdateWorkspaceSettingsDto,
+} from './dto';
+import { WorkspaceService } from './workspace.service';
 
 @ApiTags('Workspace')
 @Controller('workspaces')
 @UseGuards(ContextualRolesGuard)
 export class WorkspaceController {
   constructor(private readonly workspaceService: WorkspaceService) {}
+
+  private static readonly IMAGE_SIZE_LABEL = '10MB';
+  private static readonly IMAGE_MIME_TYPES = [
+    'image/png',
+    'image/jpeg',
+    'image/jpg',
+    'image/webp',
+    'image/svg+xml',
+  ];
 
   /**
    * PRD Section 3.5: Get user's workspaces for dashboard navigation
@@ -50,6 +74,72 @@ export class WorkspaceController {
   })
   async getMyWorkspaces(@Req() req: { user: { id: string } }) {
     return this.workspaceService.getUserWorkspaces(req.user.id);
+  }
+
+  @Post(':workspaceId/photo')
+  @ApiOperation({
+    summary: 'Upload workspace photo (max 10MB)',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
+  async uploadWorkspacePhoto(
+    @Param('workspaceId') workspaceId: string,
+    @Req()
+    req: {
+      user: { id: string };
+      file: (
+        options?: FastifyMultipartOptions,
+      ) => Promise<FastifyMultipartFile | undefined>;
+    },
+  ) {
+    const workspace = await this.workspaceService.ensureWorkspaceAdminAccess(
+      workspaceId,
+      req.user.id,
+    );
+
+    if (!workspace.orgId) {
+      throw new HttpException(
+        'Workspace does not belong to an organization.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // Request file
+    const mpFile = await requestMultipartFile({
+      fileRequestFn: req.file.bind(req),
+    });
+
+    // Validate file (presence and MIME type)
+    const file = validateMultipartFile({
+      file: mpFile,
+      allowedMimeTypes: WorkspaceController.IMAGE_MIME_TYPES,
+      resourceLabel: 'workspace photo',
+    });
+
+    // Save file to disk
+    const { relativePath, filename } = await persistMultipartFile({
+      file,
+      destinationDir: getWorkspaceImagesDirPath(workspace.orgId, workspaceId),
+      sizeLimitLabel: WorkspaceController.IMAGE_SIZE_LABEL,
+      cleanupEmptyDirOnFailure: true,
+    });
+
+    return {
+      message: 'Workspace photo uploaded successfully.',
+      url: relativePath,
+      filename,
+    };
   }
 
   @Get('settings')
@@ -208,6 +298,22 @@ export class WorkspaceController {
     @Req() req: { user: { id: string } },
   ) {
     return this.workspaceService.updateWorkspace(workspaceId, dto, req.user.id);
+  }
+
+  @Delete(':workspaceId')
+  @ApiOperation({
+    summary: 'Delete workspace',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace deleted successfully.',
+  })
+  @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
+  async deleteWorkspace(
+    @Param('workspaceId') workspaceId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.workspaceService.deleteWorkspace(workspaceId, req.user.id);
   }
 
   /* update workspace setting*/

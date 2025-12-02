@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
 import { UpdateOrganizationDto } from './dto';
+import { removeOrgUploadDir } from '../../common/utils/upload-path.util';
 
 export interface OrganizationMembership {
   id: string;
@@ -258,6 +259,36 @@ export class OrgService {
     });
   }
 
+  async ensureOrgAdminAccess(orgId: string, userId: string) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+    });
+    if (!organization) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    if (organization.ownerId === userId) {
+      return organization;
+    }
+
+    const membership = await this.prisma.userOrganizationRole.findFirst({
+      where: {
+        orgId,
+        userId,
+        isActive: true,
+        role: UserRole.ORG_ADMIN,
+      },
+    });
+
+    if (!membership) {
+      throw new ForbiddenException(
+        'Only organization admins can perform this action',
+      );
+    }
+
+    return organization;
+  }
+
   async updateOrganization(
     orgId: string,
     dto: UpdateOrganizationDto,
@@ -314,6 +345,8 @@ export class OrgService {
         'Only organization owners can delete organizations',
       );
     }
+
+    await removeOrgUploadDir(orgId).catch(() => undefined);
 
     await this.prisma.organization.delete({
       where: { id: orgId },
