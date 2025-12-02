@@ -581,7 +581,7 @@ export class OrgService {
           primary: primaryOrganization,
           all: allOrganizations,
         },
-        workspacesData: workspacesData,
+        workspaces: workspacesData,
         pendingInvitations: pendingInvitationItems,
       };
     }

@@ -2,10 +2,8 @@
 FROM node:24-alpine AS dependencies
 
 # Install pnpm globally
-RUN npm install -g pnpm
-
-# Install system dependencies for Prisma
-RUN apk add --no-cache libc6-compat openssl
+RUN npm install -g pnpm@8.14.1 && \
+    apk add --no-cache libc6-compat openssl
 
 WORKDIR /app
 
@@ -14,16 +12,14 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 
 # Install all dependencies (including dev dependencies for build)
-RUN pnpm install --frozen-lockfile
-
-# Generate Prisma client
-RUN pnpm exec prisma generate
+RUN pnpm install --frozen-lockfile && \
+    pnpm exec prisma generate
 
 # Build stage
 FROM node:24-alpine AS build
 
 # Install pnpm globally
-RUN npm install -g pnpm
+RUN npm install -g pnpm@8.14.1
 
 WORKDIR /app
 
@@ -41,33 +37,37 @@ RUN pnpm run build
 FROM node:24-alpine AS production
 
 # Install pnpm globally
-RUN npm install -g pnpm
+RUN npm install -g pnpm@8.14.1
 
 # Install system dependencies for Prisma
 RUN apk add --no-cache libc6-compat openssl curl
 
 WORKDIR /app
 
+# Create non-root user early
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nestjs -u 1001
+
 # Copy pnpm files
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 
-# Install only production dependencies
-RUN pnpm install --frozen-lockfile
+# Install production dependencies, generate Prisma client, then clean up
+RUN pnpm install --frozen-lockfile --prod && \
+    pnpm add prisma@^6.14.0 --save-dev && \
+    pnpm exec prisma generate && \
+    pnpm store prune
 
-# Generate Prisma client for production
-RUN pnpm exec prisma generate
-
-# Copy built application from build stage
-COPY --from=build /app/dist ./dist
+# Copy built application from build stage and set ownership in single layer
+COPY --from=build --chown=nestjs:nodejs /app/dist ./dist
 
 # Create uploads directory for PDFs with proper permissions
 RUN mkdir -p /app/uploads && \
-    chown -R node:node /app && \
+    chown -R nestjs:nodejs /app && \
     chmod 755 /app/uploads
-
+    
 # Switch to non-root user
-USER node
+USER nestjs
 
 # Expose the port
 EXPOSE 5588

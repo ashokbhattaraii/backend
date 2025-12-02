@@ -58,3 +58,4 @@ docker-compose.devmode.yaml
 uploads/*
 
 docs/
+playgrounds/
