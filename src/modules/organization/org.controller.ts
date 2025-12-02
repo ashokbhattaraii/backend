@@ -1,24 +1,51 @@
+import { FastifyMultipartOptions } from '@fastify/multipart';
 import {
-  Controller,
-  Post,
-  Get,
   Body,
+  Controller,
   Delete,
-  Req,
+  Get,
   Param,
   Patch,
+  Post,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { OrgService } from './org.service';
-import { CreateOrganizationDto, UpdateOrganizationDto, UserRedirectionResponseDto } from './dto';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { getOrgImagesDirPath } from 'src/common/utils/upload-path.util';
 import { RolesGuard } from '../../common/guards/role.guard';
-import { UseGuards } from '@nestjs/common';
+import { FastifyMultipartFile } from '../../common/types/multipart';
+import {
+  persistMultipartFile,
+  requestMultipartFile,
+  validateMultipartFile,
+} from '../../common/utils/multipart-upload.util';
+import {
+  CreateOrganizationDto,
+  UpdateOrganizationDto,
+  UserRedirectionResponseDto,
+} from './dto';
+import { OrgService } from './org.service';
 
 @ApiTags('Organization')
 @Controller('organizations')
 @UseGuards(RolesGuard)
 export class OrgController {
   constructor(private readonly orgService: OrgService) {}
+
+  private static readonly IMAGE_SIZE_LABEL = '10MB';
+  private static readonly IMAGE_MIME_TYPES = [
+    'image/png',
+    'image/jpeg',
+    'image/jpg',
+    'image/webp',
+    'image/svg+xml',
+  ];
 
   @Post()
   @ApiOperation({
@@ -50,6 +77,61 @@ export class OrgController {
     return this.orgService.listOrganizations(req.user.id);
   }
 
+  @Post(':orgId/logo')
+  @ApiOperation({
+    summary: 'Upload organization logo (max 10MB)',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
+  async uploadOrganizationLogo(
+    @Param('orgId') orgId: string,
+    @Req()
+    req: {
+      user: { id: string };
+      file: (
+        options?: FastifyMultipartOptions,
+      ) => Promise<FastifyMultipartFile | undefined>;
+    },
+  ) {
+    await this.orgService.ensureOrgAdminAccess(orgId, req.user.id);
+
+    // Request file
+    const mpFile = await requestMultipartFile({
+      fileRequestFn: req.file.bind(req),
+    });
+
+    // Validate file (presence and MIME type)
+    const file = validateMultipartFile({
+      file: mpFile,
+      allowedMimeTypes: OrgController.IMAGE_MIME_TYPES,
+      resourceLabel: 'organization logo',
+    });
+
+    // Save file to disk
+    const { relativePath, filename } = await persistMultipartFile({
+      file,
+      destinationDir: getOrgImagesDirPath(orgId),
+      sizeLimitLabel: OrgController.IMAGE_SIZE_LABEL,
+      cleanupEmptyDirOnFailure: true,
+    });
+
+    return {
+      message: 'Organization logo uploaded successfully.',
+      url: relativePath,
+      filename,
+    };
+  }
+
   @Get(':orgId')
   @ApiOperation({
     summary: 'Get organization by ID',
@@ -74,17 +156,19 @@ export class OrgController {
     return this.orgService.listOrganizationWorkspaces(req.user.id, orgId);
   }
 
-@Patch(':orgId')
-@ApiOperation({ summary: 'Update organization details' })
-@ApiResponse({ status: 200, description: 'Organization updated successfully.' })
-async updateOrganization(
-  @Param('orgId') orgId: string,
-  @Body() dto: UpdateOrganizationDto,
-  @Req() req: { user: { id: string } },
-) {
-  return this.orgService.updateOrganization(orgId, dto, req.user.id);
-}
-
+  @Patch(':orgId')
+  @ApiOperation({ summary: 'Update organization details' })
+  @ApiResponse({
+    status: 200,
+    description: 'Organization updated successfully.',
+  })
+  async updateOrganization(
+    @Param('orgId') orgId: string,
+    @Body() dto: UpdateOrganizationDto,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.orgService.updateOrganization(orgId, dto, req.user.id);
+  }
 
   @Delete(':orgId')
   @ApiOperation({

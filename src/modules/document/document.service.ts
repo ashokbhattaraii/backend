@@ -12,6 +12,13 @@ export class DocumentService {
     private readonly ragService: RAGService,
   ) {}
 
+  async getWorkspaceWithOrgId(workspaceId: string) {
+    return this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { id: true, orgId: true },
+    });
+  }
+
   async getDocumentById(id: string, workspaceId: string) {
     return this.prisma.document.findFirst({ where: { id, workspaceId } });
   }

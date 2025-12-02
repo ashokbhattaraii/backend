@@ -324,4 +324,17 @@ export class EmbeddingService {
       throw error;
     }
   }
+
+  async _deleteEntireCollection(workspaceId: string): Promise<void> {
+    try {
+      await this.qdrant.deleteCollection(workspaceId);
+    } catch (error: any) {
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+      throw new HttpException(
+        `Failed to delete collection: ${errorMessage}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
 }

@@ -1,37 +1,41 @@
+import { FastifyMultipartOptions } from '@fastify/multipart';
 import {
+  applyDecorators,
   Controller,
   Delete,
   Get,
-  Param,
-  Post,
   HttpException,
   HttpStatus,
-  Req,
-  applyDecorators,
-  Query,
+  UseGuards as NestUseGuards,
+  Param,
   Patch,
+  Post,
+  Query,
+  Req,
 } from '@nestjs/common';
-import { UseGuards as NestUseGuards } from '@nestjs/common';
 import {
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiExtraModels,
+  ApiHeader,
+  ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiResponse,
   ApiTags,
-  ApiHeader,
-  ApiConsumes,
-  ApiBody,
-  ApiExtraModels,
-  ApiOkResponse,
-  ApiCreatedResponse,
-  ApiQuery,
 } from '@nestjs/swagger';
-import { join, extname } from 'path';
-import slugify from 'slugify';
-import { createWriteStream } from 'fs';
 import { unlink } from 'fs/promises';
-import { pipeline } from 'stream/promises';
+import { join } from 'path';
 import { RolesGuard } from '../../common/guards/role.guard';
+import { FastifyMultipartFile } from '../../common/types/multipart';
+import {
+  persistMultipartFile,
+  requestMultipartFile,
+  validateMultipartFile,
+} from '../../common/utils/multipart-upload.util';
 import { DocumentService } from './document.service';
-import { FastifyMultipartOptions } from '@fastify/multipart';
+import { getWorkspaceFilesDirPath } from 'src/common/utils/upload-path.util';
 
 class DocumentDto {
   id: string;
@@ -56,6 +60,9 @@ class UploadResponseDto {
 @Controller('docs')
 @UseGuards(RolesGuard)
 export class DocumentController {
+  private static readonly PDF_SIZE_LABEL = '10MB';
+  private static readonly PDF_MIME_TYPES = ['application/pdf'];
+
   constructor(private readonly documentService: DocumentService) {}
   @Post('upload')
   @ApiOperation({ summary: 'Upload a PDF document (max 10MB)' })
@@ -91,57 +98,11 @@ export class DocumentController {
     req: {
       file: (
         options?: FastifyMultipartOptions,
-      ) => Promise<FastifyMultipartFile>;
+      ) => Promise<FastifyMultipartFile | undefined>;
       workspace?: { id?: string };
     },
   ) {
-    // Fastify file upload
-    const mpFile: FastifyMultipartFile = await req.file();
-    if (!mpFile) {
-      throw new HttpException('File is required.', HttpStatus.BAD_REQUEST);
-    }
-    if (mpFile.mimetype !== 'application/pdf') {
-      throw new HttpException(
-        'Only PDF files are allowed!',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-
-    // Sanitize and slugify filename
-    const originalName = mpFile.filename || mpFile.fieldname || 'file';
-    const name = originalName.replace(/\.[^/.]+$/, '');
-    const ext = extname(originalName) || '.pdf';
-    const safeName = slugify(name, {
-      lower: true,
-      strict: true,
-    });
-    const slugifiedName = `${safeName}-${Date.now()}${ext}`;
-    const filePath = `uploads/${slugifiedName}`;
-    const absPath = join(process.cwd(), filePath);
-    const writeStream = createWriteStream(absPath);
-    let sizeLimitExceeded = false;
-    mpFile.file.on('limit', () => {
-      sizeLimitExceeded = true;
-    });
-    try {
-      await pipeline(mpFile.file, writeStream);
-    } catch (error: unknown) {
-      console.error('pipeline error', error);
-      await unlink(absPath).catch(() => undefined);
-      throw new HttpException(
-        'Failed to upload file.',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
-    // Check if file is too large and delete the incomplete uploaded file
-    if (sizeLimitExceeded || mpFile.file.truncated) {
-      await unlink(absPath).catch(() => undefined);
-      throw new HttpException(
-        'File too large. Max 10MB.',
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    // Store document record
+    // Get workspace ID first
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
       throw new HttpException(
@@ -149,15 +110,52 @@ export class DocumentController {
         HttpStatus.BAD_REQUEST,
       );
     }
+
+    // Get workspace to retrieve orgId for proper folder structure
+    const workspace =
+      await this.documentService.getWorkspaceWithOrgId(workspaceId);
+    if (!workspace || !workspace.orgId) {
+      throw new HttpException(
+        'Workspace or organization not found.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // Request file
+    const mpFile = await requestMultipartFile({
+      fileRequestFn: req.file.bind(req),
+    });
+
+    // Validate file (presence and MIME type)
+    const file = validateMultipartFile({
+      file: mpFile,
+      allowedMimeTypes: DocumentController.PDF_MIME_TYPES,
+      resourceLabel: 'PDF document',
+    });
+
+    // Save file to disk
+    const destinationDir = getWorkspaceFilesDirPath(
+      workspace.orgId,
+      workspaceId,
+    );
+    const { relativePath, originalName } = await persistMultipartFile({
+      file,
+      destinationDir,
+      sizeLimitLabel: DocumentController.PDF_SIZE_LABEL,
+      cleanupEmptyDirOnFailure: true,
+    });
+
+    // Store document record
     const doc = await this.documentService.createDocument(
       workspaceId,
       originalName,
-      filePath,
+      relativePath,
     );
+
     return {
       message: 'File uploaded successfully',
       filename: originalName,
-      url: filePath,
+      url: relativePath,
       document: doc,
     };
   }
@@ -360,17 +358,6 @@ export class DocumentController {
 
     return this.documentService.toggleDocumentStatus(workspaceId, documentId);
   }
-}
-
-interface FastifyMultipartFile {
-  fieldname: string;
-  filename: string;
-  encoding: string;
-  mimetype: string;
-  file: NodeJS.ReadableStream & { truncated?: boolean };
-  fields: Record<string, unknown>;
-  _bufIndex?: number;
-  value?: unknown;
 }
 
 function UseGuards(...guards: any[]) {
