@@ -477,16 +477,26 @@ export class InvitationService {
     }
 
     // Verify user has permission
-    const membership = await this.prisma.userOrganizationRole.findFirst({
+    // Check org admin
+    const orgMembership = await this.prisma.userOrganizationRole.findFirst({
       where: {
         userId,
         orgId: invitation.orgId!,
-        role: { in: ['ORG_ADMIN'] },
+        role: 'ORG_ADMIN',
+        isActive: true,
+      },
+    });
+    // Check workspace admin
+    const wsMembership = await this.prisma.userWorkspaceRole.findFirst({
+      where: {
+        userId,
+        workspaceId: invitation.workspaceId!,
+        role: 'WORKSPACE_ADMIN',
         isActive: true,
       },
     });
 
-    if (!membership) {
+      if (!orgMembership && !wsMembership) {
       throw new BadRequestException(
         'You do not have permission to resend this invitation',
       );
@@ -559,18 +569,28 @@ export class InvitationService {
     }
 
     // Verify user has permission
-    const membership = await this.prisma.userOrganizationRole.findFirst({
+    // Check org admin
+    const orgMembership = await this.prisma.userOrganizationRole.findFirst({
       where: {
         userId,
         orgId: invitation.orgId!,
-        role: { in: ['ORG_ADMIN'] },
+        role: 'ORG_ADMIN',
+        isActive: true,
+      },
+    });
+    // Check workspace admin
+    const wsMembership = await this.prisma.userWorkspaceRole.findFirst({
+      where: {
+        userId,
+        workspaceId: invitation.workspaceId!,
+        role: 'WORKSPACE_ADMIN',
         isActive: true,
       },
     });
 
-    if (!membership) {
+      if (!orgMembership && !wsMembership) {
       throw new BadRequestException(
-        'You do not have permission to revoke this invitation',
+        'You do not have permission to resend this invitation',
       );
     }
 
