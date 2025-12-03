@@ -123,7 +123,7 @@ export class InvitationController {
     status: 400,
     description: 'Invalid request or invitation cannot be revoked.',
   })
-  @Roles('ORG_ADMIN')
+  @Roles('ORG_ADMIN', 'WORKSPACE_ADMIN')
   async revokeInvitation(
     @Param('invitationId') invitationId: string,
     @Req() req: { user: { id: string } },
@@ -165,7 +165,7 @@ export class InvitationController {
     status: 400,
     description: 'Invalid request or invitation cannot be resent.',
   })
-  @Roles('ORG_ADMIN')
+  @Roles('ORG_ADMIN', 'WORKSPACE_ADMIN')
   async resendInvitation(
     @Body() dto: ResendInvitationDto,
     @Req() req: { user: { id: string } },
