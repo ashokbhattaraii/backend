@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { QueryHistory } from '@prisma/client';
+import { QueryHistory } from '../../../prisma/generated/prisma/client';
 
 export interface CreateQueryHistoryDto {
   workspaceId?: string | null;
@@ -29,34 +29,33 @@ export class QueryHistoryService {
    * @param data Query history data
    * @returns Created query history record
    */
-async createQueryHistory(data: CreateQueryHistoryDto): Promise<QueryHistory> {
-  try {
-    const queryHistory = await this.prisma.queryHistory.create({
-      data: {
-        workspaceId: data.workspaceId ?? null,
-        userId: data.userId ?? null,
-        question: data.question,
-        answer: data.answer,
-        confidence: data.confidence,
-        sourceDocuments: data.sourceDocuments || [],
-        contextTokens: data.contextTokens,
-        processingTimeMs: data.processingTimeMs,
-        totalTokensUsed: data.totalTokensUsed,
-        cost: data.cost,
-        ipAddress: data.ipAddress,
-        userAgent: data.userAgent,
-        apiKeyId: data.apiKeyId,
-      },
-    });
+  async createQueryHistory(data: CreateQueryHistoryDto): Promise<QueryHistory> {
+    try {
+      const queryHistory = await this.prisma.queryHistory.create({
+        data: {
+          workspaceId: data.workspaceId ?? null,
+          userId: data.userId ?? null,
+          question: data.question,
+          answer: data.answer,
+          confidence: data.confidence,
+          sourceDocuments: data.sourceDocuments || [],
+          contextTokens: data.contextTokens,
+          processingTimeMs: data.processingTimeMs,
+          totalTokensUsed: data.totalTokensUsed,
+          cost: data.cost,
+          ipAddress: data.ipAddress,
+          userAgent: data.userAgent,
+          apiKeyId: data.apiKeyId,
+        },
+      });
 
-    this.logger.log(`Created query history entry ${queryHistory.id}`);
-    return queryHistory;
-
-  } catch (error) {
-    this.logger.error('Failed to create query history:', error);
-    throw error;
+      this.logger.log(`Created query history entry ${queryHistory.id}`);
+      return queryHistory;
+    } catch (error) {
+      this.logger.error('Failed to create query history:', error);
+      throw error;
+    }
   }
-}
 
   /**
    * Get query history for an organization
@@ -78,7 +77,10 @@ async createQueryHistory(data: CreateQueryHistoryDto): Promise<QueryHistory> {
         skip: offset,
       });
     } catch (error) {
-      this.logger.error(`Failed to get query history for org ${workspaceId}:`, error);
+      this.logger.error(
+        `Failed to get query history for org ${workspaceId}:`,
+        error,
+      );
       throw error;
     }
   }

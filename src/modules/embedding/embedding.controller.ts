@@ -9,7 +9,7 @@ import {
 import { EmbeddingService } from './embedding.service';
 import { DocumentService } from '../document/document.service';
 import { EmbedPdfDto, UnembedDocumentDto } from './dto';
-import { DocumentStatus } from '@prisma/client';
+import { DocumentStatus } from '../../../prisma/generated/prisma/client';
 import {
   ApiTags,
   ApiOperation,

@@ -59,3 +59,7 @@ uploads/*
 
 docs/
 playgrounds/
+
+# Prisma Generated Files
+prisma/generated/
+play/

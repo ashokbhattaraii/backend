@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../../../prisma/generated/prisma/client';
 import { removeWorkspaceUploadDir } from '../../common/utils/upload-path.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmbeddingService } from '../embedding/embedding.service';

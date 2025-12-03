@@ -4,7 +4,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../../../prisma/generated/prisma/client';
 import { UpdateOrganizationDto } from './dto';
 import { removeOrgUploadDir } from '../../common/utils/upload-path.util';
 

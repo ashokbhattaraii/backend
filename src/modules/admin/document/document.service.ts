@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DocumentStatus } from '@prisma/client';
+import { DocumentStatus } from '../../../../prisma/generated/prisma/client';
 import { RAGService } from 'src/modules/rag/rag.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 
@@ -76,7 +76,9 @@ export class AdminDocumentService {
         this.logger.warn(
           `Document ${id} has no industry/collection configured, skipping vector deletion`,
         );
-        return this.prisma.document.deleteMany({ where: { id, workspaceId: null } });
+        return this.prisma.document.deleteMany({
+          where: { id, workspaceId: null },
+        });
       }
 
       this.logger.log(
@@ -106,7 +108,9 @@ export class AdminDocumentService {
         this.logger.warn(
           `Vector deletion failed, proceeding with database deletion: ${error.message}`,
         );
-        return this.prisma.document.deleteMany({ where: { id, workspaceId: null } });
+        return this.prisma.document.deleteMany({
+          where: { id, workspaceId: null },
+        });
       }
 
       throw error;

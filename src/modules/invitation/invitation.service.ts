@@ -8,7 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { EmailService } from '../../services/email/email.service';
 import { CreateInvitationDto, AcceptInvitationDto } from './dto';
 import { InvitationIdentifierDto } from './dto/invitation-identifier.dto';
-import { InvitationStatus } from '@prisma/client';
+import { InvitationStatus } from '../../../prisma/generated/prisma/client';
 import { InvitationEmailData } from '../../services/email/email.interface';
 import * as crypto from 'crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';

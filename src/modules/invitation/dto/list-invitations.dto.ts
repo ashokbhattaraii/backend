@@ -7,7 +7,7 @@ import {
   Min,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { InvitationStatus } from '@prisma/client';
+import { InvitationStatus } from '../../../../prisma/generated/prisma/client';
 import { Type } from 'class-transformer';
 
 export class ListInvitationsDto {
