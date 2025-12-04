@@ -4,6 +4,7 @@ import axios, { AxiosResponse, AxiosError } from 'axios';
 import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { chunkText } from 'src/utils/chunking';
 
 interface OllamaEmbeddingResponse {
   embedding: number[];
@@ -95,8 +96,7 @@ export class AdminEmbeddingService {
       const text: string = pdfData.text;
       this.logger.log(`Extracted ${text.length} characters from PDF`);
 
-      // 2. Chunk text (simple split, can be improved)
-      const chunks: string[] = text.match(/(.|\n){1,1000}/g) || [];
+      const chunks: string[] = chunkText(text);
       if (!chunks.length) {
         const error = new HttpException(
           'No text chunks could be generated from PDF content',

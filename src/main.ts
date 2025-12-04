@@ -6,8 +6,6 @@ import {
 } from '@nestjs/platform-fastify';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
-import fastifyStatic from '@fastify/static';
-import { join } from 'path';
 
 import { AppModule } from './app.module';
 import { setupSwagger } from './swagger';
@@ -26,12 +24,10 @@ async function bootstrap() {
     allowedHeaders: ['*'],
     credentials: true,
   });
-  const { UserMiddleware } = await import(
-    './common/middleware/user.middleware'
-  );
-  const { AdminMiddleware } = await import(
-    './common/middleware/admin.middleware'
-  );
+  const { UserMiddleware } =
+    await import('./common/middleware/user.middleware');
+  const { AdminMiddleware } =
+    await import('./common/middleware/admin.middleware');
   const { JwtService } = await import('@nestjs/jwt');
   const { PrismaService } = await import('./prisma/prisma.service');
 
