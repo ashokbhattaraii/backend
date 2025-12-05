@@ -335,6 +335,29 @@ export class OrgService {
     return updated;
   }
 
+  // Persist uploaded organization logo URL to the organization record
+  async setOrganizationLogo(orgId: string, logoUrl: string) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+    });
+    if (!organization) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    // Cast orgId to uuid to avoid Postgres operator type mismatch (uuid = text)
+    await this.prisma.$executeRaw`
+      UPDATE "organizations"
+      SET "url" = ${logoUrl}
+      WHERE id = ${orgId}::uuid
+    `;
+
+    const updated = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+    });
+
+    return updated;
+  }
+
   async deleteOrganization(orgId: string, userId: string) {
     const organization = await this.prisma.organization.findFirst({
       where: { id: orgId, ownerId: userId },

@@ -125,6 +125,9 @@ export class OrgController {
       cleanupEmptyDirOnFailure: true,
     });
 
+    // Persist the uploaded logo path to the organization's database record
+    await this.orgService.setOrganizationLogo(orgId, relativePath);
+
     return {
       message: 'Organization logo uploaded successfully.',
       url: relativePath,

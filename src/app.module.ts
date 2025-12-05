@@ -19,10 +19,19 @@ import { join } from 'path';
 
 @Module({
   imports: [
-     ServeStaticModule.forRoot({
-      rootPath: join(__dirname, '..', 'uploads'),
-      serveRoot: '/assets/',
-    }),
+    //  ServeStaticModule.forRoot({
+    //   // rootPath: join(__dirname, '..', 'uploads'),
+    //   rootPath: join(process.cwd(), 'uploads'),
+    //   serveRoot: '/assets/',
+    //   serveStaticOptions:{
+    //     setHeaders: (res) => {
+    //       res.setHeader('Access-Control-Allow-Origin', '*');
+    //       res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    //     }
+    //   }
+      
+    // }),
+    
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: `.env`,
