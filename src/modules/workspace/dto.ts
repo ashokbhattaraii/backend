@@ -5,8 +5,10 @@ import {
   IsNotEmpty,
   IsInt,
   IsNumber,
+  IsIn,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { PROVIDERS } from 'src/common/constants/models';
 
 /**
  * PRD Section 3.3: Create workspace DTO
@@ -115,21 +117,26 @@ export class RemoveUserDto {
   email: string;
 }
 export class UpdateWorkspaceSettingsDto {
+  @ApiProperty({ example: 'openai' })
+  @IsString()
+  @IsIn(Object.values(PROVIDERS))
+  provider: string;
+
   @ApiProperty({
     example: 'nomic-embed-text:latest',
     description: 'Embedding model used for the workspace',
   })
-  @IsOptional()
   @IsString()
-  embeddingModel?: string;
+  @IsNotEmpty()
+  embeddingModel: string;
 
   @ApiProperty({
     example: 'llama3.1:latest',
     description: 'LLM model used for the workspace',
   })
-  @IsOptional()
   @IsString()
-  llmModel?: string;
+  @IsNotEmpty()
+  llmModel: string;
 
   @ApiProperty({
     example: 4000,

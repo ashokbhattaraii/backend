@@ -482,6 +482,7 @@ export class WorkspaceService {
   async updateWorkspaceSettings(
     tenantId: string,
     data: {
+      provider: string;
       systemPrompt?: string;
       embeddingModel?: string;
       llmModel?: string;
