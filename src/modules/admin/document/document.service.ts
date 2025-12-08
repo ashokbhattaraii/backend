@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DocumentStatus } from '../../../../prisma/generated/prisma/client';
-import { RAGService } from 'src/modules/rag/rag.service';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { DocumentStatus } from '@prisma-client';
+import { RAGService } from '@modules/rag/rag.service';
+import { PrismaService } from '@prisma/prisma.service';
 
 @Injectable()
 export class AdminDocumentService {

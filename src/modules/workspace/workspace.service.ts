@@ -4,12 +4,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { UserRole } from '../../../prisma/generated/prisma/client';
-import { removeWorkspaceUploadDir } from '../../common/utils/upload-path.util';
-import { PrismaService } from '../../prisma/prisma.service';
-import { EmbeddingService } from '../embedding/embedding.service';
-import { InvitationService } from '../invitation/invitation.service';
-import { AddUserDto, UpdateWorkspaceDto } from './dto';
+import { UserRole } from '@prisma-client';
+import { removeWorkspaceUploadDir } from '@common/utils/upload-path.util';
+import { PrismaService } from '@prisma/prisma.service';
+import { EmbeddingService } from '@modules/embedding/embedding.service';
+import { InvitationService } from '@modules/invitation/invitation.service';
+import { AddUserDto, UpdateWorkspaceDto } from '@modules/workspace/dto';
 
 @Injectable()
 export class WorkspaceService {

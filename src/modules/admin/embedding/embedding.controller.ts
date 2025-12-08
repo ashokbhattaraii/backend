@@ -6,9 +6,9 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { AdminEmbeddingService } from './embedding.service';
-import { AdminDocumentService } from '../document/document.service';
+import { AdminDocumentService } from '@modules/admin/document/document.service';
 import { EmbedPdfDto, UnembedDocumentDto } from './dto';
-import { DocumentStatus } from '../../../../prisma/generated/prisma/client';
+import { DocumentStatus } from '@prisma-client';
 import {
   ApiTags,
   ApiOperation,

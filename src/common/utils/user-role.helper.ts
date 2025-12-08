@@ -1,4 +1,4 @@
-import { EnhancedUser } from '../types/user.types';
+import { EnhancedUser } from '@common/types/user.types';
 
 /**
  * Utility functions for checking user roles and permissions

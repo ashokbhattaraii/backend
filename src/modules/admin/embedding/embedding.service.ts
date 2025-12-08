@@ -3,7 +3,7 @@ import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse, AxiosError } from 'axios';
 import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { PrismaService } from '@prisma/prisma.service';
 
 interface OllamaEmbeddingResponse {
   embedding: number[];

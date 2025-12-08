@@ -27,15 +27,15 @@ import {
 } from '@nestjs/swagger';
 import { unlink } from 'fs/promises';
 import { join } from 'path';
-import { RolesGuard } from '../../common/guards/role.guard';
-import { FastifyMultipartFile } from '../../common/types/multipart';
+import { RolesGuard } from '@common/guards/role.guard';
+import { FastifyMultipartFile } from '@common/types/multipart';
 import {
   persistMultipartFile,
   requestMultipartFile,
   validateMultipartFile,
-} from '../../common/utils/multipart-upload.util';
+} from '@common/utils/multipart-upload.util';
 import { DocumentService } from './document.service';
-import { getWorkspaceFilesDirPath } from 'src/common/utils/upload-path.util';
+import { getWorkspaceFilesDirPath } from '@common/utils/upload-path.util';
 
 class DocumentDto {
   id: string;

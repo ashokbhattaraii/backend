@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { QueryHistory } from '../../../prisma/generated/prisma/client';
+import { PrismaService } from '@prisma/prisma.service';
+import { QueryHistory } from '@prisma-client';
 
 export interface CreateQueryHistoryDto {
   workspaceId?: string | null;
