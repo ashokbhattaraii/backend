@@ -1,6 +1,9 @@
 # Multi-stage build for optimized production image
 FROM node:24-alpine AS dependencies
 
+# Build argument for DATABASE_URL (used only for prisma generate during build), Passed from docker-compose.yml
+ARG DATABASE_URL_BUILD
+
 # Install pnpm globally
 RUN npm install -g pnpm@8.14.1 && \
     apk add --no-cache libc6-compat openssl
@@ -10,10 +13,12 @@ WORKDIR /app
 # Copy pnpm files
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
+COPY prisma.config.ts ./
 
 # Install all dependencies (including dev dependencies for build)
+# Note: DATABASE_URL is not needed for prisma generate, but prisma.config.ts requires it
 RUN pnpm install --frozen-lockfile && \
-    pnpm exec prisma generate
+    DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate
 
 # Build stage
 FROM node:24-alpine AS build
@@ -26,6 +31,7 @@ WORKDIR /app
 # Copy dependencies and generated Prisma client
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=dependencies /app/prisma ./prisma
+COPY --from=dependencies /app/prisma.config.ts ./
 
 # Copy source code
 COPY . .
@@ -35,6 +41,9 @@ RUN pnpm run build
 
 # Production stage
 FROM node:24-alpine AS production
+
+# Build argument for DATABASE_URL (used only for prisma generate during build) Passed from docker-compose.yml
+ARG DATABASE_URL_BUILD
 
 # Install pnpm globally
 RUN npm install -g pnpm@8.14.1
@@ -51,11 +60,13 @@ RUN addgroup -g 1001 -S nodejs && \
 # Copy pnpm files
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
+COPY prisma.config.ts ./
 
 # Install production dependencies, generate Prisma client, then clean up
+# Note: DATABASE_URL is not needed for prisma generate, but prisma.config.ts requires it
 RUN pnpm install --frozen-lockfile --prod && \
-    pnpm add prisma@^6.14.0 --save-dev && \
-    pnpm exec prisma generate && \
+    pnpm add prisma@^7.0.1 --save-dev && \
+    DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate && \
     pnpm store prune
 
 # Copy built application from build stage and set ownership in single layer
@@ -77,4 +88,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
   CMD curl -f http://localhost:5588/api/v1/rag/health || exit 1
 
 # Start the application
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/src/main.js"]
