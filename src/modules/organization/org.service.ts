@@ -7,6 +7,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { UserRole } from '@prisma/client';
 import { UpdateOrganizationDto } from './dto';
 import { removeOrgUploadDir } from '../../common/utils/upload-path.util';
+import { unlink } from 'fs/promises';
+import { dirname, join } from 'path';
+import { cleanupEmptyDirectory } from '../../common/utils/multipart-upload.util';
 
 export interface OrganizationMembership {
   id: string;
@@ -376,6 +379,56 @@ export class OrgService {
     });
 
     return { message: 'Organization deleted successfully' };
+  }
+
+  // Remove organization's logo file from disk (if stored under uploads) and clear DB field
+  async removeOrganizationLogo(orgId: string) {
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+    });
+
+    if (!organization) {
+      throw new NotFoundException('Organization not found');
+    }
+
+    const url = organization.url;
+    if (!url) {
+      // Nothing to remove
+      return organization;
+    }
+
+    // Try to determine local file path if the stored url references uploads
+    let absPath: string | null = null;
+    try {
+      const normalized = url.replace(/^\/+/, ''); // remove leading slashes
+      if (normalized.startsWith('uploads/')) {
+        absPath = join(process.cwd(), normalized);
+      } else {
+        const idx = normalized.indexOf('uploads/');
+        if (idx !== -1) {
+          absPath = join(process.cwd(), normalized.slice(idx));
+        }
+      }
+    } catch (e) {
+      absPath = null;
+    }
+
+    if (absPath) {
+      // Attempt to unlink file; ignore errors
+      await unlink(absPath).catch(() => undefined);
+
+      // Cleanup empty directories up to uploads root
+      const parentDir = dirname(absPath);
+      await cleanupEmptyDirectory(parentDir).catch(() => undefined);
+    }
+
+    // Clear url in DB
+    const updated = await this.prisma.organization.update({
+      where: { id: orgId },
+      data: { url: null },
+    });
+
+    return updated;
   }
 
   /**

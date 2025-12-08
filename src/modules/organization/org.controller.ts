@@ -104,6 +104,7 @@ export class OrgController {
     },
   ) {
     await this.orgService.ensureOrgAdminAccess(orgId, req.user.id);
+    await this.orgService.removeOrganizationLogo(orgId);
 
     // Request file
     const mpFile = await requestMultipartFile({
@@ -133,6 +134,22 @@ export class OrgController {
       url: relativePath,
       filename,
     };
+  }
+
+  @Delete(':orgId/remove-logo')
+  @ApiOperation({ summary: 'Remove organization logo' })
+  @ApiResponse({ status: 200, description: 'Organization logo removed successfully.' })
+  async removeOrganizationLogo(
+    @Param('orgId') orgId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    // Ensure the requester is an org admin/owner
+    await this.orgService.ensureOrgAdminAccess(orgId, req.user.id);
+
+    // Remove logo from DB and filesystem
+    await this.orgService.removeOrganizationLogo(orgId);
+
+    return { message: 'Organization logo removed successfully.' };
   }
 
   @Get(':orgId')
