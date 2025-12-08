@@ -1,3 +1,4 @@
+import '@dotenvx/dotenvx/config';
 import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -26,12 +27,10 @@ async function bootstrap() {
     allowedHeaders: ['*'],
     credentials: true,
   });
-  const { UserMiddleware } = await import(
-    './common/middleware/user.middleware'
-  );
-  const { AdminMiddleware } = await import(
-    './common/middleware/admin.middleware'
-  );
+  const { UserMiddleware } =
+    await import('./common/middleware/user.middleware');
+  const { AdminMiddleware } =
+    await import('./common/middleware/admin.middleware');
   const { JwtService } = await import('@nestjs/jwt');
   const { PrismaService } = await import('./prisma/prisma.service');
 

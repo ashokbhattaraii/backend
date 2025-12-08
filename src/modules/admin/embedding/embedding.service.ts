@@ -13,7 +13,7 @@ interface OllamaEmbeddingResponse {
 export class AdminEmbeddingService {
   private readonly logger = new Logger(AdminEmbeddingService.name);
   private readonly qdrant = new QdrantClient({
-    url: process.env.QDRANT_URL || 'http://localhost:6333',
+    url: process.env.QDRANT_URL,
     apiKey: process.env.QDRANT_API_KEY,
     checkCompatibility: false,
   });
