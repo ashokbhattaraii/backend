@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse } from 'axios';
 import OpenAI from 'openai';
-import { PrismaService } from '../../prisma/prisma.service';
+import { PrismaService } from '@prisma/prisma.service';
 
 export interface SearchResult {
   id: string | number;

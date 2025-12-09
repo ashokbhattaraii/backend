@@ -17,14 +17,14 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { getOrgImagesDirPath } from 'src/common/utils/upload-path.util';
-import { RolesGuard } from '../../common/guards/role.guard';
-import { FastifyMultipartFile } from '../../common/types/multipart';
+import { getOrgImagesDirPath } from '@common/utils/upload-path.util';
+import { RolesGuard } from '@common/guards/role.guard';
+import { FastifyMultipartFile } from '@common/types/multipart';
 import {
   persistMultipartFile,
   requestMultipartFile,
   validateMultipartFile,
-} from '../../common/utils/multipart-upload.util';
+} from '@common/utils/multipart-upload.util';
 import {
   CreateOrganizationDto,
   UpdateOrganizationDto,
@@ -104,6 +104,7 @@ export class OrgController {
     },
   ) {
     await this.orgService.ensureOrgAdminAccess(orgId, req.user.id);
+    await this.orgService.removeOrganizationLogo(orgId);
 
     // Request file
     const mpFile = await requestMultipartFile({
@@ -125,11 +126,30 @@ export class OrgController {
       cleanupEmptyDirOnFailure: true,
     });
 
+    // Persist the uploaded logo path to the organization's database record
+    await this.orgService.setOrganizationLogo(orgId, relativePath);
+
     return {
       message: 'Organization logo uploaded successfully.',
       url: relativePath,
       filename,
     };
+  }
+
+  @Delete(':orgId/remove-logo')
+  @ApiOperation({ summary: 'Remove organization logo' })
+  @ApiResponse({ status: 200, description: 'Organization logo removed successfully.' })
+  async removeOrganizationLogo(
+    @Param('orgId') orgId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    // Ensure the requester is an org admin/owner
+    await this.orgService.ensureOrgAdminAccess(orgId, req.user.id);
+
+    // Remove logo from DB and filesystem
+    await this.orgService.removeOrganizationLogo(orgId);
+
+    return { message: 'Organization logo removed successfully.' };
   }
 
   @Get(':orgId')

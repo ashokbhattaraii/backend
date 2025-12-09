@@ -3,7 +3,7 @@ import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse, AxiosError } from 'axios';
 import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { PrismaService } from '@prisma/prisma.service';
 import { chunkText } from 'src/utils/chunking';
 
 interface OllamaEmbeddingResponse {
@@ -14,7 +14,7 @@ interface OllamaEmbeddingResponse {
 export class AdminEmbeddingService {
   private readonly logger = new Logger(AdminEmbeddingService.name);
   private readonly qdrant = new QdrantClient({
-    url: process.env.QDRANT_URL || 'http://localhost:6333',
+    url: process.env.QDRANT_URL,
     apiKey: process.env.QDRANT_API_KEY,
     checkCompatibility: false,
   });
