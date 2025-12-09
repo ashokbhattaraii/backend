@@ -7,11 +7,11 @@ import {
 } from '@nestjs/platform-fastify';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
-import fastifyStatic from '@fastify/static';
-import { join } from 'path';
 
 import { AppModule } from './app.module';
 import { setupSwagger } from './swagger';
+import fastifyStatic from '@fastify/static';
+import { join } from 'path';
 
 async function bootstrap() {
   const logger = new Logger('bootstrap');
@@ -62,6 +62,14 @@ async function bootstrap() {
   });
   // Api Docs
   setupSwagger(app);
+  await app.register(fastifyStatic, {
+  root: join(process.cwd(), 'uploads'),
+  prefix: '/assets/',
+  setHeaders: (res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  },
+});
   await app.listen(port, '0.0.0.0');
   logger.log(`Application listening on port ${port} in ${env_mode} mode`);
 }
