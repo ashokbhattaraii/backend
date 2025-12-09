@@ -12,8 +12,8 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { InvitationService } from './invitation.service';
-import { RolesGuard } from '../../common/guards/role.guard';
-import { Roles } from '../../common/decorators/role.decorator';
+import { RolesGuard } from '@common/guards/role.guard';
+import { Roles } from '@common/decorators/role.decorator';
 import {
   CreateInvitationDto,
   AcceptInvitationDto,

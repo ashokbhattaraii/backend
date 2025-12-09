@@ -17,14 +17,14 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { getOrgImagesDirPath } from 'src/common/utils/upload-path.util';
-import { RolesGuard } from '../../common/guards/role.guard';
-import { FastifyMultipartFile } from '../../common/types/multipart';
+import { getOrgImagesDirPath } from '@common/utils/upload-path.util';
+import { RolesGuard } from '@common/guards/role.guard';
+import { FastifyMultipartFile } from '@common/types/multipart';
 import {
   persistMultipartFile,
   requestMultipartFile,
   validateMultipartFile,
-} from '../../common/utils/multipart-upload.util';
+} from '@common/utils/multipart-upload.util';
 import {
   CreateOrganizationDto,
   UpdateOrganizationDto,

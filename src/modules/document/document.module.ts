@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { DocumentController } from './document.controller';
 import { DocumentService } from './document.service';
-import { RAGModule } from '../rag/rag.module';
-import { PrismaModule } from '../../prisma/prisma.module';
+import { RAGModule } from '@modules/rag/rag.module';
+import { PrismaModule } from '@prisma/prisma.module';
 
 @Module({
   imports: [RAGModule, PrismaModule],
