@@ -17,6 +17,7 @@ model Workspace {
   slug        String   @unique @db.VarChar(100)
   description String?  @db.Text
   sector      String?  @db.VarChar(100)
+  url         String?
   botName     String   @default("Rumsan AI")
   isActive    Boolean  @default(true)
   ownerId     String   @db.Uuid // maps to auth.users.id
