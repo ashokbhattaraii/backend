@@ -153,6 +153,14 @@ export class UpdateWorkspaceSettingsDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   temperature?: number;
+
+  @ApiProperty({
+    example: 'my-secret-api-key',
+    description: 'API Key for the selected provider',
+  })
+  @IsOptional()
+  @IsString()
+  apiKey?: string;
 }
 
 export class SetSystemPromptDto {
