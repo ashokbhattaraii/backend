@@ -44,6 +44,10 @@ export class UpdateOrganizationDto {
   @IsOptional()
   @IsString()
   sector?: string;
+
+  @IsOptional()
+  @IsString()
+  url?: string;
 }
 
 export class UserRedirectionResponseDto {

@@ -127,7 +127,11 @@ export class OrgController {
     });
 
     // Persist the uploaded logo path to the organization's database record
-    await this.orgService.setOrganizationLogo(orgId, relativePath);
+    await this.orgService.updateOrganization(
+      orgId,
+      { url: relativePath },
+      req.user.id,
+    );
 
     return {
       message: 'Organization logo uploaded successfully.',
@@ -138,7 +142,10 @@ export class OrgController {
 
   @Delete(':orgId/remove-logo')
   @ApiOperation({ summary: 'Remove organization logo' })
-  @ApiResponse({ status: 200, description: 'Organization logo removed successfully.' })
+  @ApiResponse({
+    status: 200,
+    description: 'Organization logo removed successfully.',
+  })
   async removeOrganizationLogo(
     @Param('orgId') orgId: string,
     @Req() req: { user: { id: string } },

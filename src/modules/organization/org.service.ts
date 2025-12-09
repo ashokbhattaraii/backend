@@ -15,6 +15,8 @@ export interface OrganizationMembership {
   id: string;
   name: string;
   slug: string;
+  sector: string | null;
+  url: string | null;
   role: string;
   joinedAt: Date;
 }
@@ -66,6 +68,8 @@ type primaryOrg = {
   id: string;
   name: string;
   slug: string;
+  sector: string | null;
+  url: string | null;
   role: string;
   isOwner: boolean;
   joinedAt: Date;
@@ -122,7 +126,13 @@ export class OrgService {
         where: { userId, isActive: true },
         include: {
           organization: {
-            select: { id: true, name: true, slug: true },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              sector: true,
+              url: true,
+            },
           },
         },
       });
@@ -151,6 +161,8 @@ export class OrgService {
           id: m.organization!.id,
           name: m.organization!.name,
           slug: m.organization!.slug,
+          sector: m.organization!.sector,
+          url: m.organization!.url,
           role: m.role,
           joinedAt: m.joinedAt,
         })),
@@ -330,32 +342,13 @@ export class OrgService {
       data.sector = dto.sector;
     }
 
+    if (dto.url !== undefined) {
+      data.url = dto.url;
+    }
+
     const updated = await this.prisma.organization.update({
       where: { id: orgId },
       data,
-    });
-
-    return updated;
-  }
-
-  // Persist uploaded organization logo URL to the organization record
-  async setOrganizationLogo(orgId: string, logoUrl: string) {
-    const organization = await this.prisma.organization.findUnique({
-      where: { id: orgId },
-    });
-    if (!organization) {
-      throw new NotFoundException('Organization not found');
-    }
-
-    // Cast orgId to uuid to avoid Postgres operator type mismatch (uuid = text)
-    await this.prisma.$executeRaw`
-      UPDATE "organizations"
-      SET "url" = ${logoUrl}
-      WHERE id = ${orgId}::uuid
-    `;
-
-    const updated = await this.prisma.organization.findUnique({
-      where: { id: orgId },
     });
 
     return updated;
@@ -473,6 +466,8 @@ export class OrgService {
         id: true,
         name: true,
         slug: true,
+        sector: true,
+        url: true,
         createdAt: true,
         _count: {
           select: {
@@ -492,6 +487,8 @@ export class OrgService {
               id: true,
               name: true,
               slug: true,
+              sector: true,
+              url: true,
               _count: {
                 select: {
                   workspaces: true,
@@ -513,6 +510,7 @@ export class OrgService {
             id: true,
             name: true,
             sector: true,
+            url: true,
             slug: true,
             description: true,
             organization: {
@@ -561,6 +559,8 @@ export class OrgService {
         id: ownedOrg.id,
         name: ownedOrg.name,
         slug: ownedOrg.slug,
+        sector: ownedOrg.sector,
+        url: ownedOrg.url,
         role: 'ORG_ADMIN',
         isOwner: true,
         joinedAt: ownedOrg.createdAt,
@@ -577,6 +577,8 @@ export class OrgService {
           id: membershipOrg.organization.id,
           name: membershipOrg.organization.name,
           slug: membershipOrg.organization.slug,
+          sector: membershipOrg.organization.sector,
+          url: membershipOrg.organization.url,
           role: membershipOrg.role,
           isOwner: false,
           joinedAt: membershipOrg.joinedAt,
@@ -597,6 +599,8 @@ export class OrgService {
         id: org.id,
         name: org.name,
         slug: org.slug,
+        sector: org.sector,
+        url: org.url,
         role: 'ORG_ADMIN' as const,
         isOwner: true,
         joinedAt: org.createdAt,
@@ -611,6 +615,8 @@ export class OrgService {
           id: membership.organization!.id,
           name: membership.organization!.name,
           slug: membership.organization!.slug,
+          sector: membership.organization!.sector,
+          url: membership.organization!.url,
           role: membership.role,
           isOwner: false,
           joinedAt: membership.joinedAt,
@@ -624,6 +630,7 @@ export class OrgService {
         name: userWorkspace.workspace.name,
         slug: userWorkspace.workspace.slug,
         sector: userWorkspace.workspace.sector,
+        url: userWorkspace.workspace.url,
         description: userWorkspace.workspace.description,
         role: userWorkspace.role,
         organization: userWorkspace.workspace.organization,
