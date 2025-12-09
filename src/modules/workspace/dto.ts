@@ -6,9 +6,14 @@ import {
   IsInt,
   IsNumber,
   IsIn,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { PROVIDERS } from 'src/common/constants/models';
+import {
+  OPENAI_CHAT_MODELS,
+  OPENAI_EMBEDDING_MODELS,
+  PROVIDERS,
+} from 'src/common/constants/models';
 
 /**
  * PRD Section 3.3: Create workspace DTO
@@ -128,6 +133,11 @@ export class UpdateWorkspaceSettingsDto {
   })
   @IsString()
   @IsNotEmpty()
+  @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
+  @IsIn(OPENAI_EMBEDDING_MODELS, {
+    message:
+      'This model is not supported. Please select a valid embedding model.',
+  })
   embeddingModel: string;
 
   @ApiProperty({
@@ -136,6 +146,11 @@ export class UpdateWorkspaceSettingsDto {
   })
   @IsString()
   @IsNotEmpty()
+  @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
+  @IsIn(OPENAI_CHAT_MODELS, {
+    message:
+      'This chat model is not supported. Please select a valid chat model.',
+  })
   llmModel: string;
 
   @ApiProperty({
@@ -158,7 +173,7 @@ export class UpdateWorkspaceSettingsDto {
     example: 'my-secret-api-key',
     description: 'API Key for the selected provider',
   })
-  @IsOptional()
+  @ValidateIf((o) => o.provider === 'openAI')
   @IsString()
   apiKey?: string;
 }

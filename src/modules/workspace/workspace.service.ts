@@ -10,6 +10,11 @@ import { PrismaService } from '@prisma/prisma.service';
 import { EmbeddingService } from '@modules/embedding/embedding.service';
 import { InvitationService } from '@modules/invitation/invitation.service';
 import { AddUserDto, UpdateWorkspaceDto } from '@modules/workspace/dto';
+import {
+  OPENAI_CHAT_MODELS,
+  OPENAI_EMBEDDING_MODELS,
+  PROVIDERS,
+} from '@common/constants/models';
 
 @Injectable()
 export class WorkspaceService {
