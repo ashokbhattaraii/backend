@@ -115,6 +115,8 @@ export class WorkspaceController {
       );
     }
 
+    await this.workspaceService.removeWorkspaceImage(workspaceId);
+
     // Request file
     const mpFile = await requestMultipartFile({
       fileRequestFn: req.file.bind(req),
@@ -135,11 +137,38 @@ export class WorkspaceController {
       cleanupEmptyDirOnFailure: true,
     });
 
+    await this.workspaceService.updateWorkspace(
+      workspaceId,
+      { url: relativePath },
+      req.user.id,
+    );
+
     return {
       message: 'Workspace photo uploaded successfully.',
       url: relativePath,
       filename,
     };
+  }
+
+  @Delete(':workspaceId/remove-image')
+  @ApiOperation({ summary: 'Remove Workspace image' })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace logo removed successfully.',
+  })
+  async removeWorkspaceImage(
+    @Param('workspaceId') workspaceId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    await this.workspaceService.ensureWorkspaceAdminAccess(
+      workspaceId,
+      req.user.id,
+    );
+
+    // Remove logo from DB and filesystem
+    await this.workspaceService.removeWorkspaceImage(workspaceId);
+
+    return { message: 'Workspace image removed successfully.' };
   }
 
   @Get('settings')
