@@ -13,6 +13,11 @@ import { AddUserDto, UpdateWorkspaceDto } from '@modules/workspace/dto';
 import { dirname, join } from 'path';
 import { unlink } from 'fs/promises';
 import { cleanupEmptyDirectory } from 'src/common/utils/multipart-upload.util';
+import {
+  OPENAI_CHAT_MODELS,
+  OPENAI_EMBEDDING_MODELS,
+  PROVIDERS,
+} from '@common/constants/models';
 
 @Injectable()
 export class WorkspaceService {
@@ -537,10 +542,12 @@ export class WorkspaceService {
   async updateWorkspaceSettings(
     tenantId: string,
     data: {
+      provider: string;
       systemPrompt?: string;
-      embeddingModel?: string;
-      llmModel?: string;
+      embeddingModel: string;
+      llmModel: string;
       temperature?: number;
+      apiKey?: string;
     },
   ) {
     const workSpace = await this.prisma.workspace.findUnique({
@@ -562,6 +569,20 @@ export class WorkspaceService {
         'Workspace settings do not belong to the specified workspace',
       );
     }
+    if (data.provider === PROVIDERS.OPENAI) {
+      if (!OPENAI_CHAT_MODELS.includes(data.llmModel)) {
+        throw new BadRequestException(
+          `Invalid llmModel for OpenAI,${data.llmModel} is not supported`,
+        );
+      }
+
+      if (!OPENAI_EMBEDDING_MODELS.includes(data.embeddingModel)) {
+        throw new BadRequestException(
+          `Invalid embeddingModel for OpenAI,${data.embeddingModel} is not supported`,
+        );
+      }
+    }
+
     const updatedSettings = await this.prisma.workspaceSettings.update({
       where: { id: workspaceSetting.id },
       data,

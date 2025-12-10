@@ -5,8 +5,15 @@ import {
   IsNotEmpty,
   IsInt,
   IsNumber,
+  IsIn,
+  ValidateIf,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import {
+  OPENAI_CHAT_MODELS,
+  OPENAI_EMBEDDING_MODELS,
+  PROVIDERS,
+} from 'src/common/constants/models';
 
 /**
  * PRD Section 3.3: Create workspace DTO
@@ -119,21 +126,36 @@ export class RemoveUserDto {
   email: string;
 }
 export class UpdateWorkspaceSettingsDto {
+  @ApiProperty({ example: 'openai' })
+  @IsString()
+  @IsIn(Object.values(PROVIDERS))
+  provider: string;
+
   @ApiProperty({
     example: 'nomic-embed-text:latest',
     description: 'Embedding model used for the workspace',
   })
-  @IsOptional()
   @IsString()
-  embeddingModel?: string;
+  @IsNotEmpty()
+  @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
+  @IsIn(OPENAI_EMBEDDING_MODELS, {
+    message:
+      'This model is not supported. Please select a valid embedding model.',
+  })
+  embeddingModel: string;
 
   @ApiProperty({
     example: 'llama3.1:latest',
     description: 'LLM model used for the workspace',
   })
-  @IsOptional()
   @IsString()
-  llmModel?: string;
+  @IsNotEmpty()
+  @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
+  @IsIn(OPENAI_CHAT_MODELS, {
+    message:
+      'This chat model is not supported. Please select a valid chat model.',
+  })
+  llmModel: string;
 
   @ApiProperty({
     example: 4000,
@@ -150,6 +172,14 @@ export class UpdateWorkspaceSettingsDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   temperature?: number;
+
+  @ApiProperty({
+    example: 'my-secret-api-key',
+    description: 'API Key for the selected provider',
+  })
+  @ValidateIf((o) => o.provider === 'openAI')
+  @IsString()
+  apiKey?: string;
 }
 
 export class SetSystemPromptDto {
