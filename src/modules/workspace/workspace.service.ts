@@ -10,6 +10,9 @@ import { PrismaService } from '@prisma/prisma.service';
 import { EmbeddingService } from '@modules/embedding/embedding.service';
 import { InvitationService } from '@modules/invitation/invitation.service';
 import { AddUserDto, UpdateWorkspaceDto } from '@modules/workspace/dto';
+import { dirname, join } from 'path';
+import { unlink } from 'fs/promises';
+import { cleanupEmptyDirectory } from 'src/common/utils/multipart-upload.util';
 import {
   OPENAI_CHAT_MODELS,
   OPENAI_EMBEDDING_MODELS,
@@ -175,10 +178,62 @@ export class WorkspaceService {
     if (dto.botName !== undefined) {
       data.botName = dto.botName;
     }
+    if (dto.url !== undefined) {
+      data.url = dto.url;
+    }
 
     const updated = await this.prisma.workspace.update({
       where: { id: workspaceId },
       data,
+    });
+
+    return updated;
+  }
+
+  async removeWorkspaceImage(workspaceId: string) {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+    });
+
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found');
+    }
+
+    const url = workspace.url;
+    if (!url) {
+      // Nothing to remove
+      return workspace;
+    }
+
+    // Try to determine local file path if the stored url references uploads
+    let absPath: string | null = null;
+    try {
+      const normalized = url.replace(/^\/+/, ''); // remove leading slashes
+      if (normalized.startsWith('uploads/')) {
+        absPath = join(process.cwd(), normalized);
+      } else {
+        const idx = normalized.indexOf('uploads/');
+        if (idx !== -1) {
+          absPath = join(process.cwd(), normalized.slice(idx));
+        }
+      }
+    } catch (e) {
+      absPath = null;
+    }
+
+    if (absPath) {
+      // Attempt to unlink file; ignore errors
+      await unlink(absPath).catch(() => undefined);
+
+      // Cleanup empty directories up to uploads root
+      const parentDir = dirname(absPath);
+      await cleanupEmptyDirectory(parentDir).catch(() => undefined);
+    }
+
+    // Clear url in DB
+    const updated = await this.prisma.workspace.update({
+      where: { id: workspaceId },
+      data: { url: null },
     });
 
     return updated;

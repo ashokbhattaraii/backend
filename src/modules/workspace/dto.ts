@@ -85,6 +85,10 @@ export class UpdateWorkspaceDto {
   @IsString()
   @IsOptional()
   botName?: string;
+
+  @IsString()
+  @IsOptional()
+  url?: string;
 }
 
 /**
