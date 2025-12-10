@@ -21,10 +21,10 @@ import {
   ApiParam,
   ApiExtraModels,
 } from '@nestjs/swagger';
-import { RAGService } from './rag.service';
-import { QueryHistoryService } from '../query-history/query-history.service';
-import { OrganizationApiKeyService } from '../organization-api-key/organization-api-key.service';
-import { PrismaService } from '../../prisma/prisma.service';
+import { RAGService } from '@modules/rag/rag.service';
+import { QueryHistoryService } from '@modules/query-history/query-history.service';
+import { OrganizationApiKeyService } from '@modules/organization-api-key/organization-api-key.service';
+import { PrismaService } from '@prisma/prisma.service';
 import {
   SemanticSearchDto,
   RAGQueryDto,
@@ -33,7 +33,7 @@ import {
   SemanticSearchResponseDto,
   CollectionInfoDto,
   HealthCheckDto,
-} from './dto';
+} from '@modules/rag/dto';
 
 @ApiTags('RAG (Retrieval-Augmented Generation)')
 @ApiExtraModels(

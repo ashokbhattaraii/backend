@@ -4,8 +4,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { PrismaService } from '../../prisma/prisma.service';
-import { EnhancedUser } from '../types/user.types';
+import { PrismaService } from '@prisma/prisma.service';
+import { EnhancedUser } from '@common/types/user.types';
 
 @Injectable()
 export class UserMiddleware implements NestMiddleware {
@@ -21,7 +21,7 @@ export class UserMiddleware implements NestMiddleware {
       '/api/v1/rag/query-api',
       '/api/v1/rag/health',
       '/api/v1/rag/industry',
-      '/assets'
+      '/assets',
     ];
 
     const url = req.url || req.raw?.url || '';

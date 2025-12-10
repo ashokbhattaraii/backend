@@ -4,12 +4,12 @@ import {
   NotFoundException,
   ConflictException,
 } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { EmailService } from '../../services/email/email.service';
+import { PrismaService } from '@prisma/prisma.service';
+import { EmailService } from '@services/email/email.service';
 import { CreateInvitationDto, AcceptInvitationDto } from './dto';
 import { InvitationIdentifierDto } from './dto/invitation-identifier.dto';
-import { InvitationStatus } from '@prisma/client';
-import { InvitationEmailData } from '../../services/email/email.interface';
+import { InvitationStatus } from '@prisma-client';
+import { InvitationEmailData } from '@services/email/email.interface';
 import * as crypto from 'crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InvitationCreatedEvent } from './events/invitation-created.event';

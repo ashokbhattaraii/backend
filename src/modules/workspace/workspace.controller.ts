@@ -23,16 +23,16 @@ import {
 
 import { FastifyMultipartOptions } from '@fastify/multipart';
 import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
-import { ContextualRolesGuard } from 'src/common/guards/contextual-roles.guard';
-import { getWorkspaceImagesDirPath } from 'src/common/utils/upload-path.util';
-import { ContextualRoles } from '../../common/decorators/role.decorator';
-import { ParseUuidPipe } from '../../common/pipes/parse-uuid.pipe';
-import { FastifyMultipartFile } from '../../common/types/multipart';
+import { ContextualRolesGuard } from '@common/guards/contextual-roles.guard';
+import { getWorkspaceImagesDirPath } from '@common/utils/upload-path.util';
+import { ContextualRoles } from '@common/decorators/role.decorator';
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
+import { FastifyMultipartFile } from '@common/types/multipart';
 import {
   persistMultipartFile,
   requestMultipartFile,
   validateMultipartFile,
-} from '../../common/utils/multipart-upload.util';
+} from '@common/utils/multipart-upload.util';
 import {
   AddUserDto,
   CreateWorkspaceDto,
@@ -40,8 +40,8 @@ import {
   SetSystemPromptDto,
   UpdateWorkspaceDto,
   UpdateWorkspaceSettingsDto,
-} from './dto';
-import { WorkspaceService } from './workspace.service';
+} from '@modules/workspace/dto';
+import { WorkspaceService } from '@modules/workspace/workspace.service';
 
 @ApiTags('Workspace')
 @Controller('workspaces')

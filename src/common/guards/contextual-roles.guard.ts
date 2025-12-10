@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { EnhancedUser } from '../types/user.types';
+import { EnhancedUser } from '@common/types/user.types';
 
 export interface ContextualRoleRequirement {
   roles: string[];

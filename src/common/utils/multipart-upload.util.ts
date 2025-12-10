@@ -4,7 +4,7 @@ import { mkdir, rmdir, unlink } from 'fs/promises';
 import { extname, join, relative, dirname, resolve, normalize } from 'path';
 import slugify from 'slugify';
 import { pipeline } from 'stream/promises';
-import { FastifyMultipartFile } from '../types/multipart';
+import { FastifyMultipartFile } from '@common/types/multipart';
 import { UPLOADS_ROOT } from './upload-path.util';
 import { FastifyMultipartOptions } from '@fastify/multipart';
 

@@ -3,13 +3,14 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { UserRole } from '@prisma/client';
+import { PrismaService } from '@prisma/prisma.service';
+
+import { removeOrgUploadDir } from '@common/utils/upload-path.util';
+import { UserRole } from '@prisma-client';
 import { UpdateOrganizationDto } from './dto';
-import { removeOrgUploadDir } from '../../common/utils/upload-path.util';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
-import { cleanupEmptyDirectory } from '../../common/utils/multipart-upload.util';
+import { cleanupEmptyDirectory } from '@common/utils/multipart-upload.util';
 
 export interface OrganizationMembership {
   id: string;
