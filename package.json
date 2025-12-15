@@ -35,6 +35,7 @@
     "@prisma/client": "^7.0.1",
     "@prisma/client-runtime-utils": "^7.0.1",
     "@qdrant/js-client-rest": "^1.15.1",
+    "@slack/web-api": "^7.13.0",
     "axios": "^1.11.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
