@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { SlackController } from './slack.controller';
 import { SlackService } from './slack.service';
-import { SlackTokenStorageService } from './slack-token-storage.service';
+import { WidgetsService } from '../widgets.service';
 
 @Module({
   imports: [],
   controllers: [SlackController],
-  providers: [SlackService, SlackTokenStorageService],
+  providers: [SlackService, WidgetsService],
   exports: [SlackService],
 })
 export class SlackModule {}

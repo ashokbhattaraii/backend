@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   Param,
@@ -20,15 +21,20 @@ export class SlackController {
   // ==================== OAuth Routes Start ====================
 
   /**
-   * Redirect to Slack OAuth installation page
-   * GET /oauth/install
+   * Get Slack OAuth installation URL
+   * GET /oauth/install?workspaceId=xxx
+   * Returns JSON with installUrl for frontend to handle redirect
+   * @param workspaceId - Optional workspace ID to associate with this installation
    */
   @Get('oauth/install')
-  install(@Res() reply: FastifyReply): void {
+  install(
+    @Query('workspaceId') workspaceId: string,
+    @Res() reply: FastifyReply,
+  ): void {
     try {
-      const installUrl = this.slackService.getInstallUrl();
+      const installUrl = this.slackService.getInstallUrl(workspaceId);
 
-      // Validate URL before redirecting
+      // Validate URL before returning
       if (!installUrl || !installUrl.includes('slack.com')) {
         reply.code(500).send({
           error: 'OAuth configuration error',
@@ -38,8 +44,14 @@ export class SlackController {
         return;
       }
 
-      console.log('Redirecting to Slack OAuth:', installUrl);
-      reply.code(302).redirect(installUrl);
+      console.log(
+        `Generated Slack OAuth URL: ${installUrl}${workspaceId ? ` (workspace: ${workspaceId})` : ''}`,
+      );
+
+      // Return JSON response for frontend to handle redirect (avoids CORS issues)
+      reply.code(200).send({
+        installUrl: installUrl,
+      });
     } catch (error: unknown) {
       const err = error as Error;
       reply.code(500).send({
@@ -82,7 +94,7 @@ export class SlackController {
       reply
         .code(302)
         .redirect(
-          `/admin?workspace=${result.teamId}&state=${result.workspace}`,
+          `${process.env.FRONTEND_URL}/admin/workspaces/${result.workspace}?widgetWorkspaceId=${result.teamId}&workspaceId=${result.workspace}`,
         );
     } catch (error: unknown) {
       const err = error as Error;
@@ -124,6 +136,15 @@ export class SlackController {
         `Ignoring Slack retry (num: ${retryNum}, reason: ${retryReason || 'unknown'})`,
       );
       reply.header('X-Slack-No-Retry', '1').code(200).send({ ok: true });
+      return;
+    }
+
+    // Verify raw body is present
+    const rawBody = (req as any).rawBody;
+    if (!rawBody) {
+      reply
+        .code(400)
+        .send({ error: 'Missing raw body for signature verification' });
       return;
     }
 
@@ -283,6 +304,30 @@ export class SlackController {
       const err = error as Error;
       reply.code(500).send({
         error: 'Failed to uninstall channel',
+        message: err.message,
+      });
+    }
+  }
+
+  /**
+   * Completely uninstall the app from a Slack workspace
+   * DELETE /workspaces/:teamId
+   */
+  @Delete('workspaces/:teamId')
+  async uninstallWorkspace(
+    @Param('teamId') teamId: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    try {
+      await this.slackService.uninstallWorkspace(teamId);
+      reply.code(200).send({
+        success: true,
+        message: 'Workspace uninstalled successfully',
+      });
+    } catch (error: unknown) {
+      const err = error as Error;
+      reply.code(500).send({
+        error: 'Failed to uninstall workspace',
         message: err.message,
       });
     }

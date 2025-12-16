@@ -22,6 +22,8 @@ export class UserMiddleware implements NestMiddleware {
       '/api/v1/rag/health',
       '/api/v1/rag/industry',
       '/assets',
+      '/api/v1/widgets/slack/oauth/callback',
+      '/api/v1/widgets/slack/events',
     ];
 
     const url = req.url || req.raw?.url || '';

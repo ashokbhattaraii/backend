@@ -1,17 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { WebClient } from '@slack/web-api';
-import { SlackTokenStorageService } from './slack-token-storage.service';
-
-interface StoredTokens {
-  teamId: string;
-  teamName?: string;
-  botToken: string;
-  botUserId?: string;
-  userToken?: string;
-  userId?: string;
-  installedAt: string;
-  updatedAt: string;
-}
+import { WidgetsService } from '../widgets.service';
+import { WidgetService } from '@prisma-client';
 
 interface Channel {
   id: string;
@@ -51,7 +41,7 @@ export class SlackService {
   private readonly redirectUri: string;
   private readonly scopes: string[];
 
-  constructor(private readonly tokenStorage: SlackTokenStorageService) {
+  constructor(private readonly widgetsService: WidgetsService) {
     this.clientId = process.env.SLACK_CLIENT_ID || '';
     this.clientSecret = process.env.SLACK_CLIENT_SECRET || '';
     this.redirectUri = process.env.SLACK_REDIRECT_URI || '';
@@ -77,8 +67,9 @@ export class SlackService {
 
   /**
    * Generate the OAuth install URL
+   * @param workspaceId - The workspace ID to associate with this installation
    */
-  getInstallUrl(): string {
+  getInstallUrl(workspaceId?: string): string {
     // Validate required configuration
     if (!this.clientId) {
       throw new Error('SLACK_CLIENT_ID is not configured');
@@ -90,8 +81,10 @@ export class SlackService {
       throw new Error('No OAuth scopes configured');
     }
 
-    // Generate state parameter ( AI Admin website workspace ID )
-    const state = `${Math.random().toString(36).substring(2, 15)}`;
+    // State parameter should contain workspaceId for callback
+    // Format: workspaceId or random string if no workspaceId provided
+    const state =
+      workspaceId || `${Math.random().toString(36).substring(2, 15)}`;
 
     const params = new URLSearchParams({
       client_id: this.clientId,
@@ -102,13 +95,16 @@ export class SlackService {
 
     const url = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
     this.logger.log(
-      `Generated OAuth URL for installation with state: ${state}`,
+      `Generated OAuth URL for installation with state: ${state}${workspaceId ? ` (workspace: ${workspaceId})` : ''}`,
     );
+
     return url;
   }
 
   /**
    * Handle OAuth callback - exchange code for tokens
+   * @param code - OAuth authorization code
+   * @param state - State parameter containing workspaceId
    */
   async handleOAuthCallback(
     code: string,
@@ -130,7 +126,10 @@ export class SlackService {
       }
 
       const teamId = data.team.id;
-      const tokens: StoredTokens = {
+      const workspaceId = state;
+
+      // Store all team and bot token info in credentials
+      const credentials = {
         teamId: teamId,
         teamName: data.team.name,
         botToken: data.access_token,
@@ -141,19 +140,33 @@ export class SlackService {
         updatedAt: new Date().toISOString(),
       };
 
-      // Save tokens
-      await this.tokenStorage.saveTokens(teamId, tokens);
-      this.logger.log(`Tokens saved for team: ${teamId}`);
+      if (workspaceId) {
+        try {
+          await this.widgetsService.upsertWidget(
+            workspaceId,
+            WidgetService.slack,
+            credentials,
+            true, // status: active
+          );
+          this.logger.log(
+            `Widget saved to database for workspace: ${workspaceId}, team: ${teamId}`,
+          );
+        } catch (dbError) {
+          this.logger.error(
+            `Failed to save widget to database: ${dbError instanceof Error ? dbError.message : 'unknown error'}`,
+          );
+          throw dbError; // Re-throw to fail the OAuth callback if DB save fails
+        }
+      }
 
-      // OAuth installation complete - channels can be managed via admin dashboard
       this.logger.log(
-        `OAuth installation completed for team: ${teamId}. Use admin dashboard to manage channels.`,
+        `OAuth installation completed for Slack Workspace: ${teamId}. Use admin dashboard to manage channels.`,
       );
 
       return {
         teamId: teamId,
         teamName: data.team.name,
-        workspace: state,
+        workspace: workspaceId || state,
       };
     } catch (error: unknown) {
       const err = error as Error;
@@ -175,48 +188,149 @@ export class SlackService {
   async getWorkspaces(): Promise<
     Array<{ teamId: string; teamName?: string; installedAt: string }>
   > {
-    const allTokens = await this.tokenStorage.getAllTokens();
-    return allTokens.map((token) => ({
-      teamId: token.teamId,
-      teamName: token.teamName,
-      installedAt: token.installedAt,
-    }));
+    const widgets = await this.widgetsService.getWidgetsByService(
+      WidgetService.slack,
+    );
+    return widgets.map((widget) => {
+      const credentials = widget.credentials as {
+        teamId?: string;
+        teamName?: string;
+        installedAt?: string;
+      };
+      return {
+        teamId: credentials?.teamId || '',
+        teamName: credentials?.teamName,
+        installedAt: credentials?.installedAt || widget.createdAt.toISOString(),
+      };
+    });
   }
 
   /**
    * Get all channels for a workspace
    */
   async getChannelsForWorkspace(teamId: string): Promise<Channel[]> {
-    const tokens = await this.tokenStorage.getTokens(teamId);
-    if (!tokens || !tokens.botToken) {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
       throw new Error('Workspace not found');
     }
 
-    return await this.getAllChannels(tokens.botToken);
+    const credentials = widget.credentials as { botToken?: string } | null;
+    if (!credentials?.botToken) {
+      throw new Error('Bot token not found');
+    }
+
+    return await this.getAllChannels(credentials.botToken);
   }
 
   /**
    * Install bot to a channel (join)
    */
   async installChannel(teamId: string, channelId: string): Promise<void> {
-    const tokens = await this.tokenStorage.getTokens(teamId);
-    if (!tokens || !tokens.botToken) {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
       throw new Error('Workspace not found');
     }
 
-    await this.joinChannel(tokens.botToken, channelId);
+    const credentials = widget.credentials as { botToken?: string } | null;
+    if (!credentials?.botToken) {
+      throw new Error('Bot token not found');
+    }
+
+    await this.joinChannel(credentials.botToken, channelId);
   }
 
   /**
    * Uninstall bot from a channel (leave)
    */
   async uninstallChannel(teamId: string, channelId: string): Promise<void> {
-    const tokens = await this.tokenStorage.getTokens(teamId);
-    if (!tokens || !tokens.botToken) {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
       throw new Error('Workspace not found');
     }
 
-    await this.leaveChannel(tokens.botToken, channelId);
+    const credentials = widget.credentials as { botToken?: string } | null;
+    if (!credentials?.botToken) {
+      throw new Error('Bot token not found');
+    }
+
+    await this.leaveChannel(credentials.botToken, channelId);
+  }
+
+  /**
+   * Completely uninstall the app from a Slack workspace
+   * This will:
+   * 1. Revoke the OAuth token with Slack (if possible)
+   * 2. Delete the widget from the database
+   */
+  async uninstallWorkspace(teamId: string): Promise<void> {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
+      throw new Error('Workspace not found');
+    }
+
+    const credentials = widget.credentials as {
+      botToken?: string;
+      userToken?: string;
+    } | null;
+
+    // Try to revoke tokens with Slack (optional - may fail if token already revoked)
+    // Note: auth.revoke uses the token from WebClient initialization, no need to pass it
+    if (credentials?.botToken) {
+      try {
+        const client = this.getClient(credentials.botToken);
+        // Revoke the bot token (WebClient is initialized with the token)
+        const result = await client.auth.revoke();
+        if (result.ok) {
+          this.logger.log(`Bot token revoked for team: ${teamId}`);
+        } else {
+          this.logger.warn(`Failed to revoke bot token for team ${teamId}`);
+        }
+      } catch (error) {
+        // Log but don't fail - token might already be revoked or invalid
+        this.logger.warn(
+          `Failed to revoke bot token for team ${teamId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+      }
+    }
+
+    if (credentials?.userToken) {
+      try {
+        const client = this.getClient(credentials.userToken);
+        // Revoke the user token (WebClient is initialized with the token)
+        const result = await client.auth.revoke();
+        if (result.ok) {
+          this.logger.log(`User token revoked for team: ${teamId}`);
+        } else {
+          this.logger.warn(`Failed to revoke user token for team ${teamId}`);
+        }
+      } catch (error) {
+        // Log but don't fail - token might already be revoked or invalid
+        this.logger.warn(
+          `Failed to revoke user token for team ${teamId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+      }
+    }
+
+    // Delete the widget from database
+    await this.widgetsService.deleteWidget(
+      widget.workspaceId,
+      WidgetService.slack,
+    );
+    this.logger.log(
+      `Widget deleted from database for workspace: ${widget.workspaceId}, team: ${teamId}`,
+    );
   }
 
   // ==================== Admin API Methods End ====================
@@ -227,11 +341,15 @@ export class SlackService {
    * Process incoming Slack event
    */
   async processEvent(body: SlackEventPayload): Promise<void> {
-    console.log('***', 'processEventService', '***', body);
+    this.logger.log('*** processEventService called ***');
 
     const payload: SlackEventPayload = body || {};
     const event = payload.event;
     const teamId = payload.team_id;
+
+    this.logger.log(
+      `Event received - teamId: ${teamId}, eventType: ${event?.type}`,
+    );
 
     if (!teamId) {
       this.logger.warn('Event missing team_id');
@@ -243,16 +361,41 @@ export class SlackService {
       return;
     }
 
-    // Get tokens for this workspace
-    const tokens = await this.tokenStorage.getTokens(teamId);
-    if (!tokens || !tokens.botToken) {
-      this.logger.warn(`No tokens found for team: ${teamId}`);
+    // Get widget for this workspace
+    this.logger.log(`Looking up widget for teamId: ${teamId}`);
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
+      this.logger.warn(`No widget found for team: ${teamId}`);
       return;
     }
 
+    this.logger.log(`Found widget for team: ${teamId}, widgetId: ${widget.id}`);
+
+    const credentials = widget.credentials as { botToken?: string } | null;
+    this.logger.log(
+      `Widget credentials: ${JSON.stringify(credentials ? Object.keys(credentials) : 'null')}`,
+    );
+
+    if (!credentials?.botToken) {
+      this.logger.warn(
+        `No bot token found for team: ${teamId}. Credentials: ${JSON.stringify(credentials)}`,
+      );
+      return;
+    }
+
+    this.logger.log(
+      `Bot token found for team: ${teamId}, event type: ${event.type}`,
+    );
+
     // Handle message events
     if (event.type === 'message') {
-      await this.handleMessageEvent(event, tokens.botToken, teamId);
+      this.logger.log(`Processing message event for team: ${teamId}`);
+      await this.handleMessageEvent(event, credentials.botToken, teamId);
+    } else {
+      this.logger.log(`Ignoring event type: ${event.type} for team: ${teamId}`);
     }
   }
 
@@ -264,6 +407,7 @@ export class SlackService {
     botToken: string,
     teamId: string,
   ): Promise<void> {
+    console.log('in handleMessageEvent');
     if (!event) return;
 
     // Skip bot messages and messages from bots

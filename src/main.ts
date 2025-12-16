@@ -12,6 +12,7 @@ import { AppModule } from './app.module';
 import { setupSwagger } from './swagger';
 import fastifyStatic from '@fastify/static';
 import { join } from 'path';
+import fastifyRawBody from 'fastify-raw-body';
 
 async function bootstrap() {
   const logger = new Logger('bootstrap');
@@ -62,14 +63,25 @@ async function bootstrap() {
   });
   // Api Docs
   setupSwagger(app);
+
+  // Register fastify-raw-body plugin to capture raw body before JSON parsing for signature verification.
+  const fastifyInstance = app.getHttpAdapter().getInstance();
+  await fastifyInstance.register(fastifyRawBody, {
+    field: 'rawBody',
+    global: false,
+    encoding: 'utf8',
+    runFirst: true,
+    routes: ['/api/v1/widgets/slack/events'],
+  });
+
   await app.register(fastifyStatic, {
-  root: join(process.cwd(), 'uploads'),
-  prefix: '/assets/',
-  setHeaders: (res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-  },
-});
+    root: join(process.cwd(), 'uploads'),
+    prefix: '/assets/',
+    setHeaders: (res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    },
+  });
   await app.listen(port, '0.0.0.0');
   logger.log(`Application listening on port ${port} in ${env_mode} mode`);
 }
