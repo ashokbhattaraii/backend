@@ -136,13 +136,9 @@ export class WorkspaceController {
       sizeLimitLabel: WorkspaceController.IMAGE_SIZE_LABEL,
       cleanupEmptyDirOnFailure: true,
     });
-
-    await this.workspaceService.updateWorkspace(
-      workspaceId,
-      { url: relativePath },
-      req.user.id,
-    );
-
+    await this.workspaceService.updateWorkspace(workspaceId, {
+      url: relativePath,
+    });
     return {
       message: 'Workspace photo uploaded successfully.',
       url: relativePath,
@@ -313,7 +309,7 @@ export class WorkspaceController {
     return this.workspaceService.getWorkspaceMembers(workspaceId);
   }
 
-  @Patch(':workspaceId')
+  @Patch(':workspaceSlug')
   @ApiOperation({
     summary: "Update the workspace under user's organization",
     description:
@@ -322,11 +318,10 @@ export class WorkspaceController {
   @ApiResponse({ status: 200, description: 'Workspace updated successfully.' })
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   updateWorkspace(
-    @Param('workspaceId') workspaceId: string,
+    @Param('workspaceSlug') workspaceSlug: string,
     @Body() dto: UpdateWorkspaceDto,
-    @Req() req: { user: { id: string } },
   ) {
-    return this.workspaceService.updateWorkspace(workspaceId, dto, req.user.id);
+    return this.workspaceService.updateWorkspace(workspaceSlug, dto);
   }
 
   @Delete(':workspaceId')

@@ -153,41 +153,41 @@ export class WorkspaceService {
     return workspace;
   }
 
-  async updateWorkspace(
-    workspaceId: string,
-    dto: UpdateWorkspaceDto,
-    userId: string,
-  ) {
+  async updateWorkspace(workspaceSlug: string, dto: UpdateWorkspaceDto) {
     const workspace = await this.prisma.workspace.findUnique({
-      where: { id: workspaceId },
+      where: { slug: workspaceSlug },
     });
-    const data: Record<string, any> = {};
-    if (dto.name) {
-      const slug = `${dto.name.toLowerCase().replace(/\s+/g, '-')}`;
+
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found');
+    }
+
+    const data: Partial<{
+      name: string;
+      slug: string;
+      sector: string;
+      description: string;
+      botName: string;
+      url: string;
+    }> = {};
+
+    if (dto.name && dto.name !== workspace.name) {
+      const slug = dto.name.toLowerCase().replace(/\s+/g, '-');
       data.name = dto.name;
       data.slug = `${slug}-${Date.now()}`;
     }
 
-    if (dto.sector !== undefined) {
-      data.sector = dto.sector;
-    }
-
-    if (dto.description !== undefined) {
-      data.description = dto.description;
-    }
-    if (dto.botName !== undefined) {
-      data.botName = dto.botName;
-    }
-    if (dto.url !== undefined) {
-      data.url = dto.url;
-    }
-
-    const updated = await this.prisma.workspace.update({
-      where: { id: workspaceId },
-      data,
+    Object.assign(data, {
+      ...(dto.sector !== undefined && { sector: dto.sector }),
+      ...(dto.description !== undefined && { description: dto.description }),
+      ...(dto.botName !== undefined && { botName: dto.botName }),
+      ...(dto.url !== undefined && { url: dto.url }),
     });
 
-    return updated;
+    return this.prisma.workspace.update({
+      where: { slug: workspaceSlug },
+      data,
+    });
   }
 
   async removeWorkspaceImage(workspaceId: string) {
