@@ -553,6 +553,7 @@ export class WorkspaceService {
     const workSpace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
+
     if (!workSpace) {
       throw new NotFoundException('Workspace not found for provided slug');
     }
@@ -564,29 +565,33 @@ export class WorkspaceService {
     if (!workspaceSetting) {
       throw new NotFoundException('Workspace settings not found');
     }
-    if (!workSpace || workspaceSetting.workspaceId !== workSpace.id) {
+
+    if (workspaceSetting.workspaceId !== workSpace.id) {
       throw new ForbiddenException(
         'Workspace settings do not belong to the specified workspace',
       );
     }
+    const updateData = { ...data };
     if (data.provider === PROVIDERS.OPENAI) {
       if (!OPENAI_CHAT_MODELS.includes(data.llmModel)) {
         throw new BadRequestException(
-          `Invalid llmModel for OpenAI,${data.llmModel} is not supported`,
+          `Invalid llmModel for OpenAI: ${data.llmModel} is not supported`,
         );
       }
-
       if (!OPENAI_EMBEDDING_MODELS.includes(data.embeddingModel)) {
         throw new BadRequestException(
-          `Invalid embeddingModel for OpenAI,${data.embeddingModel} is not supported`,
+          `Invalid embeddingModel for OpenAI: ${data.embeddingModel} is not supported`,
         );
       }
+    } else if (data.provider === PROVIDERS.OLLAMA) {
+      updateData.apiKey = '';
     }
 
     const updatedSettings = await this.prisma.workspaceSettings.update({
       where: { id: workspaceSetting.id },
-      data,
+      data: updateData,
     });
+
     return updatedSettings;
   }
 }
