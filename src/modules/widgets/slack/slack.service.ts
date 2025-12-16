@@ -1,0 +1,717 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { WebClient } from '@slack/web-api';
+import { WidgetsService } from '../widgets.service';
+import { WidgetService } from '@prisma-client';
+
+interface Channel {
+  id: string;
+  name: string;
+  is_private?: boolean;
+  is_archived?: boolean;
+  is_member?: boolean;
+}
+
+interface SlackEvent {
+  type: string;
+  team?: string;
+  event?: {
+    type: string;
+    text?: string;
+    user?: string;
+    channel?: string;
+    ts?: string;
+    thread_ts?: string;
+    bot_id?: string;
+    subtype?: string;
+  };
+}
+
+interface SlackEventPayload {
+  type?: string;
+  challenge?: string;
+  team_id?: string;
+  event?: SlackEvent['event'];
+}
+
+@Injectable()
+export class SlackService {
+  private readonly logger = new Logger(SlackService.name);
+  private readonly clientId: string;
+  private readonly clientSecret: string;
+  private readonly redirectUri: string;
+  private readonly scopes: string[];
+
+  constructor(private readonly widgetsService: WidgetsService) {
+    this.clientId = process.env.SLACK_CLIENT_ID || '';
+    this.clientSecret = process.env.SLACK_CLIENT_SECRET || '';
+    this.redirectUri = process.env.SLACK_REDIRECT_URI || '';
+    this.scopes = (
+      process.env.SLACK_SCOPES ||
+      'channels:history,channels:join,channels:read,channels:manage,chat:write,chat:write.customize,groups:history,groups:read,groups:write,im:history,chat:write.public'
+    )
+      .split(',')
+      .map((s) => s.trim());
+
+    if (!this.clientId || !this.clientSecret) {
+      this.logger.warn(
+        'SLACK_CLIENT_ID or SLACK_CLIENT_SECRET not set. OAuth will not work.',
+      );
+    }
+  }
+
+  private getClient(botToken: string): WebClient {
+    return new WebClient(botToken);
+  }
+
+  // ==================== OAuth Methods Start ====================
+
+  /**
+   * Generate the OAuth install URL
+   * @param workspaceId - The workspace ID to associate with this installation
+   */
+  getInstallUrl(workspaceId?: string): string {
+    // Validate required configuration
+    if (!this.clientId) {
+      throw new Error('SLACK_CLIENT_ID is not configured');
+    }
+    if (!this.redirectUri) {
+      throw new Error('SLACK_REDIRECT_URI is not configured');
+    }
+    if (this.scopes.length === 0) {
+      throw new Error('No OAuth scopes configured');
+    }
+
+    // State parameter should contain workspaceId for callback
+    // Format: workspaceId or random string if no workspaceId provided
+    const state =
+      workspaceId || `${Math.random().toString(36).substring(2, 15)}`;
+
+    const params = new URLSearchParams({
+      client_id: this.clientId,
+      scope: this.scopes.join(','),
+      redirect_uri: this.redirectUri,
+      state: state,
+    });
+
+    const url = `https://slack.com/oauth/v2/authorize?${params.toString()}`;
+    this.logger.log(
+      `Generated OAuth URL for installation with state: ${state}${workspaceId ? ` (workspace: ${workspaceId})` : ''}`,
+    );
+
+    return url;
+  }
+
+  /**
+   * Handle OAuth callback - exchange code for tokens
+   * @param code - OAuth authorization code
+   * @param state - State parameter containing workspaceId
+   */
+  async handleOAuthCallback(
+    code: string,
+    state: string,
+  ): Promise<{ teamId: string; teamName?: string; workspace: string }> {
+    try {
+      const client = new WebClient();
+
+      // Exchange code for access token
+      const data = await client.oauth.v2.access({
+        client_id: this.clientId,
+        client_secret: this.clientSecret,
+        code: code,
+        redirect_uri: this.redirectUri,
+      });
+
+      if (!data.ok || !data.team || !data.team.id || !data.access_token) {
+        throw new Error(data.error || 'OAuth token exchange failed');
+      }
+
+      const teamId = data.team.id;
+      const workspaceId = state;
+
+      // Store all team and bot token info in credentials
+      const credentials = {
+        teamId: teamId,
+        teamName: data.team.name,
+        botToken: data.access_token,
+        botUserId: data.bot_user_id,
+        userToken: data.authed_user?.access_token,
+        userId: data.authed_user?.id,
+        installedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      if (workspaceId) {
+        try {
+          await this.widgetsService.upsertWidget(
+            workspaceId,
+            WidgetService.slack,
+            credentials,
+            true, // status: active
+          );
+          this.logger.log(
+            `Widget saved to database for workspace: ${workspaceId}, team: ${teamId}`,
+          );
+        } catch (dbError) {
+          this.logger.error(
+            `Failed to save widget to database: ${dbError instanceof Error ? dbError.message : 'unknown error'}`,
+          );
+          throw dbError; // Re-throw to fail the OAuth callback if DB save fails
+        }
+      }
+
+      this.logger.log(
+        `OAuth installation completed for Slack Workspace: ${teamId}. Use admin dashboard to manage channels.`,
+      );
+
+      return {
+        teamId: teamId,
+        teamName: data.team.name,
+        workspace: workspaceId || state,
+      };
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(
+        `OAuth callback failed: ${err.message || 'unknown error'}`,
+        err.stack,
+      );
+      throw error;
+    }
+  }
+
+  // ==================== OAuth Methods End ====================
+
+  // ==================== Admin API Methods Start ====================
+
+  /**
+   * Get all installed workspaces
+   */
+  async getWorkspaces(): Promise<
+    Array<{ teamId: string; teamName?: string; installedAt: string }>
+  > {
+    const widgets = await this.widgetsService.getWidgetsByService(
+      WidgetService.slack,
+    );
+    return widgets.map((widget) => {
+      const credentials = widget.credentials as {
+        teamId?: string;
+        teamName?: string;
+        installedAt?: string;
+      };
+      return {
+        teamId: credentials?.teamId || '',
+        teamName: credentials?.teamName,
+        installedAt: credentials?.installedAt || widget.createdAt.toISOString(),
+      };
+    });
+  }
+
+  /**
+   * Get all channels for a workspace
+   */
+  async getChannelsForWorkspace(teamId: string): Promise<Channel[]> {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
+      throw new Error('Workspace not found');
+    }
+
+    const credentials = widget.credentials as { botToken?: string } | null;
+    if (!credentials?.botToken) {
+      throw new Error('Bot token not found');
+    }
+
+    return await this.getAllChannels(credentials.botToken);
+  }
+
+  /**
+   * Install bot to a channel (join)
+   */
+  async installChannel(teamId: string, channelId: string): Promise<void> {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
+      throw new Error('Workspace not found');
+    }
+
+    const credentials = widget.credentials as { botToken?: string } | null;
+    if (!credentials?.botToken) {
+      throw new Error('Bot token not found');
+    }
+
+    await this.joinChannel(credentials.botToken, channelId);
+  }
+
+  /**
+   * Uninstall bot from a channel (leave)
+   */
+  async uninstallChannel(teamId: string, channelId: string): Promise<void> {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
+      throw new Error('Workspace not found');
+    }
+
+    const credentials = widget.credentials as { botToken?: string } | null;
+    if (!credentials?.botToken) {
+      throw new Error('Bot token not found');
+    }
+
+    await this.leaveChannel(credentials.botToken, channelId);
+  }
+
+  /**
+   * Completely uninstall the app from a Slack workspace
+   * This will:
+   * 1. Revoke the OAuth token with Slack (if possible)
+   * 2. Delete the widget from the database
+   */
+  async uninstallWorkspace(teamId: string): Promise<void> {
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
+      throw new Error('Workspace not found');
+    }
+
+    const credentials = widget.credentials as {
+      botToken?: string;
+      userToken?: string;
+    } | null;
+
+    // Try to revoke tokens with Slack (optional - may fail if token already revoked)
+    // Note: auth.revoke uses the token from WebClient initialization, no need to pass it
+    if (credentials?.botToken) {
+      try {
+        const client = this.getClient(credentials.botToken);
+        // Revoke the bot token (WebClient is initialized with the token)
+        const result = await client.auth.revoke();
+        if (result.ok) {
+          this.logger.log(`Bot token revoked for team: ${teamId}`);
+        } else {
+          this.logger.warn(`Failed to revoke bot token for team ${teamId}`);
+        }
+      } catch (error) {
+        // Log but don't fail - token might already be revoked or invalid
+        this.logger.warn(
+          `Failed to revoke bot token for team ${teamId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+      }
+    }
+
+    if (credentials?.userToken) {
+      try {
+        const client = this.getClient(credentials.userToken);
+        // Revoke the user token (WebClient is initialized with the token)
+        const result = await client.auth.revoke();
+        if (result.ok) {
+          this.logger.log(`User token revoked for team: ${teamId}`);
+        } else {
+          this.logger.warn(`Failed to revoke user token for team ${teamId}`);
+        }
+      } catch (error) {
+        // Log but don't fail - token might already be revoked or invalid
+        this.logger.warn(
+          `Failed to revoke user token for team ${teamId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+      }
+    }
+
+    // Delete the widget from database
+    await this.widgetsService.deleteWidget(
+      widget.workspaceId,
+      WidgetService.slack,
+    );
+    this.logger.log(
+      `Widget deleted from database for workspace: ${widget.workspaceId}, team: ${teamId}`,
+    );
+  }
+
+  // ==================== Admin API Methods End ====================
+
+  // ==================== Event Processing Methods Start ====================
+
+  /**
+   * Process incoming Slack event
+   */
+  async processEvent(body: SlackEventPayload): Promise<void> {
+    this.logger.log('*** processEventService called ***');
+
+    const payload: SlackEventPayload = body || {};
+    const event = payload.event;
+    const teamId = payload.team_id;
+
+    this.logger.log(
+      `Event received - teamId: ${teamId}, eventType: ${event?.type}`,
+    );
+
+    if (!teamId) {
+      this.logger.warn('Event missing team_id');
+      return;
+    }
+
+    if (!event) {
+      this.logger.warn('Event missing event data');
+      return;
+    }
+
+    // Get widget for this workspace
+    this.logger.log(`Looking up widget for teamId: ${teamId}`);
+    const widget = await this.widgetsService.findWidgetByTeamId(
+      teamId,
+      WidgetService.slack,
+    );
+    if (!widget) {
+      this.logger.warn(`No widget found for team: ${teamId}`);
+      return;
+    }
+
+    this.logger.log(`Found widget for team: ${teamId}, widgetId: ${widget.id}`);
+
+    const credentials = widget.credentials as { botToken?: string } | null;
+    this.logger.log(
+      `Widget credentials: ${JSON.stringify(credentials ? Object.keys(credentials) : 'null')}`,
+    );
+
+    if (!credentials?.botToken) {
+      this.logger.warn(
+        `No bot token found for team: ${teamId}. Credentials: ${JSON.stringify(credentials)}`,
+      );
+      return;
+    }
+
+    this.logger.log(
+      `Bot token found for team: ${teamId}, event type: ${event.type}`,
+    );
+
+    // Handle message events
+    if (event.type === 'message') {
+      this.logger.log(`Processing message event for team: ${teamId}`);
+      await this.handleMessageEvent(event, credentials.botToken, teamId);
+    } else {
+      this.logger.log(`Ignoring event type: ${event.type} for team: ${teamId}`);
+    }
+  }
+
+  /**
+   * Handle message events
+   */
+  private async handleMessageEvent(
+    event: SlackEvent['event'],
+    botToken: string,
+    teamId: string,
+  ): Promise<void> {
+    console.log('in handleMessageEvent');
+    if (!event) return;
+
+    // Skip bot messages and messages from bots
+    if (event.bot_id || event.subtype === 'bot_message') {
+      return;
+    }
+
+    // Skip if no text or channel
+    if (!event.text || !event.channel) {
+      return;
+    }
+
+    const channelId = event.channel;
+    const messageText = event.text;
+    const messageTs = event.ts;
+    const threadTs = event.thread_ts; // If this exists, message is in a thread
+
+    this.logger.log(
+      `Received message in channel ${channelId} (team: ${teamId}): ${messageText.substring(0, 50)}...`,
+    );
+
+    // Always reply in thread
+    // If message is already in a thread, use that thread_ts
+    // If message is not in a thread, create a new thread using message's ts
+    const replyThreadTs = threadTs || messageTs;
+
+    // Generate a simple reply (you can enhance this with AI later)
+    const replyText = this.generateReply(messageText);
+
+    try {
+      // Ensure bot is in the channel
+      await this.joinChannel(botToken, channelId);
+
+      // Send "thinking" placeholder in thread
+      const thinkingResult = await this.sendMessage(
+        botToken,
+        channelId,
+        '🤔 AI is thinking...',
+        replyThreadTs,
+      );
+      const thinkingTs = thinkingResult.ts || replyThreadTs;
+
+      // Simulate AI processing time
+      await this.sleep(2000);
+
+      // Update the placeholder message with the final reply
+      const safeThinkingTs = thinkingTs || replyThreadTs || messageTs;
+      if (!safeThinkingTs) {
+        this.logger.warn(
+          'No valid timestamp found to update the thinking message; sending a new message instead.',
+        );
+        const fallbackResult = await this.sendMessage(
+          botToken,
+          channelId,
+          replyText,
+          replyThreadTs,
+        );
+        if (fallbackResult.ok) {
+          this.logger.log(
+            `Replied to message in channel ${channelId} (thread: ${threadTs ? 'existing' : 'new'})`,
+          );
+        } else if (fallbackResult.error) {
+          this.logger.error(`Failed to send reply: ${fallbackResult.error}`);
+        }
+        return;
+      }
+
+      const result = await this.updateMessage(
+        botToken,
+        channelId,
+        safeThinkingTs,
+        replyText,
+      );
+
+      if (result.ok) {
+        this.logger.log(
+          `Replied to message in channel ${channelId} (thread: ${threadTs ? 'existing' : 'new'})`,
+        );
+      } else if (result.error) {
+        this.logger.error(`Failed to send reply: ${result.error}`);
+      }
+    } catch (error: unknown) {
+      if (error instanceof Error) {
+        this.logger.error(
+          `Error handling message event: ${error.message}`,
+          error.stack,
+        );
+      } else {
+        this.logger.error('Error handling message event (non-Error type)');
+      }
+    }
+  }
+
+  /**
+   * Generate a reply to a message
+   * This is a simple implementation - you can enhance with AI
+   */
+  private generateReply(messageText: string): string {
+    // Simple echo response for now
+    // You can integrate AI here later
+    return `🤖 Bot received: "${messageText.substring(0, 100)}${messageText.length > 100 ? '...' : ''}"`;
+  }
+
+  /**
+   * Utility to pause execution
+   */
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // ==================== Event Processing Methods End ====================
+
+  // ==================== Slack API Methods Start ====================
+
+  /**
+   * Get list of public channels
+   */
+  async getPublicChannels(botToken: string): Promise<Channel[]> {
+    const client = this.getClient(botToken);
+    try {
+      const response = await client.conversations.list({
+        types: 'public_channel',
+        exclude_archived: true,
+      });
+
+      if (!response.ok) {
+        throw new Error(response.error || 'Failed to fetch channels');
+      }
+
+      return (response.channels as Channel[]) || [];
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(
+        `Failed to get public channels: ${err.message || 'unknown error'}`,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Get all channels (public and private)
+   */
+  async getAllChannels(botToken: string): Promise<Channel[]> {
+    const client = this.getClient(botToken);
+    try {
+      const response = await client.conversations.list({
+        types: 'public_channel,private_channel',
+        exclude_archived: true,
+      });
+
+      if (!response.ok) {
+        throw new Error(response.error || 'Failed to fetch channels');
+      }
+
+      return (response.channels as Channel[]) || [];
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(
+        `Failed to get all channels: ${err.message || 'unknown error'}`,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Join a channel
+   */
+  async joinChannel(botToken: string, channelId: string): Promise<void> {
+    const client = this.getClient(botToken);
+    try {
+      const response = await client.conversations.join({ channel: channelId });
+
+      if (!response.ok) {
+        if (response.error === 'already_in_channel') {
+          this.logger.log(`Already a member of channel: ${channelId}`);
+          return;
+        }
+        throw new Error(response.error || 'Failed to join channel');
+      }
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(
+        `Failed to join channel ${channelId}: ${err.message || 'unknown error'}`,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Leave a channel
+   */
+  async leaveChannel(botToken: string, channelId: string): Promise<void> {
+    const client = this.getClient(botToken);
+    try {
+      const response = await client.conversations.leave({ channel: channelId });
+
+      if (!response.ok) {
+        throw new Error(response.error || 'Failed to leave channel');
+      }
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(
+        `Failed to leave channel ${channelId}: ${err.message || 'unknown error'}`,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Send a message to a channel
+   */
+  async sendMessage(
+    botToken: string,
+    channelId: string,
+    text: string,
+    threadTs?: string,
+  ): Promise<{ ok: boolean; ts?: string; error?: string }> {
+    const client = this.getClient(botToken);
+    try {
+      const response = await client.chat.postMessage({
+        channel: channelId,
+        text,
+        thread_ts: threadTs,
+      });
+
+      if (!response.ok) {
+        throw new Error(response.error || 'Failed to send message');
+      }
+
+      return {
+        ok: true,
+        ts: response.ts,
+      };
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(`Failed to send message: ${err.message || 'unknown'}`);
+      return {
+        ok: false,
+        error: err.message || 'unknown error',
+      };
+    }
+  }
+
+  /**
+   * Update an existing message (e.g., replace "thinking" placeholder)
+   */
+  async updateMessage(
+    botToken: string,
+    channelId: string,
+    ts: string,
+    text: string,
+  ): Promise<{ ok: boolean; ts?: string; error?: string }> {
+    const client = this.getClient(botToken);
+    try {
+      const response = await client.chat.update({
+        channel: channelId,
+        ts,
+        text,
+      });
+
+      if (!response.ok) {
+        throw new Error(response.error || 'Failed to update message');
+      }
+
+      return {
+        ok: true,
+        ts: response.ts,
+      };
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(
+        `Failed to update message: ${err.message || 'unknown'}`,
+      );
+      return {
+        ok: false,
+        error: err.message || 'unknown error',
+      };
+    }
+  }
+
+  /**
+   * Get channel info
+   */
+  async getChannelInfo(
+    botToken: string,
+    channelId: string,
+  ): Promise<Channel | null> {
+    const client = this.getClient(botToken);
+    try {
+      const response = await client.conversations.info({ channel: channelId });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      return response.channel as Channel;
+    } catch (error: unknown) {
+      const err = error as Error;
+      this.logger.error(
+        `Failed to get channel info: ${err.message || 'unknown error'}`,
+      );
+      return null;
+    }
+  }
+
+  // ==================== Slack API Methods End ====================
+}
