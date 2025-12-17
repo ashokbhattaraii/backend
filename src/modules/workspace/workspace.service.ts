@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomBytes } from 'crypto';
 import { UserRole } from '@prisma-client';
 import { removeWorkspaceUploadDir } from '@common/utils/upload-path.util';
 import { PrismaService } from '@prisma/prisma.service';
@@ -104,6 +105,17 @@ export class WorkspaceService {
       data: {
         workspaceId: workspace.id,
         orgId: userOrgMembership.orgId, // Link to organization
+      },
+    });
+
+    const rawKey = 'rk_' + randomBytes(32).toString('hex');
+    await this.prisma.organizationApiKey.create({
+      data: {
+        workspaceId: workspace.id,
+        name: 'Default Key',
+        keyHash: rawKey,
+        prefix: 'rk_',
+        createdBy: ownerId,
       },
     });
 
@@ -412,21 +424,16 @@ export class WorkspaceService {
       workspaceId,
       userId,
     );
-
     const orgId = workspace.orgId;
-
     await this.prisma.$transaction(async (tx) => {
       await tx.workspace.delete({
         where: { id: workspaceId },
       });
-
       await this.embeddingService._deleteEntireCollection(workspaceId);
-
       if (orgId) {
         await removeWorkspaceUploadDir(orgId, workspaceId);
       }
     });
-
     return { message: 'Workspace deleted successfully' };
   }
 

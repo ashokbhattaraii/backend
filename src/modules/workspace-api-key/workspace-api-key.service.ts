@@ -13,7 +13,9 @@ export class OrganizationApiKeyService {
   async createApiKey(dto: { slug: string; name?: string; createdBy: string }) {
     const { slug, name, createdBy } = dto;
     // Lookup workspace by slug
-    const workspace = await this.prisma.workspace.findUnique({ where: { slug } });
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { slug },
+    });
     if (!workspace) {
       throw new Error('workspace not found for provided slug');
     }
@@ -28,9 +30,7 @@ export class OrganizationApiKeyService {
         createdBy,
       },
     });
-
     const { workspaceId, ...safeApiKey } = response;
-
     return {
       ...safeApiKey,
       apiKey: rawKey,

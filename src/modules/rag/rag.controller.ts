@@ -23,7 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { RAGService } from '@modules/rag/rag.service';
 import { QueryHistoryService } from '@modules/query-history/query-history.service';
-import { OrganizationApiKeyService } from '@modules/organization-api-key/organization-api-key.service';
+import { OrganizationApiKeyService } from '@modules/workspace-api-key/workspace-api-key.service';
 import { PrismaService } from '@prisma/prisma.service';
 import {
   SemanticSearchDto,

@@ -8,7 +8,7 @@ import {
   Param,
   Get,
 } from '@nestjs/common';
-import { OrganizationApiKeyService } from './organization-api-key.service';
+import { OrganizationApiKeyService } from './workspace-api-key.service';
 import { CreateApiKeyDto } from './dto';
 import { ApiTags, ApiOperation, ApiHeader, ApiResponse } from '@nestjs/swagger';
 

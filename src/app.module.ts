@@ -7,7 +7,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { DocumentModule } from './modules/document/document.module';
 import { EmbeddingModule } from './modules/embedding/embedding.module';
 import { RAGModule } from './modules/rag/rag.module';
-import { OrganizationApiKeyModule } from './modules/organization-api-key/organization-api-key.module';
+import { OrganizationApiKeyModule } from './modules/workspace-api-key/workspace-api-key.module';
 import { AdminDocumentModule } from './modules/admin/document/document.module';
 import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module';
 import { OrgModule } from './modules/organization/org.module';

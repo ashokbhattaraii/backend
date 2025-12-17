@@ -25,13 +25,13 @@ model Workspace {
   updatedAt   DateTime @default(now()) @db.Timestamptz
 
   // Relations
-  organization   Organization?        @relation(fields: [orgId], references: [id])
+  organization   Organization?       @relation(fields: [orgId], references: [id])
   settings       WorkspaceSettings?
   users          UserWorkspaceRole[]
   documents      Document[]
   KBToDocumentes KBToDocument[]
   queries        QueryHistory[]
-  apiKeys        OrganizationApiKey[]
+  apiKeys        WorkspaceApiKey[]
   invitations    Invitation[]
   widgets        Widget[]
 
@@ -134,7 +134,7 @@ model UserOrganizationRole {
 // ---------------------
 // API Keys
 // ---------------------
-model OrganizationApiKey {
+model WorkspaceApiKey {
   id          String    @id @default(uuid()) @db.Uuid
   workspaceId String    @db.Uuid
   name        String    @db.VarChar(255)
@@ -152,7 +152,7 @@ model OrganizationApiKey {
 
   @@index([workspaceId])
   @@index([keyHash])
-  @@map("organization_keys")
+  @@map("workspace_keys")
 }
 
 // ---------------------
@@ -222,6 +222,55 @@ model QueryHistory {
 }
 
 // ---------------------
+// Invitations
+// ---------------------
+model Invitation {
+  id          String           @id @default(uuid()) @db.Uuid
+  email       String           @db.VarChar(255)
+  token       String           @unique @db.VarChar(255)
+  orgId       String?          @db.Uuid
+  workspaceId String?          @db.Uuid
+  role        UserRole
+  invitedBy   String           @db.Uuid // references auth.users.id
+  status      InvitationStatus @default(PENDING)
+  message     String?          @db.Text
+  expiresAt   DateTime         @db.Timestamptz
+  acceptedAt  DateTime?        @db.Timestamptz
+  createdAt   DateTime         @default(now()) @db.Timestamptz
+
+  // Relations
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  workspace    Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([token])
+  @@index([orgId])
+  @@index([workspaceId])
+  @@map("invitations")
+}
+
+// ---------------------
+// Widget (Platform Integration)
+// ---------------------
+model Widget {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @db.Uuid // Workspace ID
+  service     WidgetService
+  credentials Json // Tokens/keys/secrets and service data (teamId, teamName, botToken, botUserId, userId, installedAt, etc.)
+  status      Boolean       @default(true)
+  createdAt   DateTime      @default(now()) @db.Timestamptz
+  updatedAt   DateTime      @updatedAt @db.Timestamptz
+
+  // Relations
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, service])
+  @@index([workspaceId, status])
+  @@index([service])
+  @@map("widgets")
+}
+
+// ---------------------
 // admin users
 // ---------------------
 model user_allowlist {
@@ -264,53 +313,4 @@ enum WidgetService {
   discord
   teams
   telegram
-}
-
-// ---------------------
-// Invitations
-// ---------------------
-model Invitation {
-  id          String           @id @default(uuid()) @db.Uuid
-  email       String           @db.VarChar(255)
-  token       String           @unique @db.VarChar(255)
-  orgId       String?          @db.Uuid
-  workspaceId String?          @db.Uuid
-  role        UserRole
-  invitedBy   String           @db.Uuid // references auth.users.id
-  status      InvitationStatus @default(PENDING)
-  message     String?          @db.Text
-  expiresAt   DateTime         @db.Timestamptz
-  acceptedAt  DateTime?        @db.Timestamptz
-  createdAt   DateTime         @default(now()) @db.Timestamptz
-
-  // Relations
-  organization Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  workspace    Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-
-  @@index([email])
-  @@index([token])
-  @@index([orgId])
-  @@index([workspaceId])
-  @@map("invitations")
-}
-
-// ---------------------
-// Widget (Platform Integration)
-// ---------------------
-model Widget {
-  id          String        @id @default(uuid()) @db.Uuid
-  workspaceId String        @db.Uuid // Workspace ID
-  service     WidgetService
-  credentials Json           // Tokens/keys/secrets and service data (teamId, teamName, botToken, botUserId, userId, installedAt, etc.)
-  status      Boolean        @default(true)
-  createdAt   DateTime       @default(now()) @db.Timestamptz
-  updatedAt   DateTime       @updatedAt @db.Timestamptz
-
-  // Relations
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-
-  @@unique([workspaceId, service])
-  @@index([workspaceId, status])
-  @@index([service])
-  @@map("widgets")
 }
