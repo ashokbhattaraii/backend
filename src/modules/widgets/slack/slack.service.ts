@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { WebClient } from '@slack/web-api';
 import { WidgetsService } from '../widgets.service';
 import { WidgetService } from '@prisma-client';
+import { PrismaService } from '@prisma/prisma.service';
 
 interface Channel {
   id: string;
@@ -41,7 +42,10 @@ export class SlackService {
   private readonly redirectUri: string;
   private readonly scopes: string[];
 
-  constructor(private readonly widgetsService: WidgetsService) {
+  constructor(
+    private readonly widgetsService: WidgetsService,
+    private readonly prisma: PrismaService,
+  ) {
     this.clientId = process.env.SLACK_CLIENT_ID || '';
     this.clientSecret = process.env.SLACK_CLIENT_SECRET || '';
     this.redirectUri = process.env.SLACK_REDIRECT_URI || '';
@@ -203,6 +207,70 @@ export class SlackService {
         installedAt: credentials?.installedAt || widget.createdAt.toISOString(),
       };
     });
+  }
+
+  /**
+   * Get Slack workspace by internal workspace ID or slug
+   * Automatically detects if identifier is a UUID or slug
+   */
+  async getWorkspaceByInternalIdOrSlug(
+    identifier: string,
+  ): Promise<{ teamId: string; teamName?: string; installedAt: string }> {
+    if (!identifier) {
+      throw new NotFoundException('Workspace identifier must be provided');
+    }
+
+    let internalWorkspaceId: string;
+
+    // Detect if identifier is a UUID or slug
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    if (uuidRegex.test(identifier)) {
+      // It's a UUID (workspaceId)
+      internalWorkspaceId = identifier;
+    } else {
+      // It's a slug - find the workspace by slug first
+      const workspace = await this.prisma.workspace.findUnique({
+        where: { slug: identifier },
+      });
+      if (!workspace) {
+        throw new NotFoundException(
+          `Workspace not found for identifier: ${identifier}`,
+        );
+      }
+      internalWorkspaceId = workspace.id;
+    }
+
+    // Get the widget for this workspace
+    const widget = await this.widgetsService.getWidget(
+      internalWorkspaceId,
+      WidgetService.slack,
+    );
+
+    if (!widget) {
+      throw new NotFoundException(
+        `Slack workspace not found for identifier: ${identifier}`,
+      );
+    }
+
+    const credentials = widget.credentials as {
+      teamId?: string;
+      teamName?: string;
+      installedAt?: string;
+    };
+
+    if (!credentials?.teamId) {
+      throw new NotFoundException(
+        'Slack workspace credentials not found or invalid',
+      );
+    }
+
+    return {
+      teamId: credentials.teamId,
+      teamName: credentials.teamName,
+      installedAt: credentials.installedAt || widget.createdAt.toISOString(),
+    };
   }
 
   /**

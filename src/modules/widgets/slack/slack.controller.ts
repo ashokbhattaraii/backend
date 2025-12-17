@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Headers,
+  NotFoundException,
   Param,
   Post,
   Query,
@@ -144,12 +145,12 @@ export class SlackController {
         query.code,
         query.state ?? '',
       );
-
+      ///admin/workspaces/6200fade-9be7-4997-b563-6e614fa841b9/integrations/slack
       // Redirect to admin dashboard with the newly installed workspace selected
       reply
         .code(302)
         .redirect(
-          `${process.env.FRONTEND_URL}/admin/workspaces/${result.workspace}?widgetWorkspaceId=${result.teamId}&workspaceId=${result.workspace}`,
+          `${process.env.FRONTEND_URL}/admin/workspaces/${result.workspace}/integrations/slack?widgetWorkspaceId=${result.teamId}&workspaceId=${result.workspace}`,
         );
     } catch (error: unknown) {
       const err = error as Error;
@@ -305,6 +306,63 @@ export class SlackController {
         error: 'Failed to fetch workspaces',
         message: err.message,
       });
+    }
+  }
+
+  /**
+   * Get Slack workspace by internal workspace ID or slug
+   * GET /workspaces/:identifier
+   * Automatically detects if identifier is a UUID (workspaceId) or slug
+   */
+  @Get('workspaces/:identifier')
+  @ApiOperation({
+    summary: 'Get Slack workspace by internal workspace ID or slug',
+    description:
+      'Returns the Slack workspace information for the specified internal workspace ID or slug. Automatically detects if the identifier is a UUID or slug.',
+  })
+  @ApiParam({
+    name: 'identifier',
+    description:
+      'Workspace ID (UUID) or slug. The endpoint automatically detects the type.',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Slack workspace found',
+    type: WorkspaceResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workspace or Slack workspace not found',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to fetch workspace',
+    type: ErrorResponseDto,
+  })
+  async getWorkspaceByInternalIdOrSlug(
+    @Param('identifier') identifier: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    try {
+      const workspace =
+        await this.slackService.getWorkspaceByInternalIdOrSlug(identifier);
+      reply.code(200).send(workspace);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundException) {
+        reply.code(404).send({
+          error: 'Not found',
+          message: error.message,
+        });
+      } else {
+        const err = error as Error;
+        reply.code(500).send({
+          error: 'Failed to fetch workspace',
+          message: err.message || 'Unknown error',
+        });
+      }
     }
   }
 
