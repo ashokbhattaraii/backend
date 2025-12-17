@@ -66,7 +66,6 @@ export class OrganizationApiKeyService {
           { email: string }[]
         >`SELECT email FROM auth.users WHERE id = ${apiKey.createdBy}::uuid LIMIT 1`;
         const user = users[0];
-
         return {
           id: apiKey.id,
           name: apiKey.name,

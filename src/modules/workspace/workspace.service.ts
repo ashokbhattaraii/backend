@@ -165,9 +165,9 @@ export class WorkspaceService {
     return workspace;
   }
 
-  async updateWorkspace(workspaceSlug: string, dto: UpdateWorkspaceDto) {
+  async updateWorkspace(workspaceId: string, dto: UpdateWorkspaceDto) {
     const workspace = await this.prisma.workspace.findUnique({
-      where: { slug: workspaceSlug },
+      where: { id: workspaceId },
     });
 
     if (!workspace) {
@@ -197,7 +197,7 @@ export class WorkspaceService {
     });
 
     return this.prisma.workspace.update({
-      where: { slug: workspaceSlug },
+      where: { id: workspaceId },
       data,
     });
   }

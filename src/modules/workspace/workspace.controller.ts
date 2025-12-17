@@ -160,10 +160,8 @@ export class WorkspaceController {
       workspaceId,
       req.user.id,
     );
-
     // Remove logo from DB and filesystem
     await this.workspaceService.removeWorkspaceImage(workspaceId);
-
     return { message: 'Workspace image removed successfully.' };
   }
 
@@ -309,7 +307,7 @@ export class WorkspaceController {
     return this.workspaceService.getWorkspaceMembers(workspaceId);
   }
 
-  @Patch(':workspaceSlug')
+  @Patch(':workspaceId')
   @ApiOperation({
     summary: "Update the workspace under user's organization",
     description:
@@ -318,10 +316,10 @@ export class WorkspaceController {
   @ApiResponse({ status: 200, description: 'Workspace updated successfully.' })
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   updateWorkspace(
-    @Param('workspaceSlug') workspaceSlug: string,
+    @Param('workspaceId') workspaceId: string,
     @Body() dto: UpdateWorkspaceDto,
   ) {
-    return this.workspaceService.updateWorkspace(workspaceSlug, dto);
+    return this.workspaceService.updateWorkspace(workspaceId, dto);
   }
 
   @Delete(':workspaceId')
