@@ -10,10 +10,27 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import {
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import * as crypto from 'crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
+import {
+  ChannelResponseDto,
+  ErrorResponseDto,
+  OAuthCallbackQueryDto,
+  OAuthInstallQueryDto,
+  OAuthInstallResponseDto,
+  SuccessResponseDto,
+  WorkspaceResponseDto,
+} from './dto';
 import { SlackService } from './slack.service';
 
+@ApiTags('Slack Widget')
 @Controller('widgets/slack')
 export class SlackController {
   constructor(private readonly slackService: SlackService) {}
@@ -24,15 +41,30 @@ export class SlackController {
    * Get Slack OAuth installation URL
    * GET /oauth/install?workspaceId=xxx
    * Returns JSON with installUrl for frontend to handle redirect
-   * @param workspaceId - Optional workspace ID to associate with this installation
    */
   @Get('oauth/install')
+  @ApiOperation({
+    summary: 'Get Slack OAuth installation URL',
+    description:
+      'Generates a Slack OAuth installation URL for the specified workspace',
+  })
+  @ApiQuery({ name: 'workspaceId', required: false, type: String })
+  @ApiResponse({
+    status: 200,
+    description: 'OAuth installation URL generated successfully',
+    type: OAuthInstallResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to generate OAuth URL',
+    type: ErrorResponseDto,
+  })
   install(
-    @Query('workspaceId') workspaceId: string,
+    @Query() query: OAuthInstallQueryDto,
     @Res() reply: FastifyReply,
   ): void {
     try {
-      const installUrl = this.slackService.getInstallUrl(workspaceId);
+      const installUrl = this.slackService.getInstallUrl(query.workspaceId);
 
       // Validate URL before returning
       if (!installUrl || !installUrl.includes('slack.com')) {
@@ -45,7 +77,7 @@ export class SlackController {
       }
 
       console.log(
-        `Generated Slack OAuth URL: ${installUrl}${workspaceId ? ` (workspace: ${workspaceId})` : ''}`,
+        `Generated Slack OAuth URL: ${installUrl}${query.workspaceId ? ` (workspace: ${query.workspaceId})` : ''}`,
       );
 
       // Return JSON response for frontend to handle redirect (avoids CORS issues)
@@ -66,21 +98,41 @@ export class SlackController {
    * GET /oauth/callback?code=xxx&state=xxx
    */
   @Get('oauth/callback')
+  @ApiOperation({
+    summary: 'Handle Slack OAuth callback',
+    description:
+      'Processes the OAuth callback from Slack and redirects to the frontend',
+  })
+  @ApiQuery({ name: 'code', required: false, type: String })
+  @ApiQuery({ name: 'state', required: false, type: String })
+  @ApiQuery({ name: 'error', required: false, type: String })
+  @ApiResponse({
+    status: 302,
+    description: 'Redirects to frontend with installation details',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'OAuth authorization failed or missing code',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to complete OAuth flow',
+    type: ErrorResponseDto,
+  })
   async callback(
-    @Query('code') code: string,
-    @Query('error') error: string,
-    @Query('state') state: string,
+    @Query() query: OAuthCallbackQueryDto,
     @Res() reply: FastifyReply,
   ): Promise<void> {
-    if (error) {
+    if (query.error) {
       reply.code(400).send({
         error: 'OAuth authorization failed',
-        details: error,
+        details: query.error,
       });
       return;
     }
 
-    if (!code) {
+    if (!query.code) {
       reply.code(400).send({
         error: 'Missing authorization code',
       });
@@ -88,7 +140,10 @@ export class SlackController {
     }
 
     try {
-      const result = await this.slackService.handleOAuthCallback(code, state);
+      const result = await this.slackService.handleOAuthCallback(
+        query.code,
+        query.state ?? '',
+      );
 
       // Redirect to admin dashboard with the newly installed workspace selected
       reply
@@ -225,6 +280,21 @@ export class SlackController {
    * GET /workspaces
    */
   @Get('workspaces')
+  @ApiOperation({
+    summary: 'Get all installed Slack workspaces',
+    description:
+      'Returns a list of all Slack workspaces where the app is installed',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of installed workspaces',
+    type: [WorkspaceResponseDto],
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to fetch workspaces',
+    type: ErrorResponseDto,
+  })
   async getWorkspaces(@Res() reply: FastifyReply): Promise<void> {
     try {
       const workspaces = await this.slackService.getWorkspaces();
@@ -243,6 +313,26 @@ export class SlackController {
    * GET /workspaces/:teamId/channels
    */
   @Get('workspaces/:teamId/channels')
+  @ApiOperation({
+    summary: 'Get all channels for a Slack workspace',
+    description:
+      'Returns a list of all channels in the specified Slack workspace',
+  })
+  @ApiParam({
+    name: 'teamId',
+    description: 'Slack team/workspace ID',
+    example: 'T0A38TCNK5W',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of channels',
+    type: [ChannelResponseDto],
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to fetch channels',
+    type: ErrorResponseDto,
+  })
   async getChannels(
     @Param('teamId') teamId: string,
     @Res() reply: FastifyReply,
@@ -264,6 +354,31 @@ export class SlackController {
    * POST /workspaces/:teamId/channels/:channelId/install
    */
   @Post('workspaces/:teamId/channels/:channelId/install')
+  @ApiOperation({
+    summary: 'Install bot to a Slack channel',
+    description:
+      'Joins the bot to the specified channel in the Slack workspace',
+  })
+  @ApiParam({
+    name: 'teamId',
+    description: 'Slack team/workspace ID',
+    example: 'T0A38TCNK5W',
+  })
+  @ApiParam({
+    name: 'channelId',
+    description: 'Slack channel ID',
+    example: 'C0A335M7MHU',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Channel installed successfully',
+    type: SuccessResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to install channel',
+    type: ErrorResponseDto,
+  })
   async installChannel(
     @Param('teamId') teamId: string,
     @Param('channelId') channelId: string,
@@ -289,6 +404,31 @@ export class SlackController {
    * POST /workspaces/:teamId/channels/:channelId/uninstall
    */
   @Post('workspaces/:teamId/channels/:channelId/uninstall')
+  @ApiOperation({
+    summary: 'Uninstall bot from a Slack channel',
+    description:
+      'Removes the bot from the specified channel in the Slack workspace',
+  })
+  @ApiParam({
+    name: 'teamId',
+    description: 'Slack team/workspace ID',
+    example: 'T0A38TCNK5W',
+  })
+  @ApiParam({
+    name: 'channelId',
+    description: 'Slack channel ID',
+    example: 'C0A335M7MHU',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Channel uninstalled successfully',
+    type: SuccessResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to uninstall channel',
+    type: ErrorResponseDto,
+  })
   async uninstallChannel(
     @Param('teamId') teamId: string,
     @Param('channelId') channelId: string,
@@ -314,6 +454,26 @@ export class SlackController {
    * DELETE /workspaces/:teamId
    */
   @Delete('workspaces/:teamId')
+  @ApiOperation({
+    summary: 'Uninstall app from Slack workspace',
+    description:
+      'Completely removes the app from the specified Slack workspace, revoking all tokens',
+  })
+  @ApiParam({
+    name: 'teamId',
+    description: 'Slack team/workspace ID',
+    example: 'T0A38TCNK5W',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace uninstalled successfully',
+    type: SuccessResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to uninstall workspace',
+    type: ErrorResponseDto,
+  })
   async uninstallWorkspace(
     @Param('teamId') teamId: string,
     @Res() reply: FastifyReply,
