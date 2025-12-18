@@ -46,15 +46,10 @@ export class SlackService {
     private readonly widgetsService: WidgetsService,
     private readonly prisma: PrismaService,
   ) {
-    this.clientId = process.env.SLACK_CLIENT_ID || '';
-    this.clientSecret = process.env.SLACK_CLIENT_SECRET || '';
-    this.redirectUri = process.env.SLACK_REDIRECT_URI || '';
-    this.scopes = (
-      process.env.SLACK_SCOPES ||
-      'channels:history,channels:join,channels:read,channels:manage,chat:write,chat:write.customize,groups:history,groups:read,groups:write,im:history,chat:write.public'
-    )
-      .split(',')
-      .map((s) => s.trim());
+    this.clientId = process.env.SLACK_CLIENT_ID!;
+    this.clientSecret = process.env.SLACK_CLIENT_SECRET!;
+    this.redirectUri = process.env.SLACK_REDIRECT_URI!;
+    this.scopes = process.env.SLACK_SCOPES!.split(',').map((s) => s.trim());
 
     if (!this.clientId || !this.clientSecret) {
       this.logger.warn(
@@ -651,7 +646,6 @@ export class SlackService {
     teamId: string,
     workspaceId: string,
   ): Promise<void> {
-    console.log('in handleMessageEvent');
     if (!event) return;
 
     // Skip bot messages and messages from bots
