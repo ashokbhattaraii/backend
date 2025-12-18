@@ -580,7 +580,7 @@ export class SlackService {
             await this.sendMessage(
               credentials.botToken,
               channelId,
-              `👋 ${botName} is being uninstalled from this workspace. Goodbye!`,
+              `${botName} is uninstalled from this slack workspace. Goodbye!`,
             );
             this.logger.log(
               `Goodbye message sent to channel ${channelId} before uninstall`,
