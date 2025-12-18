@@ -196,6 +196,18 @@ export class WorkspaceService {
       ...(dto.url !== undefined && { url: dto.url }),
     });
 
+    // If sector is being changed, update workspace and clear KB links for this workspace in a transaction
+    if (dto.sector !== undefined && dto.sector !== workspace.sector) {
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.workspace.update({
+          where: { id: workspaceId },
+          data,
+        });
+        await tx.kBToDocument.deleteMany({ where: { workspaceId } });
+        return updated;
+      });
+    }
+
     return this.prisma.workspace.update({
       where: { id: workspaceId },
       data,
