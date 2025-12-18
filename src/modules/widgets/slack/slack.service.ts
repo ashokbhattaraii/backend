@@ -110,7 +110,12 @@ export class SlackService {
   async handleOAuthCallback(
     code: string,
     state: string,
-  ): Promise<{ teamId: string; teamName?: string; workspace: string }> {
+  ): Promise<{
+    teamId: string;
+    teamName?: string;
+    workspaceId: string;
+    workspaceSlug: string;
+  }> {
     try {
       const client = new WebClient();
 
@@ -128,6 +133,28 @@ export class SlackService {
 
       const teamId = data.team.id;
       const workspaceId = state;
+
+      let workspaceSlug: string = workspaceId;
+      if (workspaceId) {
+        try {
+          const workspace = await this.prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { slug: true },
+          });
+          if (workspace?.slug) {
+            workspaceSlug = workspace.slug;
+          } else {
+            this.logger.warn(
+              `Workspace not found or missing slug for ID: ${workspaceId}`,
+            );
+          }
+        } catch (error) {
+          this.logger.error(
+            `Failed to fetch workspace slug for ${workspaceId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          );
+          // Continue with workspaceId as fallback
+        }
+      }
 
       // Store all team and bot token info in credentials
       const credentials = {
@@ -150,7 +177,7 @@ export class SlackService {
             true, // status: active
           );
           this.logger.log(
-            `Widget saved to database for workspace: ${workspaceId}, team: ${teamId}`,
+            `Widget saved to database for workspace: ${workspaceId} (slug: ${workspaceSlug}), team: ${teamId}`,
           );
         } catch (dbError) {
           this.logger.error(
@@ -167,7 +194,8 @@ export class SlackService {
       return {
         teamId: teamId,
         teamName: data.team.name,
-        workspace: workspaceId || state,
+        workspaceId: workspaceId || state,
+        workspaceSlug: workspaceSlug,
       };
     } catch (error: unknown) {
       const err = error as Error;
@@ -210,9 +238,7 @@ export class SlackService {
    * Get Slack workspace by internal workspace ID or slug
    * Automatically detects if identifier is a UUID or slug
    */
-  async getWorkspaceByInternalIdOrSlug(
-    identifier: string,
-  ): Promise<{
+  async getWorkspaceByInternalIdOrSlug(identifier: string): Promise<{
     teamId: string;
     teamName?: string;
     installedAt: string;

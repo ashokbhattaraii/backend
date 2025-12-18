@@ -147,12 +147,11 @@ export class SlackController {
         query.code,
         query.state ?? '',
       );
-      ///admin/workspaces/6200fade-9be7-4997-b563-6e614fa841b9/integrations/slack
-      // Redirect to admin dashboard with the newly installed workspace selected
+
       reply
         .code(302)
         .redirect(
-          `${process.env.FRONTEND_URL}/admin/workspaces/${result.workspace}/integrations/slack?widgetWorkspaceId=${result.teamId}&workspaceId=${result.workspace}`,
+          `${process.env.FRONTEND_URL}/admin/workspaces/${result.workspaceSlug}/integrations?widgetWorkspaceId=${result.teamId}&workspaceId=${result.workspaceId}`,
         );
     } catch (error: unknown) {
       const err = error as Error;
