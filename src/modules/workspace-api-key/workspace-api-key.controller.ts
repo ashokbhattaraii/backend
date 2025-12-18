@@ -8,14 +8,14 @@ import {
   Param,
   Get,
 } from '@nestjs/common';
-import { OrganizationApiKeyService } from './workspace-api-key.service';
+import { WorkspaceApiKeyService } from './workspace-api-key.service';
 import { CreateApiKeyDto } from './dto';
 import { ApiTags, ApiOperation, ApiHeader, ApiResponse } from '@nestjs/swagger';
 
 @ApiTags('Organization API Key')
 @Controller('organization-api-key')
-export class OrganizationApiKeyController {
-  constructor(private readonly apiKeyService: OrganizationApiKeyService) {}
+export class WorkspaceApiKeyController {
+  constructor(private readonly apiKeyService: WorkspaceApiKeyService) {}
 
   @Post('create')
   @ApiOperation({ summary: 'Create a new API key for an organization' })

@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
-import { OrganizationApiKeyService } from './workspace-api-key.service';
-import { OrganizationApiKeyController } from './workspace-api-key.controller';
+import { WorkspaceApiKeyService } from './workspace-api-key.service';
+import { WorkspaceApiKeyController } from './workspace-api-key.controller';
 import { PrismaModule } from '@prisma/prisma.module';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [OrganizationApiKeyController],
-  providers: [OrganizationApiKeyService],
-  exports: [OrganizationApiKeyService],
+  controllers: [WorkspaceApiKeyController],
+  providers: [WorkspaceApiKeyService],
+  exports: [WorkspaceApiKeyService],
 })
-export class OrganizationApiKeyModule {}
+export class WorkspaceApiKeyModule {}

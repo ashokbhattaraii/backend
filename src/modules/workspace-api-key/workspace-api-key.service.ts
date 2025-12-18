@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { randomBytes } from 'crypto';
 
 @Injectable()
-export class OrganizationApiKeyService {
+export class WorkspaceApiKeyService {
   constructor(private prisma: PrismaService) {}
 
   async createApiKey(dto: { slug: string; name?: string; createdBy: string }) {
@@ -21,7 +21,7 @@ export class OrganizationApiKeyService {
     }
     // Generate random key
     const rawKey = 'rk_' + randomBytes(32).toString('hex');
-    const response = await this.prisma.organizationApiKey.create({
+    const response = await this.prisma.workspaceApiKey.create({
       data: {
         workspaceId: workspace.id,
         name: name || 'default',
@@ -46,7 +46,7 @@ export class OrganizationApiKeyService {
       throw new NotFoundException('Workspace not found for provided slug');
     }
 
-    const apiKeys = await this.prisma.organizationApiKey.findMany({
+    const apiKeys = await this.prisma.workspaceApiKey.findMany({
       where: { workspaceId: workspace.id },
       select: {
         id: true,
@@ -100,7 +100,7 @@ export class OrganizationApiKeyService {
     }
 
     // Find API key by direct comparison for this organization
-    const apiKeyRecord = await this.prisma.organizationApiKey.findFirst({
+    const apiKeyRecord = await this.prisma.workspaceApiKey.findFirst({
       where: {
         workspaceId: workspace.id,
         keyHash: apiKey,
@@ -116,7 +116,7 @@ export class OrganizationApiKeyService {
     }
 
     // Update last used timestamp
-    await this.prisma.organizationApiKey.update({
+    await this.prisma.workspaceApiKey.update({
       where: { id: apiKeyRecord.id },
       data: { lastUsedAt: new Date() },
     });
@@ -130,7 +130,7 @@ export class OrganizationApiKeyService {
 
   async deleteApiKey(id: string, tenantId: string) {
     // Find the API key and ensure it belongs to the tenant
-    const apiKey = await this.prisma.organizationApiKey.findUnique({
+    const apiKey = await this.prisma.workspaceApiKey.findUnique({
       where: { id },
     });
     if (!apiKey) {
@@ -143,7 +143,7 @@ export class OrganizationApiKeyService {
     if (!workspace || apiKey.workspaceId !== workspace.id) {
       throw new ForbiddenException('API key does not belong to this tenant');
     }
-    await this.prisma.organizationApiKey.delete({ where: { id } });
+    await this.prisma.workspaceApiKey.delete({ where: { id } });
     return { message: 'API key deleted successfully', id };
   }
 }

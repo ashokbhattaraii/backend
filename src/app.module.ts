@@ -7,7 +7,7 @@ import { WorkspaceModule } from './modules/workspace/workspace.module';
 import { DocumentModule } from './modules/document/document.module';
 import { EmbeddingModule } from './modules/embedding/embedding.module';
 import { RAGModule } from './modules/rag/rag.module';
-import { OrganizationApiKeyModule } from './modules/workspace-api-key/workspace-api-key.module';
+import { WorkspaceApiKeyModule } from './modules/workspace-api-key/workspace-api-key.module';
 import { AdminDocumentModule } from './modules/admin/document/document.module';
 import { AdminEmbeddingModule } from './modules/admin/embedding/embedding.module';
 import { OrgModule } from './modules/organization/org.module';
@@ -34,7 +34,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     EmailModule,
     EmbeddingModule,
     InvitationModule,
-    OrganizationApiKeyModule,
+    WorkspaceApiKeyModule,
     OrgModule,
     PrismaModule,
     RAGModule,

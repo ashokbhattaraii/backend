@@ -109,7 +109,7 @@ export class WorkspaceService {
     });
 
     const rawKey = 'rk_' + randomBytes(32).toString('hex');
-    await this.prisma.organizationApiKey.create({
+    await this.prisma.workspaceApiKey.create({
       data: {
         workspaceId: workspace.id,
         name: 'Default Key',
