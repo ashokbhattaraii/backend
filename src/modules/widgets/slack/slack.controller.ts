@@ -151,7 +151,7 @@ export class SlackController {
       reply
         .code(302)
         .redirect(
-          `${process.env.FRONTEND_URL}/admin/workspaces/${result.workspaceSlug}/integrations?widgetWorkspaceId=${result.teamId}&workspaceId=${result.workspaceId}`,
+          `${process.env.FRONTEND_URL}/admin/workspaces/${result.workspaceSlug}/integrations/slack?widgetWorkspaceId=${result.teamId}&workspaceId=${result.workspaceId}`,
         );
     } catch (error: unknown) {
       const err = error as Error;
