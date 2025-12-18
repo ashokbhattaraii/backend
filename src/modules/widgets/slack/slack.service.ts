@@ -215,7 +215,12 @@ export class SlackService {
    */
   async getWorkspaceByInternalIdOrSlug(
     identifier: string,
-  ): Promise<{ teamId: string; teamName?: string; installedAt: string }> {
+  ): Promise<{
+    teamId: string;
+    teamName?: string;
+    installedAt: string;
+    status: boolean;
+  }> {
     if (!identifier) {
       throw new NotFoundException('Workspace identifier must be provided');
     }
@@ -270,6 +275,7 @@ export class SlackService {
       teamId: credentials.teamId,
       teamName: credentials.teamName,
       installedAt: credentials.installedAt || widget.createdAt.toISOString(),
+      status: widget.status, // Include the widget status (active/inactive)
     };
   }
 
