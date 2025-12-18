@@ -18,4 +18,11 @@ export class WorkspaceResponseDto {
     example: '2025-12-15T15:20:43.038Z',
   })
   installedAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the Slack workspace is active (true) or inactive (false)',
+    example: true,
+  })
+  status?: boolean;
 }

@@ -110,7 +110,12 @@ export class SlackService {
   async handleOAuthCallback(
     code: string,
     state: string,
-  ): Promise<{ teamId: string; teamName?: string; workspace: string }> {
+  ): Promise<{
+    teamId: string;
+    teamName?: string;
+    workspaceId: string;
+    workspaceSlug: string;
+  }> {
     try {
       const client = new WebClient();
 
@@ -128,6 +133,28 @@ export class SlackService {
 
       const teamId = data.team.id;
       const workspaceId = state;
+
+      let workspaceSlug: string = workspaceId;
+      if (workspaceId) {
+        try {
+          const workspace = await this.prisma.workspace.findUnique({
+            where: { id: workspaceId },
+            select: { slug: true },
+          });
+          if (workspace?.slug) {
+            workspaceSlug = workspace.slug;
+          } else {
+            this.logger.warn(
+              `Workspace not found or missing slug for ID: ${workspaceId}`,
+            );
+          }
+        } catch (error) {
+          this.logger.error(
+            `Failed to fetch workspace slug for ${workspaceId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          );
+          // Continue with workspaceId as fallback
+        }
+      }
 
       // Store all team and bot token info in credentials
       const credentials = {
@@ -150,7 +177,7 @@ export class SlackService {
             true, // status: active
           );
           this.logger.log(
-            `Widget saved to database for workspace: ${workspaceId}, team: ${teamId}`,
+            `Widget saved to database for workspace: ${workspaceId} (slug: ${workspaceSlug}), team: ${teamId}`,
           );
         } catch (dbError) {
           this.logger.error(
@@ -167,7 +194,8 @@ export class SlackService {
       return {
         teamId: teamId,
         teamName: data.team.name,
-        workspace: workspaceId || state,
+        workspaceId: workspaceId || state,
+        workspaceSlug: workspaceSlug,
       };
     } catch (error: unknown) {
       const err = error as Error;
@@ -210,9 +238,12 @@ export class SlackService {
    * Get Slack workspace by internal workspace ID or slug
    * Automatically detects if identifier is a UUID or slug
    */
-  async getWorkspaceByInternalIdOrSlug(
-    identifier: string,
-  ): Promise<{ teamId: string; teamName?: string; installedAt: string }> {
+  async getWorkspaceByInternalIdOrSlug(identifier: string): Promise<{
+    teamId: string;
+    teamName?: string;
+    installedAt: string;
+    status: boolean;
+  }> {
     if (!identifier) {
       throw new NotFoundException('Workspace identifier must be provided');
     }
@@ -267,6 +298,7 @@ export class SlackService {
       teamId: credentials.teamId,
       teamName: credentials.teamName,
       installedAt: credentials.installedAt || widget.createdAt.toISOString(),
+      status: widget.status, // Include the widget status (active/inactive)
     };
   }
 
@@ -503,68 +535,151 @@ export class SlackService {
   /**
    * Completely uninstall the app from a Slack workspace
    * This will:
-   * 1. Revoke the OAuth token with Slack (if possible)
-   * 2. Delete the widget from the database
+   * 1. Remove bot from all channels (send goodbye messages and leave)
+   * 2. Uninstall the app from Slack workspace using apps.uninstall API (completely removes the app)
+   * 3. Delete the widget from the database
+   * @param workspaceId - Internal workspace UUID
    */
-  async uninstallWorkspace(teamId: string): Promise<void> {
-    const widget = await this.widgetsService.findWidgetByTeamId(
-      teamId,
+  async uninstallWorkspace(workspaceId: string): Promise<void> {
+    const widget = await this.widgetsService.getWidget(
+      workspaceId,
       WidgetService.slack,
     );
     if (!widget) {
-      throw new Error('Workspace not found');
+      throw new NotFoundException(
+        `Slack workspace not found for workspace ID: ${workspaceId}`,
+      );
     }
 
     const credentials = widget.credentials as {
+      teamId?: string;
       botToken?: string;
       userToken?: string;
     } | null;
 
-    // Try to revoke tokens with Slack (optional - may fail if token already revoked)
-    // Note: auth.revoke uses the token from WebClient initialization, no need to pass it
-    if (credentials?.botToken) {
-      try {
-        const client = this.getClient(credentials.botToken);
-        // Revoke the bot token (WebClient is initialized with the token)
-        const result = await client.auth.revoke();
-        if (result.ok) {
-          this.logger.log(`Bot token revoked for team: ${teamId}`);
-        } else {
-          this.logger.warn(`Failed to revoke bot token for team ${teamId}`);
+    const teamId = credentials?.teamId || 'unknown';
+
+    // Get workspace to fetch bot name for goodbye messages
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { botName: true },
+    });
+    const botName = workspace?.botName || 'Bot';
+
+    // Step 1: Remove bot from all channels before uninstalling
+    const targets = (widget.targets as string[]) || [];
+    if (targets.length > 0 && credentials?.botToken) {
+      this.logger.log(
+        `Removing bot from ${targets.length} channel(s) before uninstalling workspace: ${workspaceId}`,
+      );
+
+      for (const channelId of targets) {
+        try {
+          // Send goodbye message before leaving
+          try {
+            await this.sendMessage(
+              credentials.botToken,
+              channelId,
+              `👋 ${botName} is being uninstalled from this workspace. Goodbye!`,
+            );
+            this.logger.log(
+              `Goodbye message sent to channel ${channelId} before uninstall`,
+            );
+          } catch (error) {
+            // Log but don't fail - continue with leaving even if message fails
+            this.logger.warn(
+              `Failed to send goodbye message to channel ${channelId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+            );
+          }
+
+          // Leave channel
+          await this.leaveChannel(credentials.botToken, channelId);
+          this.logger.log(`Bot left channel ${channelId}`);
+        } catch (error) {
+          // Log but don't fail - continue with other channels and uninstall
+          this.logger.warn(
+            `Failed to leave channel ${channelId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          );
         }
-      } catch (error) {
-        // Log but don't fail - token might already be revoked or invalid
-        this.logger.warn(
-          `Failed to revoke bot token for team ${teamId}: ${error instanceof Error ? error.message : 'unknown error'}`,
-        );
       }
     }
 
-    if (credentials?.userToken) {
+    // Step 2: Completely uninstall the app from Slack workspace
+    // This removes the app entirely, not just revokes tokens
+    if (credentials?.botToken && this.clientId && this.clientSecret) {
       try {
-        const client = this.getClient(credentials.userToken);
-        // Revoke the user token (WebClient is initialized with the token)
-        const result = await client.auth.revoke();
+        const client = this.getClient(credentials.botToken);
+        // Use apps.uninstall to completely remove the app from the workspace
+        const result = await client.apps.uninstall({
+          client_id: this.clientId,
+          client_secret: this.clientSecret,
+        });
+
         if (result.ok) {
-          this.logger.log(`User token revoked for team: ${teamId}`);
+          this.logger.log(
+            `App completely uninstalled from Slack workspace: ${workspaceId}, team: ${teamId}`,
+          );
         } else {
-          this.logger.warn(`Failed to revoke user token for team ${teamId}`);
+          this.logger.warn(
+            `Failed to uninstall app from Slack workspace ${workspaceId}, team ${teamId}: ${result.error || 'unknown error'}`,
+          );
+          // Fallback to token revocation if apps.uninstall fails
+          this.logger.log(
+            `Attempting token revocation as fallback for workspace ${workspaceId}`,
+          );
+          try {
+            await client.auth.revoke();
+            this.logger.log(
+              `Tokens revoked as fallback for workspace: ${workspaceId}, team: ${teamId}`,
+            );
+          } catch (revokeError) {
+            this.logger.warn(
+              `Failed to revoke tokens as fallback: ${revokeError instanceof Error ? revokeError.message : 'unknown error'}`,
+            );
+          }
         }
       } catch (error) {
-        // Log but don't fail - token might already be revoked or invalid
+        // Log but don't fail - app might already be uninstalled or token invalid
         this.logger.warn(
-          `Failed to revoke user token for team ${teamId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          `Failed to uninstall app from Slack workspace ${workspaceId}, team ${teamId}: ${error instanceof Error ? error.message : 'unknown error'}`,
         );
+        // Try fallback token revocation
+        try {
+          const client = this.getClient(credentials.botToken);
+          await client.auth.revoke();
+          this.logger.log(
+            `Tokens revoked as fallback for workspace: ${workspaceId}, team: ${teamId}`,
+          );
+        } catch (revokeError) {
+          this.logger.warn(
+            `Failed to revoke tokens as fallback: ${revokeError instanceof Error ? revokeError.message : 'unknown error'}`,
+          );
+        }
+      }
+    } else {
+      this.logger.warn(
+        `Cannot uninstall app: missing botToken, clientId, or clientSecret for workspace ${workspaceId}`,
+      );
+      // If we have botToken but missing client credentials, try token revocation
+      if (credentials?.botToken) {
+        try {
+          const client = this.getClient(credentials.botToken);
+          await client.auth.revoke();
+          this.logger.log(
+            `Tokens revoked (apps.uninstall not available) for workspace: ${workspaceId}, team: ${teamId}`,
+          );
+        } catch (revokeError) {
+          this.logger.warn(
+            `Failed to revoke tokens: ${revokeError instanceof Error ? revokeError.message : 'unknown error'}`,
+          );
+        }
       }
     }
 
     // Delete the widget from database
-    await this.widgetsService.deleteWidget(
-      widget.workspaceId,
-      WidgetService.slack,
-    );
+    await this.widgetsService.deleteWidget(workspaceId, WidgetService.slack);
     this.logger.log(
-      `Widget deleted from database for workspace: ${widget.workspaceId}, team: ${teamId}`,
+      `Widget deleted from database for workspace: ${workspaceId}, team: ${teamId}`,
     );
   }
 
