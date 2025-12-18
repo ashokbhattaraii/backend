@@ -318,14 +318,17 @@ export class SlackService {
 
   /**
    * Get all channels for a workspace
+   * @param workspaceId - Internal workspace UUID
    */
-  async getChannelsForWorkspace(teamId: string): Promise<Channel[]> {
-    const widget = await this.widgetsService.findWidgetByTeamId(
-      teamId,
+  async getChannelsForWorkspace(workspaceId: string): Promise<Channel[]> {
+    const widget = await this.widgetsService.getWidget(
+      workspaceId,
       WidgetService.slack,
     );
     if (!widget) {
-      throw new Error('Workspace not found');
+      throw new NotFoundException(
+        `Slack workspace not found for workspace ID: ${workspaceId}`,
+      );
     }
 
     const credentials = widget.credentials as { botToken?: string } | null;
@@ -333,19 +336,64 @@ export class SlackService {
       throw new Error('Bot token not found');
     }
 
-    return await this.getAllChannels(credentials.botToken);
+    const allChannels = await this.getAllChannels(credentials.botToken);
+
+    // Get all channels that are already associated with other internal workspaces
+    const otherWidgets = await this.prisma.widget.findMany({
+      where: {
+        service: WidgetService.slack,
+        workspaceId: {
+          not: workspaceId, // Exclude current workspace
+        },
+        status: true, // Only consider active widgets
+      },
+      select: {
+        targets: true,
+      },
+    });
+
+    // Collect all channel IDs that are already used by other workspaces
+    const usedChannelIds = new Set<string>();
+    otherWidgets.forEach((otherWidget) => {
+      const targets = (otherWidget.targets as string[]) || [];
+      targets.forEach((channelId: string) => {
+        usedChannelIds.add(channelId);
+      });
+    });
+
+    // Filter out channels that are already associated with other workspaces
+    // But keep channels that are already in the current workspace's targets
+    const currentTargets = (widget.targets as string[]) || [];
+    const filteredChannels = allChannels.filter((channel) => {
+      // Keep channel if it's already in current workspace's targets
+      if (currentTargets.includes(channel.id)) {
+        return true;
+      }
+      // Exclude channel if it's used by another workspace
+      return !usedChannelIds.has(channel.id);
+    });
+
+    // Mark channels that are in the current workspace's targets array
+    return filteredChannels.map((channel) => ({
+      ...channel,
+      is_member: currentTargets.includes(channel.id) || channel.is_member,
+    }));
   }
 
   /**
-   * Install bot to a channel (join)
+   * Install bot to a channel (join) for a specific workspace
+   * @param workspaceId - Internal workspace UUID
+   * @param channelId - Slack channel ID
    */
-  async installChannel(teamId: string, channelId: string): Promise<void> {
-    const widget = await this.widgetsService.findWidgetByTeamId(
-      teamId,
+  async installChannel(workspaceId: string, channelId: string): Promise<void> {
+    const widget = await this.widgetsService.getWidget(
+      workspaceId,
       WidgetService.slack,
     );
     if (!widget) {
-      throw new Error('Workspace not found');
+      throw new NotFoundException(
+        `Slack workspace not found for workspace ID: ${workspaceId}`,
+      );
     }
 
     const credentials = widget.credentials as { botToken?: string } | null;
@@ -353,19 +401,62 @@ export class SlackService {
       throw new Error('Bot token not found');
     }
 
+    // Get workspace to fetch bot name
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { botName: true },
+    });
+    const botName = workspace?.botName || 'Bot';
+
+    // Join channel in Slack
     await this.joinChannel(credentials.botToken, channelId);
+
+    // Send welcome message after joining
+    try {
+      await this.sendMessage(
+        credentials.botToken,
+        channelId,
+        `👋 ${botName} has joined the channel`,
+      );
+      this.logger.log(
+        `Welcome message sent to channel ${channelId} after joining`,
+      );
+    } catch (error) {
+      // Log but don't fail - continue even if message fails
+      this.logger.warn(
+        `Failed to send welcome message to channel ${channelId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    }
+
+    // Add channel to targets array in database
+    await this.widgetsService.addTarget(
+      workspaceId,
+      WidgetService.slack,
+      channelId,
+    );
+
+    this.logger.log(
+      `Channel ${channelId} installed for workspace ${workspaceId} and added to targets`,
+    );
   }
 
   /**
-   * Uninstall bot from a channel (leave)
+   * Uninstall bot from a channel (leave) for a specific workspace
+   * @param workspaceId - Internal workspace UUID
+   * @param channelId - Slack channel ID
    */
-  async uninstallChannel(teamId: string, channelId: string): Promise<void> {
-    const widget = await this.widgetsService.findWidgetByTeamId(
-      teamId,
+  async uninstallChannel(
+    workspaceId: string,
+    channelId: string,
+  ): Promise<void> {
+    const widget = await this.widgetsService.getWidget(
+      workspaceId,
       WidgetService.slack,
     );
     if (!widget) {
-      throw new Error('Workspace not found');
+      throw new NotFoundException(
+        `Slack workspace not found for workspace ID: ${workspaceId}`,
+      );
     }
 
     const credentials = widget.credentials as { botToken?: string } | null;
@@ -373,7 +464,43 @@ export class SlackService {
       throw new Error('Bot token not found');
     }
 
+    // Get workspace to fetch bot name
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { botName: true },
+    });
+    const botName = workspace?.botName || 'Bot';
+
+    // Send goodbye message before leaving
+    try {
+      await this.sendMessage(
+        credentials.botToken,
+        channelId,
+        `👋 ${botName} has left the channel`,
+      );
+      this.logger.log(
+        `Goodbye message sent to channel ${channelId} before leaving`,
+      );
+    } catch (error) {
+      // Log but don't fail - continue with leaving even if message fails
+      this.logger.warn(
+        `Failed to send goodbye message to channel ${channelId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    }
+
+    // Leave channel in Slack
     await this.leaveChannel(credentials.botToken, channelId);
+
+    // Remove channel from targets array in database
+    await this.widgetsService.removeTarget(
+      workspaceId,
+      WidgetService.slack,
+      channelId,
+    );
+
+    this.logger.log(
+      `Channel ${channelId} uninstalled for workspace ${workspaceId} and removed from targets`,
+    );
   }
 
   /**
@@ -504,7 +631,12 @@ export class SlackService {
     // Handle message events
     if (event.type === 'message') {
       this.logger.log(`Processing message event for team: ${teamId}`);
-      await this.handleMessageEvent(event, credentials.botToken, teamId);
+      await this.handleMessageEvent(
+        event,
+        credentials.botToken,
+        teamId,
+        widget.workspaceId,
+      );
     } else {
       this.logger.log(`Ignoring event type: ${event.type} for team: ${teamId}`);
     }
@@ -517,6 +649,7 @@ export class SlackService {
     event: SlackEvent['event'],
     botToken: string,
     teamId: string,
+    workspaceId: string,
   ): Promise<void> {
     console.log('in handleMessageEvent');
     if (!event) return;
@@ -540,13 +673,20 @@ export class SlackService {
       `Received message in channel ${channelId} (team: ${teamId}): ${messageText.substring(0, 50)}...`,
     );
 
+    // Get workspace to fetch bot name
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { botName: true },
+    });
+    const botName = workspace?.botName || 'Bot';
+
     // Always reply in thread
     // If message is already in a thread, use that thread_ts
     // If message is not in a thread, create a new thread using message's ts
     const replyThreadTs = threadTs || messageTs;
 
     // Generate a simple reply (you can enhance this with AI later)
-    const replyText = this.generateReply(messageText);
+    const replyText = this.generateReply(messageText, botName);
 
     try {
       // Ensure bot is in the channel
@@ -556,7 +696,7 @@ export class SlackService {
       const thinkingResult = await this.sendMessage(
         botToken,
         channelId,
-        '🤔 AI is thinking...',
+        `🤔 ${botName} is thinking...`,
         replyThreadTs,
       );
       const thinkingTs = thinkingResult.ts || replyThreadTs;
@@ -616,10 +756,10 @@ export class SlackService {
    * Generate a reply to a message
    * This is a simple implementation - you can enhance with AI
    */
-  private generateReply(messageText: string): string {
+  private generateReply(messageText: string, botName: string): string {
     // Simple echo response for now
     // You can integrate AI here later
-    return `🤖 Bot received: "${messageText.substring(0, 100)}${messageText.length > 100 ? '...' : ''}"`;
+    return `${botName} reply: "${messageText.substring(0, 100)}${messageText.length > 100 ? '...' : ''}"`;
   }
 
   /**
