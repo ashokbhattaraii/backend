@@ -43,13 +43,24 @@ export class WorkspaceService {
         organization: {
           select: { name: true, slug: true },
         },
+        users: {
+          where: { userId, isActive: true },
+          select: { role: true },
+        },
         _count: {
           select: { users: true },
         },
       },
     });
+
+    const workspacesWithRole = userWorkspaces.map((workspace) => ({
+      ...workspace,
+      userRole: workspace.users[0]?.role || null,
+      users: undefined,
+    }));
+
     return {
-      myWorkspaces: userWorkspaces,
+      myWorkspaces: workspacesWithRole,
     };
   }
 
