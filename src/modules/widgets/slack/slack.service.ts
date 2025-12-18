@@ -3,6 +3,7 @@ import { WebClient } from '@slack/web-api';
 import { WidgetsService } from '../widgets.service';
 import { WidgetService } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
+import { RAGService } from '@modules/rag/rag.service';
 
 interface Channel {
   id: string;
@@ -45,6 +46,7 @@ export class SlackService {
   constructor(
     private readonly widgetsService: WidgetsService,
     private readonly prisma: PrismaService,
+    private readonly ragService: RAGService,
   ) {
     this.clientId = process.env.SLACK_CLIENT_ID!;
     this.clientSecret = process.env.SLACK_CLIENT_SECRET!;
@@ -679,9 +681,6 @@ export class SlackService {
     // If message is not in a thread, create a new thread using message's ts
     const replyThreadTs = threadTs || messageTs;
 
-    // Generate a simple reply (you can enhance this with AI later)
-    const replyText = this.generateReply(messageText, botName);
-
     try {
       // Ensure bot is in the channel
       await this.joinChannel(botToken, channelId);
@@ -695,8 +694,16 @@ export class SlackService {
       );
       const thinkingTs = thinkingResult.ts || replyThreadTs;
 
-      // Simulate AI processing time
-      await this.sleep(2000);
+      // Get AI-generated response using RAG
+      const ragResponse = await this.ragService.queryWithRAG(
+        workspaceId,
+        messageText,
+        {
+          maxSources: 1,
+          includeMetadata: false,
+        },
+      );
+      const replyText = ragResponse.answer;
 
       // Update the placeholder message with the final reply
       const safeThinkingTs = thinkingTs || replyThreadTs || messageTs;
@@ -744,16 +751,6 @@ export class SlackService {
         this.logger.error('Error handling message event (non-Error type)');
       }
     }
-  }
-
-  /**
-   * Generate a reply to a message
-   * This is a simple implementation - you can enhance with AI
-   */
-  private generateReply(messageText: string, botName: string): string {
-    // Simple echo response for now
-    // You can integrate AI here later
-    return `${botName} reply: "${messageText.substring(0, 100)}${messageText.length > 100 ? '...' : ''}"`;
   }
 
   /**
