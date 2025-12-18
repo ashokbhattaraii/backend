@@ -171,8 +171,8 @@ export class AdminEmbeddingService {
           const hash = createHash('sha256')
             .update(`${documentId}-${idx}`)
             .digest('hex');
-          // Use first 15 hex chars as numeric ID (safe integer range)
-          const uniqueId = parseInt(hash.substring(0, 15), 16);
+          // Use first 12 hex chars to stay within JS safe integer range (2^53-1)
+          const uniqueId = parseInt(hash.substring(0, 12), 16);
 
           return {
             id: uniqueId,
