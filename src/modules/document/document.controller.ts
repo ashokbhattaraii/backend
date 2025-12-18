@@ -285,7 +285,7 @@ export class DocumentController {
     // Delete file from storage
     if (doc.url) {
       try {
-        await unlink(join(process.cwd(), doc.url as string));
+        await unlink(join(process.cwd(), doc.url));
       } catch {
         // File may not exist, ignore
       }

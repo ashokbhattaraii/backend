@@ -496,7 +496,7 @@ export class InvitationService {
       },
     });
 
-      if (!orgMembership && !wsMembership) {
+    if (!orgMembership && !wsMembership) {
       throw new BadRequestException(
         'You do not have permission to resend this invitation',
       );
@@ -588,7 +588,7 @@ export class InvitationService {
       },
     });
 
-      if (!orgMembership && !wsMembership) {
+    if (!orgMembership && !wsMembership) {
       throw new BadRequestException(
         'You do not have permission to resend this invitation',
       );

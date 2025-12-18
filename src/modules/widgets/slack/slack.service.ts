@@ -384,7 +384,7 @@ export class SlackService {
     // Collect all channel IDs that are already used by other workspaces
     const usedChannelIds = new Set<string>();
     otherWidgets.forEach((otherWidget) => {
-      const targets = (otherWidget.targets as string[]) || [];
+      const targets = otherWidget.targets || [];
       targets.forEach((channelId: string) => {
         usedChannelIds.add(channelId);
       });
@@ -392,7 +392,7 @@ export class SlackService {
 
     // Filter out channels that are already associated with other workspaces
     // But keep channels that are already in the current workspace's targets
-    const currentTargets = (widget.targets as string[]) || [];
+    const currentTargets = widget.targets || [];
     const filteredChannels = allChannels.filter((channel) => {
       // Keep channel if it's already in current workspace's targets
       if (currentTargets.includes(channel.id)) {
@@ -567,7 +567,7 @@ export class SlackService {
     const botName = workspace?.botName || 'Bot';
 
     // Step 1: Remove bot from all channels before uninstalling
-    const targets = (widget.targets as string[]) || [];
+    const targets = widget.targets || [];
     if (targets.length > 0 && credentials?.botToken) {
       this.logger.log(
         `Removing bot from ${targets.length} channel(s) before uninstalling workspace: ${workspaceId}`,

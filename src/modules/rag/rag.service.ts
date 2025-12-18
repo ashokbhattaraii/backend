@@ -140,7 +140,7 @@ export class RAGService {
       }));
 
       // 6. If organization has a sector, search sector collection
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+
       const sector: string | null | undefined =
         workspace.sector ?? workspace.organization?.sector;
       if (sector) {
