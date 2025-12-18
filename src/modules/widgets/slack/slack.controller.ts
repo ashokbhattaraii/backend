@@ -6,11 +6,13 @@ import {
   Headers,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
   Res,
 } from '@nestjs/common';
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
 import {
   ApiOperation,
   ApiParam,
@@ -360,6 +362,74 @@ export class SlackController {
         const err = error as Error;
         reply.code(500).send({
           error: 'Failed to fetch workspace',
+          message: err.message || 'Unknown error',
+        });
+      }
+    }
+  }
+
+  /**
+   * Toggle Slack workspace status (active/inactive)
+   * PATCH /workspaces/:workspaceId/toggle
+   */
+  @Patch('workspaces/:workspaceId/toggle')
+  @ApiOperation({
+    summary: 'Toggle Slack workspace status',
+    description:
+      'Toggles the active/inactive status of a Slack workspace for the specified workspace UUID.',
+  })
+  @ApiParam({
+    name: 'workspaceId',
+    description: 'Workspace ID (UUID)',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace status toggled successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        status: {
+          type: 'boolean',
+          description: 'New status (true = active, false = inactive)',
+        },
+        message: { type: 'string', description: 'Status change message' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid UUID format',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workspace or Slack workspace not found',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to toggle workspace status',
+    type: ErrorResponseDto,
+  })
+  async toggleWorkspaceStatus(
+    @Param('workspaceId', ParseUuidPipe) workspaceId: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    try {
+      const result = await this.slackService.toggleWorkspaceStatus(workspaceId);
+      reply.code(200).send(result);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundException) {
+        reply.code(404).send({
+          error: 'Not found',
+          message: error.message,
+        });
+      } else {
+        const err = error as Error;
+        reply.code(500).send({
+          error: 'Failed to toggle workspace status',
           message: err.message || 'Unknown error',
         });
       }

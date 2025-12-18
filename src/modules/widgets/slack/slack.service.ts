@@ -274,6 +274,49 @@ export class SlackService {
   }
 
   /**
+   * Toggle Slack workspace status (active/inactive)
+   * @param workspaceId - Workspace UUID
+   */
+  async toggleWorkspaceStatus(
+    workspaceId: string,
+  ): Promise<{ status: boolean; message: string }> {
+    if (!workspaceId) {
+      throw new NotFoundException('Workspace ID must be provided');
+    }
+
+    // Get the widget for this workspace
+    const widget = await this.widgetsService.getWidget(
+      workspaceId,
+      WidgetService.slack,
+    );
+
+    if (!widget) {
+      throw new NotFoundException(
+        `Slack workspace not found for workspace ID: ${workspaceId}`,
+      );
+    }
+
+    // Toggle the status
+    const newStatus = !widget.status;
+    await this.widgetsService.updateWidgetStatus(
+      workspaceId,
+      WidgetService.slack,
+      newStatus,
+    );
+
+    this.logger.log(
+      `Slack workspace status toggled for ${workspaceId}: ${widget.status} -> ${newStatus}`,
+    );
+
+    return {
+      status: newStatus,
+      message: newStatus
+        ? 'Slack workspace has been activated'
+        : 'Slack workspace has been deactivated',
+    };
+  }
+
+  /**
    * Get all channels for a workspace
    */
   async getChannelsForWorkspace(teamId: string): Promise<Channel[]> {
