@@ -181,7 +181,6 @@ export class SlackController {
     @Headers('x-slack-retry-reason') retryReason: string,
     @Body() body: any,
   ): Promise<void> {
-    console.log('***', 'handleEventsController', '***', body);
     // Handle URL verification challenge
     if (body && body.type === 'url_verification') {
       reply.code(200).send({ challenge: body.challenge });
