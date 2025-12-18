@@ -20,10 +20,10 @@ services:
     # Turn this on for production testing
     # image: rumsan/ai-admin-backend:latest
     ports:
-      - '5588:5588'
+      - "5588:5588"
     volumes:
-      - ./uploads:/app/uploads
-      - uploads_data:/app/uploads # Named volume for production
+      - uploads_data:/app/uploads:Z
+    user: "1001:1001"
     environment:
       - NODE_ENV=development
       - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
@@ -34,15 +34,15 @@ services:
     networks:
       - ai-network
     extra_hosts:
-      - 'host.docker.internal:host-gateway'
+      - "host.docker.internal:host-gateway"
 
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant-ai
     restart: always
     ports:
-      - '${QDRANT_PORT}:6333'
-      - '${QDRANT_GRPC_PORT}:6334'
+      - "${QDRANT_PORT}:6333"
+      - "${QDRANT_GRPC_PORT}:6334"
     volumes:
       - qdrant_storage:/qdrant/storage
     environment:
@@ -51,7 +51,7 @@ services:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
       QDRANT__LOG_LEVEL: INFO
     extra_hosts:
-      - 'host.docker.internal:host-gateway'
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test:
         - CMD-SHELL

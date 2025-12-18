@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
 import { PrismaService } from '@prisma/prisma.service';
 import { chunkText } from '../../utils/chunking';
+import { createHash } from 'crypto';
 
 interface OllamaEmbeddingResponse {
   embedding: number[];
@@ -199,13 +200,23 @@ export class EmbeddingService {
 
       // 4. Store in Qdrant
       try {
-        const points = embeddings.map((vector: number[], idx: number) => ({
-          id: idx, // Use numeric index as point ID
-          vector,
-          payload: meta
-            ? { documentId, chunk: chunks[idx], ...meta }
-            : { documentId, chunk: chunks[idx] },
-        }));
+        // Generate unique numeric IDs using hash to avoid collisions
+        const points = embeddings.map((vector: number[], idx: number) => {
+          // Create hash from documentId + index and convert to positive integer
+          const hash = createHash('sha256')
+            .update(`${documentId}-${idx}`)
+            .digest('hex');
+          // Use first 15 hex chars as numeric ID (safe integer range)
+          const uniqueId = parseInt(hash.substring(0, 15), 16);
+
+          return {
+            id: uniqueId,
+            vector,
+            payload: meta
+              ? { documentId, chunk: chunks[idx], ...meta }
+              : { documentId, chunk: chunks[idx] },
+          };
+        });
 
         // Check if collection exists, create if not
         const { collections } = await this.qdrant.getCollections();

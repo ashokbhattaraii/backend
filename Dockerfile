@@ -15,7 +15,6 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Install all dependencies (including dev dependencies for build)
 # Note: DATABASE_URL is not needed for prisma generate, but prisma.config.ts requires it
 RUN pnpm install --frozen-lockfile && \
     DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate
@@ -62,21 +61,23 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Install production dependencies, generate Prisma client, then clean up
 # Note: DATABASE_URL is not needed for prisma generate, but prisma.config.ts requires it
 RUN pnpm install --frozen-lockfile --prod && \
     pnpm add prisma@^7.0.1 --save-dev && \
     DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate && \
     pnpm store prune
 
-# Copy built application from build stage and set ownership in single layer
+# Create uploads directory with proper permissions before copying files
+RUN mkdir -p /app/uploads && \
+    chown -R nestjs:nodejs /app/uploads && \
+    chmod -R 775 /app/uploads
+
+# Copy built application from build stage and set ownership
 COPY --from=build --chown=nestjs:nodejs /app/dist ./dist
 
-# Create uploads directory for PDFs with proper permissions
-RUN mkdir -p /app/uploads && \
-    chown -R nestjs:nodejs /app && \
-    chmod 755 /app/uploads
-    
+# Ensure all app files have correct ownership
+RUN chown -R nestjs:nodejs /app
+
 # Switch to non-root user
 USER nestjs
 
@@ -85,7 +86,7 @@ EXPOSE 5588
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD curl -f http://localhost:5588/api/v1/rag/health || exit 1
+    CMD curl -f http://localhost:5588/api/v1/rag/health || exit 1
 
 # Start the application
 CMD ["node", "dist/src/main.js"]
