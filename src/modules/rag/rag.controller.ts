@@ -23,7 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { RAGService } from '@modules/rag/rag.service';
 import { QueryHistoryService } from '@modules/query-history/query-history.service';
-import { OrganizationApiKeyService } from '@modules/workspace-api-key/workspace-api-key.service';
+import { WorkspaceApiKeyService } from '@modules/workspace-api-key/workspace-api-key.service';
 import { PrismaService } from '@prisma/prisma.service';
 import {
   SemanticSearchDto,
@@ -50,7 +50,7 @@ export class RAGController {
   constructor(
     private readonly ragService: RAGService,
     private readonly queryHistoryService: QueryHistoryService,
-    private readonly apiKeyService: OrganizationApiKeyService,
+    private readonly apiKeyService: WorkspaceApiKeyService,
     private readonly prisma: PrismaService,
   ) {}
 
