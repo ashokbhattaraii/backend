@@ -619,18 +619,19 @@ export class SlackController {
 
   /**
    * Completely uninstall the app from a Slack workspace
-   * DELETE /workspaces/:teamId
+   * DELETE /workspaces/:workspaceId
    */
-  @Delete('workspaces/:teamId')
+  @Delete('workspaces/:workspaceId')
   @ApiOperation({
     summary: 'Uninstall app from Slack workspace',
     description:
       'Completely removes the app from the specified Slack workspace, revoking all tokens',
   })
   @ApiParam({
-    name: 'teamId',
-    description: 'Slack team/workspace ID',
-    example: 'T0A38TCNK5W',
+    name: 'workspaceId',
+    description: 'Internal workspace ID (UUID)',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    type: String,
   })
   @ApiResponse({
     status: 200,
@@ -638,26 +639,38 @@ export class SlackController {
     type: SuccessResponseDto,
   })
   @ApiResponse({
+    status: 404,
+    description: 'Workspace or Slack workspace not found',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
     status: 500,
     description: 'Failed to uninstall workspace',
     type: ErrorResponseDto,
   })
   async uninstallWorkspace(
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Res() reply: FastifyReply,
   ): Promise<void> {
     try {
-      await this.slackService.uninstallWorkspace(teamId);
+      await this.slackService.uninstallWorkspace(workspaceId);
       reply.code(200).send({
         success: true,
         message: 'Workspace uninstalled successfully',
       });
     } catch (error: unknown) {
-      const err = error as Error;
-      reply.code(500).send({
-        error: 'Failed to uninstall workspace',
-        message: err.message,
-      });
+      if (error instanceof NotFoundException) {
+        reply.code(404).send({
+          error: 'Not found',
+          message: error.message,
+        });
+      } else {
+        const err = error as Error;
+        reply.code(500).send({
+          error: 'Failed to uninstall workspace',
+          message: err.message,
+        });
+      }
     }
   }
 
