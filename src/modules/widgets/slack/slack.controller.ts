@@ -6,11 +6,13 @@ import {
   Headers,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
   Res,
 } from '@nestjs/common';
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
 import {
   ApiOperation,
   ApiParam,
@@ -367,19 +369,88 @@ export class SlackController {
   }
 
   /**
-   * Get all channels for a workspace
-   * GET /workspaces/:teamId/channels
+   * Toggle Slack workspace status (active/inactive)
+   * PATCH /workspaces/:workspaceId/toggle
    */
-  @Get('workspaces/:teamId/channels')
+  @Patch('workspaces/:workspaceId/toggle')
+  @ApiOperation({
+    summary: 'Toggle Slack workspace status',
+    description:
+      'Toggles the active/inactive status of a Slack workspace for the specified workspace UUID.',
+  })
+  @ApiParam({
+    name: 'workspaceId',
+    description: 'Workspace ID (UUID)',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    type: String,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Workspace status toggled successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        status: {
+          type: 'boolean',
+          description: 'New status (true = active, false = inactive)',
+        },
+        message: { type: 'string', description: 'Status change message' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid UUID format',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Workspace or Slack workspace not found',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Failed to toggle workspace status',
+    type: ErrorResponseDto,
+  })
+  async toggleWorkspaceStatus(
+    @Param('workspaceId', ParseUuidPipe) workspaceId: string,
+    @Res() reply: FastifyReply,
+  ): Promise<void> {
+    try {
+      const result = await this.slackService.toggleWorkspaceStatus(workspaceId);
+      reply.code(200).send(result);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundException) {
+        reply.code(404).send({
+          error: 'Not found',
+          message: error.message,
+        });
+      } else {
+        const err = error as Error;
+        reply.code(500).send({
+          error: 'Failed to toggle workspace status',
+          message: err.message || 'Unknown error',
+        });
+      }
+    }
+  }
+
+  /**
+   * Get all channels for a workspace
+   * GET /workspaces/:workspaceId/channels
+   */
+  @Get('workspaces/:workspaceId/channels')
   @ApiOperation({
     summary: 'Get all channels for a Slack workspace',
     description:
-      'Returns a list of all channels in the specified Slack workspace',
+      'Returns a list of all channels in the specified Slack workspace with their connection status',
   })
   @ApiParam({
-    name: 'teamId',
-    description: 'Slack team/workspace ID',
-    example: 'T0A38TCNK5W',
+    name: 'workspaceId',
+    description: 'Internal workspace ID (UUID)',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    type: String,
   })
   @ApiResponse({
     status: 200,
@@ -387,40 +458,54 @@ export class SlackController {
     type: [ChannelResponseDto],
   })
   @ApiResponse({
+    status: 404,
+    description: 'Workspace or Slack workspace not found',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
     status: 500,
     description: 'Failed to fetch channels',
     type: ErrorResponseDto,
   })
   async getChannels(
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Res() reply: FastifyReply,
   ): Promise<void> {
     try {
-      const channels = await this.slackService.getChannelsForWorkspace(teamId);
+      const channels =
+        await this.slackService.getChannelsForWorkspace(workspaceId);
       reply.code(200).send(channels);
     } catch (error: unknown) {
-      const err = error as Error;
-      reply.code(500).send({
-        error: 'Failed to fetch channels',
-        message: err.message,
-      });
+      if (error instanceof NotFoundException) {
+        reply.code(404).send({
+          error: 'Not found',
+          message: error.message,
+        });
+      } else {
+        const err = error as Error;
+        reply.code(500).send({
+          error: 'Failed to fetch channels',
+          message: err.message,
+        });
+      }
     }
   }
 
   /**
    * Install bot to a channel (join)
-   * POST /workspaces/:teamId/channels/:channelId/install
+   * POST /workspaces/:workspaceId/channels/:channelId/install
    */
-  @Post('workspaces/:teamId/channels/:channelId/install')
+  @Post('workspaces/:workspaceId/channels/:channelId/install')
   @ApiOperation({
     summary: 'Install bot to a Slack channel',
     description:
-      'Joins the bot to the specified channel in the Slack workspace',
+      'Joins the bot to the specified channel in Slack and adds it to the workspace targets array',
   })
   @ApiParam({
-    name: 'teamId',
-    description: 'Slack team/workspace ID',
-    example: 'T0A38TCNK5W',
+    name: 'workspaceId',
+    description: 'Internal workspace ID (UUID)',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    type: String,
   })
   @ApiParam({
     name: 'channelId',
@@ -433,44 +518,57 @@ export class SlackController {
     type: SuccessResponseDto,
   })
   @ApiResponse({
+    status: 404,
+    description: 'Workspace or Slack workspace not found',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
     status: 500,
     description: 'Failed to install channel',
     type: ErrorResponseDto,
   })
   async installChannel(
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Param('channelId') channelId: string,
     @Res() reply: FastifyReply,
   ): Promise<void> {
     try {
-      await this.slackService.installChannel(teamId, channelId);
+      await this.slackService.installChannel(workspaceId, channelId);
       reply.code(200).send({
         success: true,
         message: 'Channel installed successfully',
       });
     } catch (error: unknown) {
-      const err = error as Error;
-      reply.code(500).send({
-        error: 'Failed to install channel',
-        message: err.message,
-      });
+      if (error instanceof NotFoundException) {
+        reply.code(404).send({
+          error: 'Not found',
+          message: error.message,
+        });
+      } else {
+        const err = error as Error;
+        reply.code(500).send({
+          error: 'Failed to install channel',
+          message: err.message,
+        });
+      }
     }
   }
 
   /**
    * Uninstall bot from a channel (leave)
-   * POST /workspaces/:teamId/channels/:channelId/uninstall
+   * POST /workspaces/:workspaceId/channels/:channelId/uninstall
    */
-  @Post('workspaces/:teamId/channels/:channelId/uninstall')
+  @Post('workspaces/:workspaceId/channels/:channelId/uninstall')
   @ApiOperation({
     summary: 'Uninstall bot from a Slack channel',
     description:
-      'Removes the bot from the specified channel in the Slack workspace',
+      'Removes the bot from the specified channel in Slack and removes it from the workspace targets array',
   })
   @ApiParam({
-    name: 'teamId',
-    description: 'Slack team/workspace ID',
-    example: 'T0A38TCNK5W',
+    name: 'workspaceId',
+    description: 'Internal workspace ID (UUID)',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    type: String,
   })
   @ApiParam({
     name: 'channelId',
@@ -483,27 +581,39 @@ export class SlackController {
     type: SuccessResponseDto,
   })
   @ApiResponse({
+    status: 404,
+    description: 'Workspace or Slack workspace not found',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
     status: 500,
     description: 'Failed to uninstall channel',
     type: ErrorResponseDto,
   })
   async uninstallChannel(
-    @Param('teamId') teamId: string,
+    @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Param('channelId') channelId: string,
     @Res() reply: FastifyReply,
   ): Promise<void> {
     try {
-      await this.slackService.uninstallChannel(teamId, channelId);
+      await this.slackService.uninstallChannel(workspaceId, channelId);
       reply.code(200).send({
         success: true,
         message: 'Channel uninstalled successfully',
       });
     } catch (error: unknown) {
-      const err = error as Error;
-      reply.code(500).send({
-        error: 'Failed to uninstall channel',
-        message: err.message,
-      });
+      if (error instanceof NotFoundException) {
+        reply.code(404).send({
+          error: 'Not found',
+          message: error.message,
+        });
+      } else {
+        const err = error as Error;
+        reply.code(500).send({
+          error: 'Failed to uninstall channel',
+          message: err.message,
+        });
+      }
     }
   }
 

@@ -130,6 +130,86 @@ export class WidgetsService {
   }
 
   /**
+   * Add target (channel/room/group ID) to widget targets array
+   */
+  async addTarget(
+    workspaceId: string,
+    service: WidgetService,
+    targetId: string,
+  ) {
+    try {
+      const widget = await this.getWidget(workspaceId, service);
+      if (!widget) {
+        throw new Error(`Widget not found for workspace ${workspaceId}`);
+      }
+
+      // Add target if not already in array
+      const currentTargets = widget.targets || [];
+      if (!currentTargets.includes(targetId)) {
+        const updatedTargets = [...currentTargets, targetId];
+        return await this.prisma.widget.update({
+          where: {
+            workspaceId_service: {
+              workspaceId,
+              service,
+            },
+          },
+          data: {
+            targets: updatedTargets,
+            updatedAt: new Date(),
+          },
+        });
+      }
+      return widget;
+    } catch (error) {
+      this.logger.error(
+        `Failed to add target ${targetId} to widget ${service} for workspace ${workspaceId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Remove target (channel/room/group ID) from widget targets array
+   */
+  async removeTarget(
+    workspaceId: string,
+    service: WidgetService,
+    targetId: string,
+  ) {
+    try {
+      const widget = await this.getWidget(workspaceId, service);
+      if (!widget) {
+        throw new Error(`Widget not found for workspace ${workspaceId}`);
+      }
+
+      // Remove target from array
+      const currentTargets = widget.targets || [];
+      const updatedTargets = currentTargets.filter((id) => id !== targetId);
+
+      return await this.prisma.widget.update({
+        where: {
+          workspaceId_service: {
+            workspaceId,
+            service,
+          },
+        },
+        data: {
+          targets: updatedTargets,
+          updatedAt: new Date(),
+        },
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to remove target ${targetId} from widget ${service} for workspace ${workspaceId}:`,
+        error,
+      );
+      throw error;
+    }
+  }
+
+  /**
    * Delete widget
    */
   async deleteWidget(workspaceId: string, service: WidgetService) {

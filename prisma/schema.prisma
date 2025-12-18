@@ -257,6 +257,7 @@ model Widget {
   workspaceId String        @db.Uuid // Workspace ID
   service     WidgetService
   credentials Json // Tokens/keys/secrets and service data (teamId, teamName, botToken, botUserId, userId, installedAt, etc.)
+  targets     String[]      @default([]) // Array of channel/room/group IDs that this workspace is connected to (e.g., Slack channels, WhatsApp groups, Messenger groups)
   status      Boolean       @default(true)
   createdAt   DateTime      @default(now()) @db.Timestamptz
   updatedAt   DateTime      @updatedAt @db.Timestamptz
