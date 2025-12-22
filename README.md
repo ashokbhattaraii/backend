@@ -41,7 +41,7 @@ A NestJS-based backend application that provides Retrieval-Augmented Generation 
 ### 1. Clone the Repository
 
 ```bash
-git clone <repository-url>
+git clone <repository-url> chatty-be
 cd chatty-be
 ```
 
