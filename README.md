@@ -4,18 +4,18 @@ A NestJS-based backend application that provides Retrieval-Augmented Generation 
 
 ## Features
 
-- 🤖 **RAG Pipeline**: Semantic search and AI-powered question answering
-- 📚 **Document Management**: Upload and process documents with vector embeddings
-- 🔍 **Multi-Collection Search**: Workspace-specific and sector-based knowledge bases
-- 🧩 **Embedding Generation**: Automatic document chunking and vector embedding creation
-- 🏢 **Organization Management**: Multi-organization support with role-based access control
-- 👥 **Member Invitations**: Invite workspace members and admins with customizable permissions
-- 🔑 **API Key Authentication**: Secure access for widget integrations
-- 💬 **Widget Support**: Slack integration (with future support for Messenger, WhatsApp, etc.)
-- 📊 **Query History**: Track and analyze user interactions
-- 🎯 **Workspace Management**: Multi-tenant support with organization-specific settings
-- 🔧 **Customizable Models**: Support for org-specific LLM and embedding models
-- 🎛️ **Flexible Embedding Models**: Support for multiple embedding providers (Ollama, OpenAI)
+- **RAG Pipeline**: Semantic search and AI-powered question answering
+- **Document Management**: Upload and process documents with vector embeddings
+- **Multi-Collection Search**: Workspace-specific and sector-based knowledge bases
+- **Embedding Generation**: Automatic document chunking and vector embedding creation
+- **Organization Management**: Multi-organization support with role-based access control
+- **Member Invitations**: Invite workspace members and admins with customizable permissions
+- **API Key Authentication**: Secure access for widget integrations
+- **Widget Support**: Slack integration (with future support for Messenger, WhatsApp, etc.)
+- **Query History**: Track and analyze user interactions
+- **Workspace Management**: Multi-tenant support with organization-specific settings
+- **Customizable Models**: Support for org-specific LLM and embedding models
+- **Flexible Embedding Models**: Support for multiple embedding providers (Ollama, OpenAI)
 
 ## Tech Stack
 
