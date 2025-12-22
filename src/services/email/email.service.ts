@@ -4,6 +4,9 @@ import * as nodemailer from 'nodemailer';
 import { InvitationEmailData, EmailTemplate } from './email.interface';
 import { loadEmailTemplate } from './email.utils';
 
+interface EmailResponse {
+  messageId: string;
+}
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
@@ -21,9 +24,7 @@ export class EmailService {
         pass: this.configService.get<string>('EMAIL_PASS') ?? '',
       },
     };
-
     this.transporter = nodemailer.createTransport(emailConfig);
-
     // Verify the transporter configuration
     this.transporter.verify((error) => {
       if (error) {
@@ -49,7 +50,7 @@ export class EmailService {
         text: template.text,
       };
 
-      const result = await this.transporter.sendMail(mailOptions);
+      const result = (await this.transporter.sendMail(mailOptions)) as EmailResponse;
       this.logger.log(
         `Invitation email sent successfully to ${data.email}. MessageId: ${result.messageId}`,
       );

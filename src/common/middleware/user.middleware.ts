@@ -3,6 +3,15 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '@prisma/prisma.service';
 import { EnhancedUser } from '@common/types/user.types';
 
+import { FastifyRequest, FastifyReply } from 'fastify';
+
+interface CustomUserRequest extends FastifyRequest {
+  user?: EnhancedUser;
+  workspace?: {
+    id: string;
+  };
+}
+
 @Injectable()
 export class UserMiddleware implements NestMiddleware {
   constructor(
@@ -10,7 +19,7 @@ export class UserMiddleware implements NestMiddleware {
     private prisma: PrismaService,
   ) {}
 
-  async use(req: any, res: any, next: () => void) {
+  async use(req: CustomUserRequest, res: FastifyReply, next: () => void) {
     // Skip user check for auth and docs routes
     const SKIP_PATHS = [
       '/api/docs',
@@ -27,7 +36,7 @@ export class UserMiddleware implements NestMiddleware {
     if (SKIP_PATHS.some((path) => url.startsWith(path))) {
       return next();
     }
-    const token = req.headers['access_token'];
+    const token = req.headers['access_token'] as string;
     const workspaceSlug = req.headers['x-tenant-id'] as string; // Now expecting workspace slug instead of ID
 
     if (!token) {
@@ -112,7 +121,9 @@ export class UserMiddleware implements NestMiddleware {
 
         // Find the workspace ID from the slug for req.workspace
         const userWorkspace = workspaceRoles.find((ws) => ws.workspace.slug === workspaceSlug);
-        req.workspace = { id: userWorkspace?.workspaceId };
+        if (userWorkspace) {
+          req.workspace = { id: userWorkspace.workspaceId };
+        }
       }
       next();
     } catch (e: unknown) {

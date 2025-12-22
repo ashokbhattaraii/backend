@@ -59,7 +59,7 @@ async function bootstrap() {
   // Api Docs
   setupSwagger(app);
 
-  // Register fastify-raw-body plugin to capture raw body before JSON parsing for signature verification.
+  // Register fastify-raw-body plugin to capture raw body before JSON parsing to verify signature.
   const fastifyInstance = app.getHttpAdapter().getInstance();
   await fastifyInstance.register(fastifyRawBody, {
     field: 'rawBody',
