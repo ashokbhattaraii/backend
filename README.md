@@ -59,7 +59,28 @@ Create a `.env` file in the root directory:
 cp env.example .env
 ```
 
-### 4. Database Setup
+### 4. Supabase Setup
+
+We are using Supabase for authentication in the chatty-ui:
+
+```bash
+# Navigate to supabase folder
+cd supabase
+
+# Copy environment example
+cp env.example .env
+
+# Edit .env file with your configuration
+# Then start Supabase local development
+npx supabase start
+
+# Return to project root
+cd ..
+```
+
+Note: Make sure Docker is running before starting Supabase.
+
+### 5. Database Setup
 
 ```bash
 # Generate Prisma client
