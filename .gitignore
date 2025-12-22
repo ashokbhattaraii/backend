@@ -63,3 +63,6 @@ playgrounds/
 # Prisma Generated Files
 prisma/generated/
 play/
+
+# Custom ignore
+qdrant_storage/

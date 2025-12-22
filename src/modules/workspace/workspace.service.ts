@@ -14,11 +14,7 @@ import { AddUserDto, UpdateWorkspaceDto } from '@modules/workspace/dto';
 import { dirname, join } from 'path';
 import { unlink } from 'fs/promises';
 import { cleanupEmptyDirectory } from 'src/common/utils/multipart-upload.util';
-import {
-  OPENAI_CHAT_MODELS,
-  OPENAI_EMBEDDING_MODELS,
-  PROVIDERS,
-} from '@common/constants/models';
+import { OPENAI_CHAT_MODELS, OPENAI_EMBEDDING_MODELS, PROVIDERS } from '@common/constants/models';
 
 @Injectable()
 export class WorkspaceService {
@@ -64,12 +60,7 @@ export class WorkspaceService {
     };
   }
 
-  async createWorkspace(
-    name: string,
-    description: string,
-    sector: string,
-    ownerId: string,
-  ) {
+  async createWorkspace(name: string, description: string, sector: string, ownerId: string) {
     // First, check if user belongs to any organization
     const userOrgMembership = await this.prisma.userOrganizationRole.findFirst({
       where: {
@@ -168,9 +159,7 @@ export class WorkspaceService {
     });
 
     if (!orgAdmin) {
-      throw new ForbiddenException(
-        'Only workspace or organization admins can perform this action',
-      );
+      throw new ForbiddenException('Only workspace or organization admins can perform this action');
     }
 
     return workspace;
@@ -294,15 +283,14 @@ export class WorkspaceService {
     });
 
     if (!inviterRole || inviterRole.role !== UserRole.WORKSPACE_ADMIN) {
-      throw new ForbiddenException(
-        'Only WORKSPACE_ADMIN can add members to this workspace.',
-      );
+      throw new ForbiddenException('Only WORKSPACE_ADMIN can add members to this workspace.');
     }
 
     // 2. Check if user exists in the system
-    const users = await this.prisma.$queryRawUnsafe<
-      { id: string; email: string }[]
-    >(`SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`, dto.email);
+    const users = await this.prisma.$queryRawUnsafe<{ id: string; email: string }[]>(
+      `SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`,
+      dto.email,
+    );
 
     const existingUser = users[0];
 
@@ -323,9 +311,7 @@ export class WorkspaceService {
       });
 
       if (existingMembership) {
-        throw new BadRequestException(
-          'User is already a member of this workspace.',
-        );
+        throw new BadRequestException('User is already a member of this workspace.');
       }
     }
     const invitation: unknown = await this.invitationService.createInvitation(
@@ -382,10 +368,7 @@ export class WorkspaceService {
     );
 
     const emailMap = Object.fromEntries(
-      usersFromAuth.map((u) => [
-        u.id,
-        { email: u.email, full_name: u.full_name },
-      ]),
+      usersFromAuth.map((u) => [u.id, { email: u.email, full_name: u.full_name }]),
     );
 
     const members = workspace.users.map((m) => ({
@@ -443,10 +426,7 @@ export class WorkspaceService {
   }
 
   async deleteWorkspace(workspaceId: string, userId: string) {
-    const workspace = await this.ensureWorkspaceAdminAccess(
-      workspaceId,
-      userId,
-    );
+    const workspace = await this.ensureWorkspaceAdminAccess(workspaceId, userId);
     const orgId = workspace.orgId;
     await this.prisma.$transaction(async (tx) => {
       await tx.workspace.delete({
@@ -481,11 +461,7 @@ export class WorkspaceService {
    * Only WORKSPACE_ADMIN can remove users from workspace
    * Cannot remove self or other admins
    */
-  async removeUser(
-    workspaceId: string,
-    requesterId: string,
-    removeUserDto: { email: string },
-  ) {
+  async removeUser(workspaceId: string, requesterId: string, removeUserDto: { email: string }) {
     // Verify requester is WORKSPACE_ADMIN
     const requesterRole = await this.prisma.userWorkspaceRole.findUnique({
       where: {
@@ -497,15 +473,11 @@ export class WorkspaceService {
     });
 
     if (!requesterRole || requesterRole.role !== 'WORKSPACE_ADMIN') {
-      throw new BadRequestException(
-        'Only workspace admins can remove users from workspace',
-      );
+      throw new BadRequestException('Only workspace admins can remove users from workspace');
     }
 
     // Find user to remove
-    const userToRemove = await this.prisma.$queryRawUnsafe<
-      { id: string; email: string }[]
-    >(
+    const userToRemove = await this.prisma.$queryRawUnsafe<{ id: string; email: string }[]>(
       `SELECT id, email FROM auth.users WHERE email = $1 LIMIT 1`,
       removeUserDto.email,
     );
@@ -597,9 +569,7 @@ export class WorkspaceService {
     }
 
     if (workspaceSetting.workspaceId !== workSpace.id) {
-      throw new ForbiddenException(
-        'Workspace settings do not belong to the specified workspace',
-      );
+      throw new ForbiddenException('Workspace settings do not belong to the specified workspace');
     }
     const updateData = { ...data };
     if (data.provider === PROVIDERS.OPENAI) {

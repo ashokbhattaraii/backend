@@ -16,17 +16,12 @@ export class AdminDocumentService {
       const collections = await this.ragService.getAvailableCollections();
       return collections.includes(collectionName);
     } catch (error) {
-      this.logger.warn(
-        `Failed to check if collection ${collectionName} exists: ${error}`,
-      );
+      this.logger.warn(`Failed to check if collection ${collectionName} exists: ${error}`);
       return false;
     }
   }
 
-  async deleteDocumentVectors(
-    industry: string,
-    documentId: string,
-  ): Promise<number> {
+  async deleteDocumentVectors(industry: string, documentId: string): Promise<number> {
     try {
       // If the collection doesn't exist, nothing to delete
       const exists = await this.collectionExists(industry);
@@ -36,21 +31,13 @@ export class AdminDocumentService {
         );
         return 0;
       }
-      const result = await this.ragService.deleteDocumentVectors(
-        industry,
-        documentId,
-      );
+      const result = await this.ragService.deleteDocumentVectors(industry, documentId);
 
-      this.logger.log(
-        `Deleted vectors for document ${documentId} in collection ${industry}`,
-      );
+      this.logger.log(`Deleted vectors for document ${documentId} in collection ${industry}`);
 
       return result;
     } catch (error) {
-      this.logger.error(
-        `Failed to delete vectors for document ${documentId}:`,
-        error,
-      );
+      this.logger.error(`Failed to delete vectors for document ${documentId}:`, error);
       throw error;
     }
   }
@@ -66,9 +53,7 @@ export class AdminDocumentService {
         where: { id, workspaceId: null },
       });
       if (!doc) {
-        this.logger.warn(
-          `Document ${id} not found for admin, nothing to delete`,
-        );
+        this.logger.warn(`Document ${id} not found for admin, nothing to delete`);
         return { count: 0 };
       }
 
@@ -81,16 +66,9 @@ export class AdminDocumentService {
         });
       }
 
-      this.logger.log(
-        `Deleting vectors for document ${doc.id} from collection ${doc.industry}`,
-      );
-      const deletedVectorCount = await this.deleteDocumentVectors(
-        doc.industry,
-        id,
-      );
-      this.logger.log(
-        `Deleted ${deletedVectorCount} vectors for document ${id}`,
-      );
+      this.logger.log(`Deleting vectors for document ${doc.id} from collection ${doc.industry}`);
+      const deletedVectorCount = await this.deleteDocumentVectors(doc.industry, id);
+      this.logger.log(`Deleted ${deletedVectorCount} vectors for document ${id}`);
 
       // Then delete the document from the database
       const result = await this.prisma.document.deleteMany({
@@ -124,12 +102,7 @@ export class AdminDocumentService {
     });
   }
 
-  async createDocument(
-    fileName: string,
-    url: string,
-    industry?: string,
-    driveFileId?: string,
-  ) {
+  async createDocument(fileName: string, url: string, industry?: string, driveFileId?: string) {
     return this.prisma.document.create({
       data: {
         workspaceId: null,
@@ -186,9 +159,7 @@ export class AdminDocumentService {
       // This requires implementing collection scrolling in RAGService
 
       // Placeholder logic to avoid unused variable warning
-      this.logger.debug(
-        `Found ${validDocumentIds.size} valid documents for admin`,
-      );
+      this.logger.debug(`Found ${validDocumentIds.size} valid documents for admin`);
 
       this.logger.log(`Cleanup completed for admin`);
       return 0; // Placeholder - implement full cleanup logic as needed

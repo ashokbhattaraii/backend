@@ -22,7 +22,5 @@ export function setupSwagger(app: INestApplication) {
     .build();
   const document: OpenAPIObject = SwaggerModule.createDocument(app, options);
   SwaggerModule.setup('/api/docs', app, document);
-  logger.log(
-    `Swagger Documentation running on the url http://localhost:${port}/api/docs`,
-  );
+  logger.log(`Swagger Documentation running on the url http://localhost:${port}/api/docs`);
 }

@@ -1,11 +1,4 @@
-import {
-  IsString,
-  IsOptional,
-  IsNumber,
-  IsBoolean,
-  Min,
-  Max,
-} from 'class-validator';
+import { IsString, IsOptional, IsNumber, Min, Max } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 
@@ -30,10 +23,8 @@ export class SemanticSearchDto {
   @IsNumber()
   @Min(1)
   @Max(20)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? parseInt(value, 10) : (value as number),
-  )
-  limit?: number = 5;
+  @Transform(({ value }: { value: string | number }): number => Number(value))
+  limit?: number;
 
   @ApiPropertyOptional({
     description: 'Minimum similarity score threshold (0-1)',
@@ -46,10 +37,8 @@ export class SemanticSearchDto {
   @IsNumber()
   @Min(0)
   @Max(1)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? parseFloat(value) : value,
-  )
-  scoreThreshold?: number = 0.7;
+  @Transform(({ value }: { value: string | number }): number => Number(value))
+  scoreThreshold?: number;
 
   @ApiPropertyOptional({
     description:
@@ -64,16 +53,14 @@ export class SemanticSearchDto {
 export class RAGQueryDto {
   @ApiProperty({
     description: 'Question to ask the AI assistant',
-    example:
-      'What are the work from home policies and how many days can I work remotely?',
+    example: 'What are the work from home policies and how many days can I work remotely?',
     minLength: 1,
     maxLength: 2000,
   })
   @IsString()
   query: string;
   @ApiPropertyOptional({
-    description:
-      'Response creativity level (0-1). Lower = more focused, Higher = more creative',
+    description: 'Response creativity level (0-1). Lower = more focused, Higher = more creative',
     example: 0.7,
     minimum: 0,
     maximum: 1,
@@ -83,10 +70,8 @@ export class RAGQueryDto {
   @IsNumber()
   @Min(0)
   @Max(1)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? parseFloat(value) : value,
-  )
-  temperature?: number = 0.7;
+  @Transform(({ value }: { value: string | number }): number => Number(value))
+  temperature?: number;
 
   @ApiPropertyOptional({
     description:
@@ -106,14 +91,12 @@ export class DeleteDocumentVectorsDto {
   @IsString()
   documentId: string;
 }
-
-// Response DTOs for documentation
 export class SearchResultDto {
   @ApiProperty({
     description: 'Unique identifier of the result',
     example: 'vec_123',
   })
-  id: string | number;
+  id: string;
 
   @ApiProperty({
     description: 'Similarity score (0-1)',
@@ -125,18 +108,18 @@ export class SearchResultDto {
     description: 'Document metadata and content',
     example: {
       documentId: 'doc_123',
-      chunk:
-        'Company policy states that employees can work from home up to 3 days per week...',
+      chunk: 'Company policy states that employees can work from home up to 3 days per week...',
       summary: 'Work from home policy details',
     },
   })
   payload: {
     documentId: string;
     chunk: string;
-    [key: string]: any;
+    summary?: string;
+    fileName?: string;
+    metadata?: Record<string, string | number | boolean>;
   };
 }
-
 export class RAGResponseDto {
   @ApiProperty({
     description: 'AI-generated answer based on retrieved documents',
@@ -163,7 +146,6 @@ export class RAGResponseDto {
   })
   processingTime: number;
 }
-
 export class SemanticSearchResponseDto {
   @ApiProperty({
     description: 'Array of relevant document chunks',
@@ -183,7 +165,6 @@ export class SemanticSearchResponseDto {
   })
   query: string;
 }
-
 export class CollectionInfoDto {
   @ApiProperty({
     description: 'Collection name (workspace ID)',
@@ -203,7 +184,6 @@ export class CollectionInfoDto {
   })
   status: string;
 }
-
 export class HealthCheckDto {
   @ApiProperty({
     description: 'Qdrant vector database status',

@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { randomBytes } from 'crypto';
 
@@ -94,9 +90,7 @@ export class WorkspaceApiKeyService {
       where: { slug: tenantId },
     });
     if (!workspace) {
-      throw new NotFoundException(
-        'Organization not found for provided tenant ID',
-      );
+      throw new NotFoundException('Organization not found for provided tenant ID');
     }
 
     // Find API key by direct comparison for this organization

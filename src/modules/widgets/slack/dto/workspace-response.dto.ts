@@ -20,8 +20,7 @@ export class WorkspaceResponseDto {
   installedAt?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Whether the Slack workspace is active (true) or inactive (false)',
+    description: 'Whether the Slack workspace is active (true) or inactive (false)',
     example: true,
   })
   status?: boolean;

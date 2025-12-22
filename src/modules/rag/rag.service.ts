@@ -3,24 +3,7 @@ import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse } from 'axios';
 import OpenAI from 'openai';
 import { PrismaService } from '@prisma/prisma.service';
-
-export interface SearchResult {
-  id: string | number;
-  score: number;
-  payload: {
-    documentId: string;
-    chunk: string;
-    fileName: string;
-    [key: string]: any;
-  };
-}
-
-export interface RAGResponse {
-  answer: string;
-  sources: SearchResult[];
-  confidence: number;
-  processingTime: number;
-}
+import { SearchResultDto as SearchResult, RAGResponseDto as RAGResponse } from './dto';
 
 interface OllamaModel {
   name: string;
@@ -61,8 +44,7 @@ export class RAGService {
         where: { workspaceId },
       });
 
-      const embeddingModel =
-        workspaceSettings?.embeddingModel || 'nomic-embed-text:latest';
+      const embeddingModel = workspaceSettings?.embeddingModel || 'nomic-embed-text:latest';
       const chatModel = workspaceSettings?.llmModel || 'llama3.1:latest';
       const temperature = workspaceSettings?.temperature || 0.7;
       const systemPrompt =
@@ -80,10 +62,7 @@ export class RAGService {
         systemPrompt,
       };
     } catch (error) {
-      this.logger.warn(
-        `Failed to fetch org settings for ${workspaceId}, using defaults:`,
-        error,
-      );
+      this.logger.warn(`Failed to fetch org settings for ${workspaceId}, using defaults:`, error);
       return {
         embeddingModel: 'nomic-embed-text:latest',
         chatModel: 'llama3.1:latest',
@@ -118,10 +97,7 @@ export class RAGService {
       const { embeddingModel } = await this.getOrgSpecificSettings(workspaceId);
 
       // 3. Generate embedding for the query using org-specific model
-      const queryEmbedding = await this.generateEmbedding(
-        query,
-        embeddingModel,
-      );
+      const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
 
       // 4. Ensure workspace collection exists and has correct dimensions
       await this.ensureCollectionExists(workspaceId, queryEmbedding.length);
@@ -134,15 +110,14 @@ export class RAGService {
       });
 
       let allResults: SearchResult[] = workspaceSearchResult.map((result) => ({
-        id: result.id,
+        id: String(result.id),
         score: result.score || 0,
         payload: result.payload as SearchResult['payload'],
       }));
 
       // 6. If organization has a sector, search sector collection
 
-      const sector: string | null | undefined =
-        workspace.sector ?? workspace.organization?.sector;
+      const sector: string | null | undefined = workspace.sector ?? workspace.organization?.sector;
       if (sector) {
         try {
           // Ensure sector collection exists
@@ -155,13 +130,11 @@ export class RAGService {
             with_payload: true,
           });
 
-          const sectorResults: SearchResult[] = sectorSearchResult.map(
-            (result) => ({
-              id: result.id,
-              score: result.score || 0,
-              payload: result.payload as SearchResult['payload'],
-            }),
-          );
+          const sectorResults: SearchResult[] = sectorSearchResult.map((result) => ({
+            id: String(result.id),
+            score: result.score || 0,
+            payload: result.payload as SearchResult['payload'],
+          }));
 
           // 7. Get disabled documents for this workspace
           const disabledDocs = await this.prisma.kBToDocument.findMany({
@@ -174,9 +147,7 @@ export class RAGService {
             },
           });
 
-          const disabledDocIds = new Set(
-            disabledDocs.map((doc) => doc.documentId),
-          );
+          const disabledDocIds = new Set(disabledDocs.map((doc) => doc.documentId));
 
           // 8. Filter sector results - exclude disabled documents
           const filteredSectorResults = sectorResults.filter((result) => {
@@ -255,8 +226,7 @@ export class RAGService {
         temperature,
       );
       // 5. Calculate confidence based on scores
-      const avgScore =
-        sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
+      const avgScore = sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
       const confidence = Math.min(avgScore * 100, 100);
       const processingTime = Date.now() - startTime;
       this.logger.log(
@@ -284,11 +254,7 @@ export class RAGService {
     }
   }
 
-  async sectorSearch(
-    industry: string,
-    query: string,
-    limit: number = 5,
-  ): Promise<SearchResult[]> {
+  async sectorSearch(industry: string, query: string, limit: number = 5): Promise<SearchResult[]> {
     const startTime = Date.now();
 
     try {
@@ -296,10 +262,7 @@ export class RAGService {
       const embeddingModel = 'nomic-embed-text:latest';
 
       // 2. Generate embedding for the query using org-specific model
-      const queryEmbedding = await this.generateEmbedding(
-        query,
-        embeddingModel,
-      );
+      const queryEmbedding = await this.generateEmbedding(query, embeddingModel);
 
       // 2. Ensure collection exists and has correct dimensions
       await this.ensureCollectionExists(industry, queryEmbedding.length);
@@ -312,7 +275,7 @@ export class RAGService {
       });
 
       const results: SearchResult[] = searchResult.map((result) => ({
-        id: result.id,
+        id: String(result.id),
         score: result.score || 0,
         payload: result.payload as SearchResult['payload'],
       }));
@@ -383,8 +346,7 @@ export class RAGService {
       );
 
       // 4. Calculate confidence based on scores
-      const avgScore =
-        sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
+      const avgScore = sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
       const confidence = Math.min(avgScore * 100, 100);
 
       const processingTime = Date.now() - startTime;
@@ -414,10 +376,7 @@ export class RAGService {
     }
   }
 
-  private async generateEmbedding(
-    text: string,
-    embeddingModel: string,
-  ): Promise<number[]> {
+  private async generateEmbedding(text: string, embeddingModel: string): Promise<number[]> {
     try {
       const response: AxiosResponse<{ embedding: number[] }> = await axios.post(
         `${this.llmURL}/api/embeddings`,
@@ -435,15 +394,12 @@ export class RAGService {
         throw new Error('Invalid embedding response from Ollama');
       }
 
-      this.logger.debug(
-        `Generated embedding with ${embedding.length} dimensions`,
-      );
+      this.logger.debug(`Generated embedding with ${embedding.length} dimensions`);
 
       return embedding;
     } catch (error) {
       this.logger.error('Failed to generate embedding:', error);
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`Embedding generation failed: ${errorMessage}`);
     }
   }
@@ -482,8 +438,7 @@ export class RAGService {
       return answer.trim();
     } catch (error) {
       this.logger.error('Failed to generate answer:', error);
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`Answer generation failed: ${errorMessage}`);
     }
   }
@@ -511,18 +466,12 @@ export class RAGService {
         status: info.status,
       };
     } catch (error) {
-      this.logger.error(
-        `Failed to get collection info for ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to get collection info for ${workspaceId}:`, error);
       throw error;
     }
   }
 
-  async deleteDocumentVectors(
-    workspaceId: string,
-    documentId: string,
-  ): Promise<number> {
+  async deleteDocumentVectors(workspaceId: string, documentId: string): Promise<number> {
     try {
       const result = await this.qdrant.delete(workspaceId, {
         filter: {
@@ -537,16 +486,11 @@ export class RAGService {
         },
       });
 
-      this.logger.log(
-        `Deleted vectors for document ${documentId} in collection ${workspaceId}`,
-      );
+      this.logger.log(`Deleted vectors for document ${documentId} in collection ${workspaceId}`);
 
       return result.operation_id ? 1 : 0;
     } catch (error) {
-      this.logger.error(
-        `Failed to delete vectors for document ${documentId}:`,
-        error,
-      );
+      this.logger.error(`Failed to delete vectors for document ${documentId}:`, error);
       throw error;
     }
   }
@@ -569,8 +513,7 @@ export class RAGService {
       await this.qdrant.getCollections();
       health.qdrant = true;
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn('Qdrant health check failed:', errorMessage);
     }
 
@@ -593,8 +536,7 @@ export class RAGService {
         m.name.includes('llama3.1:latest'.split(':')[0]),
       );
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       this.logger.warn('Ollama health check failed:', errorMessage);
     }
 
@@ -616,9 +558,7 @@ export class RAGService {
         this.logger.log(`Deleted existing collection ${workspaceId}`);
       } catch {
         // Collection might not exist, which is fine
-        this.logger.debug(
-          `Collection ${workspaceId} did not exist or failed to delete`,
-        );
+        this.logger.debug(`Collection ${workspaceId} did not exist or failed to delete`);
       }
 
       // Create new collection with correct dimensions
@@ -638,21 +578,13 @@ export class RAGService {
     }
   }
 
-  private async ensureCollectionExists(
-    workspaceId: string,
-    vectorSize: number,
-  ): Promise<void> {
+  private async ensureCollectionExists(workspaceId: string, vectorSize: number): Promise<void> {
     try {
       const { collections } = await this.qdrant.getCollections();
-      const existingCollection = collections.find(
-        (collection) => collection.name === workspaceId,
-      );
+      const existingCollection = collections.find((collection) => collection.name === workspaceId);
 
       if (!existingCollection) {
-        // Collection doesn't exist, create it
-        this.logger.log(
-          `Creating new collection ${workspaceId} with vector size ${vectorSize}`,
-        );
+        this.logger.log(`Creating new collection ${workspaceId} with vector size ${vectorSize}`);
         await this.qdrant.createCollection(workspaceId, {
           vectors: {
             size: vectorSize,
@@ -661,40 +593,30 @@ export class RAGService {
         });
         return;
       }
-
-      // Check if existing collection has correct dimensions
       const collectionInfo = await this.qdrant.getCollection(workspaceId);
       const vectorConfig = collectionInfo.config?.params?.vectors;
-
-      // Handle both simple size number and complex vector config
       let currentVectorSize: number | undefined;
       if (typeof vectorConfig === 'number') {
         currentVectorSize = vectorConfig;
-      } else if (
-        vectorConfig &&
-        typeof vectorConfig === 'object' &&
-        'size' in vectorConfig
-      ) {
+      } else if (vectorConfig && typeof vectorConfig === 'object' && 'size' in vectorConfig) {
         const config = vectorConfig as { size: number };
         currentVectorSize = config.size;
       }
 
       if (currentVectorSize && currentVectorSize !== vectorSize) {
-        this.logger.warn(
-          `Collection ${workspaceId} has incorrect vector size (${currentVectorSize} vs expected ${vectorSize}). This may cause search errors.`,
+        this.logger.error(
+          `Collection ${workspaceId} has incorrect vector size (${currentVectorSize} vs expected ${vectorSize})`,
         );
-        // Note: We don't automatically recreate the collection as it would lose data
-        // Users should manually delete and recreate if needed
+        throw new Error(
+          'Please delete the existing collection and re-upload your documents to recreate it with the correct dimensions.',
+        );
       } else {
         this.logger.debug(
           `Collection ${workspaceId} exists with correct vector size ${vectorSize}`,
         );
       }
     } catch (error) {
-      this.logger.error(
-        `Failed to ensure collection ${workspaceId} exists:`,
-        error,
-      );
+      this.logger.error(`Failed to ensure collection ${workspaceId} exists:`, error);
       throw error;
     }
   }

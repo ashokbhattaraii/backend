@@ -30,8 +30,7 @@ export class QueryHistoryDto {
 
   @ApiProperty({
     description: 'AI-generated answer',
-    example:
-      'According to the employee handbook, remote work is allowed up to 3 days per week...',
+    example: 'According to the employee handbook, remote work is allowed up to 3 days per week...',
   })
   answer: string;
 
@@ -127,8 +126,7 @@ export class UpdateQueryFeedbackDto {
 
   @ApiProperty({
     description: 'User feedback text',
-    example:
-      'The answer was helpful but could be more specific about the deadline.',
+    example: 'The answer was helpful but could be more specific about the deadline.',
     required: false,
   })
   @IsOptional()

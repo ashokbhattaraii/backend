@@ -6,17 +6,27 @@
   "private": true,
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\"",
+    "lint": "eslint \"src/**/*.ts\"",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix",
+    "fix": "pnpm format && pnpm lint:fix",
     "start": "NODE_ENV=production nest start",
     "dev": "NODE_ENV=development nest start --watch",
     "devmode:start": "NODE_ENV=development nest start",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"src/**/*.ts\" --fix",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma generate && prisma migrate dev --name init",
     "migrate:name": "prisma format && prisma migrate dev --name",
-    "prisma:studio": "prisma studio --config ./prisma.config.ts"
+    "prisma:studio": "prisma studio --config ./prisma.config.ts",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "prettier --write",
+      "eslint --fix"
+    ]
   },
   "dependencies": {
     "@dotenvx/dotenvx": "^1.51.1",
@@ -71,6 +81,8 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^16.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.7",
     "prettier": "^3.4.2",
     "prisma": "^7.0.1",
     "source-map-support": "^0.5.21",

@@ -1,10 +1,7 @@
 import '@dotenvx/dotenvx/config';
 import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from '@nestjs/platform-fastify';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 
@@ -28,10 +25,8 @@ async function bootstrap() {
     allowedHeaders: ['*'],
     credentials: true,
   });
-  const { UserMiddleware } =
-    await import('./common/middleware/user.middleware');
-  const { AdminMiddleware } =
-    await import('./common/middleware/admin.middleware');
+  const { UserMiddleware } = await import('./common/middleware/user.middleware');
+  const { AdminMiddleware } = await import('./common/middleware/admin.middleware');
   const { JwtService } = await import('@nestjs/jwt');
   const { PrismaService } = await import('./prisma/prisma.service');
 

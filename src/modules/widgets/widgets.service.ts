@@ -47,10 +47,7 @@ export class WidgetsService {
       );
       return widget;
     } catch (error) {
-      this.logger.error(
-        `Failed to upsert widget ${service} for workspace ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to upsert widget ${service} for workspace ${workspaceId}:`, error);
       throw error;
     }
   }
@@ -69,10 +66,7 @@ export class WidgetsService {
         },
       });
     } catch (error) {
-      this.logger.error(
-        `Failed to get widget ${service} for workspace ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to get widget ${service} for workspace ${workspaceId}:`, error);
       throw error;
     }
   }
@@ -91,10 +85,7 @@ export class WidgetsService {
         },
       });
     } catch (error) {
-      this.logger.error(
-        `Failed to get widgets for workspace ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to get widgets for workspace ${workspaceId}:`, error);
       throw error;
     }
   }
@@ -102,11 +93,7 @@ export class WidgetsService {
   /**
    * Update widget status
    */
-  async updateWidgetStatus(
-    workspaceId: string,
-    service: WidgetService,
-    status: boolean,
-  ) {
+  async updateWidgetStatus(workspaceId: string, service: WidgetService, status: boolean) {
     try {
       return await this.prisma.widget.update({
         where: {
@@ -132,11 +119,7 @@ export class WidgetsService {
   /**
    * Add target (channel/room/group ID) to widget targets array
    */
-  async addTarget(
-    workspaceId: string,
-    service: WidgetService,
-    targetId: string,
-  ) {
+  async addTarget(workspaceId: string, service: WidgetService, targetId: string) {
     try {
       const widget = await this.getWidget(workspaceId, service);
       if (!widget) {
@@ -173,11 +156,7 @@ export class WidgetsService {
   /**
    * Remove target (channel/room/group ID) from widget targets array
    */
-  async removeTarget(
-    workspaceId: string,
-    service: WidgetService,
-    targetId: string,
-  ) {
+  async removeTarget(workspaceId: string, service: WidgetService, targetId: string) {
     try {
       const widget = await this.getWidget(workspaceId, service);
       if (!widget) {
@@ -224,10 +203,7 @@ export class WidgetsService {
       });
       this.logger.log(`Widget ${service} deleted for workspace ${workspaceId}`);
     } catch (error) {
-      this.logger.error(
-        `Failed to delete widget ${service} for workspace ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to delete widget ${service} for workspace ${workspaceId}:`, error);
       throw error;
     }
   }
@@ -254,10 +230,7 @@ export class WidgetsService {
 
       return widget || null;
     } catch (error) {
-      this.logger.error(
-        `Failed to find widget by teamId ${teamId} for service ${service}:`,
-        error,
-      );
+      this.logger.error(`Failed to find widget by teamId ${teamId} for service ${service}:`, error);
       return null;
     }
   }

@@ -26,16 +26,9 @@ export class DocumentService {
   async deleteDocument(id: string, workspaceId: string) {
     try {
       // First, delete the vectors from Qdrant
-      this.logger.log(
-        `Deleting vectors for document ${id} from collection ${workspaceId}`,
-      );
-      const deletedVectorCount = await this.ragService.deleteDocumentVectors(
-        workspaceId,
-        id,
-      );
-      this.logger.log(
-        `Deleted ${deletedVectorCount} vectors for document ${id}`,
-      );
+      this.logger.log(`Deleting vectors for document ${id} from collection ${workspaceId}`);
+      const deletedVectorCount = await this.ragService.deleteDocumentVectors(workspaceId, id);
+      this.logger.log(`Deleted ${deletedVectorCount} vectors for document ${id}`);
 
       // Then delete the document from the database
       const result = await this.prisma.document.deleteMany({
@@ -89,21 +82,13 @@ export class DocumentService {
     }
 
     if (!workspace.orgId) {
-      throw new HttpException(
-        'Invalid workspace configuration',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Invalid workspace configuration', HttpStatus.BAD_REQUEST);
     }
 
     // Future: Add organization-based limits here if needed
   }
 
-  async createDocument(
-    workspaceId: string,
-    fileName: string,
-    url: string,
-    driveFileId?: string,
-  ) {
+  async createDocument(workspaceId: string, fileName: string, url: string, driveFileId?: string) {
     // Check if this is a personal workspace and enforce document limit
     await this.validateDocumentLimit(workspaceId);
 
@@ -133,9 +118,7 @@ export class DocumentService {
    */
   async cleanupOrphanedVectors(workspaceId: string): Promise<number> {
     try {
-      this.logger.log(
-        `Starting cleanup of orphaned vectors for org ${workspaceId}`,
-      );
+      this.logger.log(`Starting cleanup of orphaned vectors for org ${workspaceId}`);
 
       // Get all document IDs from database for this org
       const documents = await this.prisma.document.findMany({
@@ -164,17 +147,12 @@ export class DocumentService {
       // This requires implementing collection scrolling in RAGService
 
       // Placeholder logic to avoid unused variable warning
-      this.logger.debug(
-        `Found ${validDocumentIds.size} valid documents for org ${workspaceId}`,
-      );
+      this.logger.debug(`Found ${validDocumentIds.size} valid documents for org ${workspaceId}`);
 
       this.logger.log(`Cleanup completed for org ${workspaceId}`);
       return 0; // Placeholder - implement full cleanup logic as needed
     } catch (error) {
-      this.logger.error(
-        `Failed to cleanup orphaned vectors for org ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to cleanup orphaned vectors for org ${workspaceId}:`, error);
       throw error;
     }
   }
@@ -208,10 +186,7 @@ export class DocumentService {
 
   async toggleDocumentStatus(workspaceId: string, documentId: string) {
     if (!workspaceId || !documentId) {
-      throw new HttpException(
-        'workspaceId and documentId are required.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('workspaceId and documentId are required.', HttpStatus.BAD_REQUEST);
     }
 
     // Step 1: Check if this workspace already has this doc disabled

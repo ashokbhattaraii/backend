@@ -4,10 +4,7 @@ import { PrismaClient } from '@prisma-client';
 import { Pool } from 'pg';
 
 @Injectable()
-export class PrismaService
-  extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
-{
+export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   private static pool: Pool;
   constructor() {
     // Create postgres pool only once across the entire app
@@ -18,8 +15,7 @@ export class PrismaService
         throw new Error('DATABASE_URL environment variable is not set');
       }
       console.log('Initializing Prisma connection pool...');
-      const needsSSL =
-        isProduction || connectionString?.includes('sslmode=require');
+      const needsSSL = isProduction || connectionString?.includes('sslmode=require');
       PrismaService.pool = new Pool({
         connectionString,
         ssl: needsSSL

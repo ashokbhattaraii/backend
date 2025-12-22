@@ -13,13 +13,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
-import {
-  ApiOperation,
-  ApiParam,
-  ApiQuery,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import * as crypto from 'crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
 import {
@@ -48,8 +42,7 @@ export class SlackController {
   @Get('oauth/install')
   @ApiOperation({
     summary: 'Get Slack OAuth installation URL',
-    description:
-      'Generates a Slack OAuth installation URL for the specified workspace',
+    description: 'Generates a Slack OAuth installation URL for the specified workspace',
   })
   @ApiQuery({ name: 'workspaceId', required: false, type: String })
   @ApiResponse({
@@ -62,10 +55,7 @@ export class SlackController {
     description: 'Failed to generate OAuth URL',
     type: ErrorResponseDto,
   })
-  install(
-    @Query() query: OAuthInstallQueryDto,
-    @Res() reply: FastifyReply,
-  ): void {
+  install(@Query() query: OAuthInstallQueryDto, @Res() reply: FastifyReply): void {
     try {
       const installUrl = this.slackService.getInstallUrl(query.workspaceId);
 
@@ -103,8 +93,7 @@ export class SlackController {
   @Get('oauth/callback')
   @ApiOperation({
     summary: 'Handle Slack OAuth callback',
-    description:
-      'Processes the OAuth callback from Slack and redirects to the frontend',
+    description: 'Processes the OAuth callback from Slack and redirects to the frontend',
   })
   @ApiQuery({ name: 'code', required: false, type: String })
   @ApiQuery({ name: 'state', required: false, type: String })
@@ -123,10 +112,7 @@ export class SlackController {
     description: 'Failed to complete OAuth flow',
     type: ErrorResponseDto,
   })
-  async callback(
-    @Query() query: OAuthCallbackQueryDto,
-    @Res() reply: FastifyReply,
-  ): Promise<void> {
+  async callback(@Query() query: OAuthCallbackQueryDto, @Res() reply: FastifyReply): Promise<void> {
     if (query.error) {
       reply.code(400).send({
         error: 'OAuth authorization failed',
@@ -143,10 +129,7 @@ export class SlackController {
     }
 
     try {
-      const result = await this.slackService.handleOAuthCallback(
-        query.code,
-        query.state ?? '',
-      );
+      const result = await this.slackService.handleOAuthCallback(query.code, query.state ?? '');
 
       reply
         .code(302)
@@ -188,9 +171,7 @@ export class SlackController {
 
     // Ignore Slack retries to avoid duplicate responses
     if (retryNum) {
-      console.log(
-        `Ignoring Slack retry (num: ${retryNum}, reason: ${retryReason || 'unknown'})`,
-      );
+      console.log(`Ignoring Slack retry (num: ${retryNum}, reason: ${retryReason || 'unknown'})`);
       reply.header('X-Slack-No-Retry', '1').code(200).send({ ok: true });
       return;
     }
@@ -198,9 +179,7 @@ export class SlackController {
     // Verify raw body is present
     const rawBody = (req as any).rawBody;
     if (!rawBody) {
-      reply
-        .code(400)
-        .send({ error: 'Missing raw body for signature verification' });
+      reply.code(400).send({ error: 'Missing raw body for signature verification' });
       return;
     }
 
@@ -210,9 +189,7 @@ export class SlackController {
       // Get raw body - it should be a Buffer from fastify-raw-body
       const rawBody = (req as any).rawBody;
       if (!rawBody) {
-        reply
-          .code(400)
-          .send({ error: 'Missing raw body for signature verification' });
+        reply.code(400).send({ error: 'Missing raw body for signature verification' });
         return;
       }
 
@@ -268,10 +245,7 @@ export class SlackController {
     const mySignature = `v0=${hmac.digest('hex')}`;
 
     // Compare signatures using timing-safe comparison
-    return crypto.timingSafeEqual(
-      Buffer.from(mySignature),
-      Buffer.from(signature),
-    );
+    return crypto.timingSafeEqual(Buffer.from(mySignature), Buffer.from(signature));
   }
 
   // ==================== Admin API Routes Start ====================
@@ -283,8 +257,7 @@ export class SlackController {
   @Get('workspaces')
   @ApiOperation({
     summary: 'Get all installed Slack workspaces',
-    description:
-      'Returns a list of all Slack workspaces where the app is installed',
+    description: 'Returns a list of all Slack workspaces where the app is installed',
   })
   @ApiResponse({
     status: 200,
@@ -322,8 +295,7 @@ export class SlackController {
   })
   @ApiParam({
     name: 'identifier',
-    description:
-      'Workspace ID (UUID) or slug. The endpoint automatically detects the type.',
+    description: 'Workspace ID (UUID) or slug. The endpoint automatically detects the type.',
     example: '550e8400-e29b-41d4-a716-446655440000',
     type: String,
   })
@@ -347,8 +319,7 @@ export class SlackController {
     @Res() reply: FastifyReply,
   ): Promise<void> {
     try {
-      const workspace =
-        await this.slackService.getWorkspaceByInternalIdOrSlug(identifier);
+      const workspace = await this.slackService.getWorkspaceByInternalIdOrSlug(identifier);
       reply.code(200).send(workspace);
     } catch (error: unknown) {
       if (error instanceof NotFoundException) {
@@ -470,8 +441,7 @@ export class SlackController {
     @Res() reply: FastifyReply,
   ): Promise<void> {
     try {
-      const channels =
-        await this.slackService.getChannelsForWorkspace(workspaceId);
+      const channels = await this.slackService.getChannelsForWorkspace(workspaceId);
       reply.code(200).send(channels);
     } catch (error: unknown) {
       if (error instanceof NotFoundException) {

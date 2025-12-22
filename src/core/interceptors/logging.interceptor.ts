@@ -1,10 +1,4 @@
-import {
-  CallHandler,
-  ExecutionContext,
-  Injectable,
-  Logger,
-  NestInterceptor,
-} from '@nestjs/common';
+import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { catchError, tap } from 'rxjs/operators';
 
@@ -13,12 +7,8 @@ export class LoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger('HTTP_REQUEST');
   intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
     // Extract request and response objects
-    const req = context
-      .switchToHttp()
-      .getRequest<import('fastify').FastifyRequest>();
-    const res = context
-      .switchToHttp()
-      .getResponse<import('fastify').FastifyReply>();
+    const req = context.switchToHttp().getRequest<import('fastify').FastifyRequest>();
+    const res = context.switchToHttp().getResponse<import('fastify').FastifyReply>();
 
     // Construct log message
     const logMessage =

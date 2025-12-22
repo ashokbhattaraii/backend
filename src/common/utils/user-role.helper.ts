@@ -14,11 +14,7 @@ export class UserRoleHelper {
   /**
    * Check if user has a specific role in a particular organization
    */
-  static hasOrgRoleInOrg(
-    user: EnhancedUser,
-    orgId: string,
-    role: string,
-  ): boolean {
+  static hasOrgRoleInOrg(user: EnhancedUser, orgId: string, role: string): boolean {
     return user.organizationRoles.some(
       (orgRole) => orgRole.orgId === orgId && orgRole.role === role,
     );
@@ -54,13 +50,8 @@ export class UserRoleHelper {
   /**
    * Check if user has any role in a particular workspace
    */
-  static hasAnyRoleInWorkspace(
-    user: EnhancedUser,
-    workspaceId: string,
-  ): boolean {
-    return user.workspaceRoles.some(
-      (wsRole) => wsRole.workspaceId === workspaceId,
-    );
+  static hasAnyRoleInWorkspace(user: EnhancedUser, workspaceId: string): boolean {
+    return user.workspaceRoles.some((wsRole) => wsRole.workspaceId === workspaceId);
   }
 
   /**
@@ -91,22 +82,15 @@ export class UserRoleHelper {
    * Get user's role in specific organization
    */
   static getUserRoleInOrg(user: EnhancedUser, orgId: string): string | null {
-    const orgRole = user.organizationRoles.find(
-      (orgRole) => orgRole.orgId === orgId,
-    );
+    const orgRole = user.organizationRoles.find((orgRole) => orgRole.orgId === orgId);
     return orgRole ? orgRole.role : null;
   }
 
   /**
    * Get user's role in specific workspace
    */
-  static getUserRoleInWorkspace(
-    user: EnhancedUser,
-    workspaceId: string,
-  ): string | null {
-    const wsRole = user.workspaceRoles.find(
-      (wsRole) => wsRole.workspaceId === workspaceId,
-    );
+  static getUserRoleInWorkspace(user: EnhancedUser, workspaceId: string): string | null {
+    const wsRole = user.workspaceRoles.find((wsRole) => wsRole.workspaceId === workspaceId);
     return wsRole ? wsRole.role : null;
   }
 }

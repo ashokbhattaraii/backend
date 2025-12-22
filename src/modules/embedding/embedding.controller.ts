@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Post,
-  Body,
-  Req,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Post, Body, Req, HttpException, HttpStatus } from '@nestjs/common';
 import { EmbeddingService } from './embedding.service';
 import { DocumentService } from '@modules/document/document.service';
 import { EmbedPdfDto, UnembedDocumentDto } from './dto';
@@ -58,54 +51,31 @@ export class EmbeddingController {
     status: 503,
     description: 'Embedding service unavailable - Check Ollama service',
   })
-  async embedPdf(
-    @Req() req: { workspace?: { id?: string } },
-    @Body() body: EmbedPdfDto,
-  ) {
+  async embedPdf(@Req() req: { workspace?: { id?: string } }, @Body() body: EmbedPdfDto) {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
-      throw new HttpException(
-        'Organization not found in request.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
     }
 
     try {
-      const document = await this.documentService.getDocumentById(
-        body.documentId,
-        workspaceId,
-      );
+      const document = await this.documentService.getDocumentById(body.documentId, workspaceId);
 
       if (!document || !document.url) {
-        throw new HttpException(
-          'Document not found or missing file path.',
-          HttpStatus.NOT_FOUND,
-        );
+        throw new HttpException('Document not found or missing file path.', HttpStatus.NOT_FOUND);
       }
 
       const { url } = document;
       if (typeof url !== 'string') {
-        throw new HttpException(
-          'Document URL is invalid.',
-          HttpStatus.BAD_REQUEST,
-        );
+        throw new HttpException('Document URL is invalid.', HttpStatus.BAD_REQUEST);
       }
 
       const meta = {
         fileName: document.fileName,
       };
 
-      await this.embeddingService.embedPdfAndStore(
-        workspaceId,
-        url,
-        body.documentId,
-        meta,
-      );
+      await this.embeddingService.embedPdfAndStore(workspaceId, url, body.documentId, meta);
 
-      await this.documentService.updateDocumentStatus(
-        body.documentId,
-        DocumentStatus.PROCESSED,
-      );
+      await this.documentService.updateDocumentStatus(body.documentId, DocumentStatus.PROCESSED);
 
       return {
         status: 'completed',
@@ -162,34 +132,22 @@ export class EmbeddingController {
   ) {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
-      throw new HttpException(
-        'Organization not found in request.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
     }
 
     try {
       // Check if document exists
-      const document = await this.documentService.getDocumentById(
-        body.documentId,
-        workspaceId,
-      );
+      const document = await this.documentService.getDocumentById(body.documentId, workspaceId);
 
       if (!document) {
         throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
       }
 
       // Remove embeddings from Qdrant
-      await this.embeddingService.removeDocumentEmbeddings(
-        workspaceId,
-        body.documentId,
-      );
+      await this.embeddingService.removeDocumentEmbeddings(workspaceId, body.documentId);
 
       // Update document status to PENDING
-      await this.documentService.updateDocumentStatus(
-        body.documentId,
-        DocumentStatus.PENDING,
-      );
+      await this.documentService.updateDocumentStatus(body.documentId, DocumentStatus.PENDING);
 
       return {
         status: 'completed',

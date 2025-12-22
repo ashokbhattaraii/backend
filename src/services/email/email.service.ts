@@ -55,16 +55,12 @@ export class EmailService {
       );
       return true;
     } catch (error) {
-      this.logger.error(
-        `Failed to send invitation email to ${data.email}:`,
-        error,
-      );
+      this.logger.error(`Failed to send invitation email to ${data.email}:`, error);
       return false;
     }
   }
   private getInvitationEmailTemplate(data: InvitationEmailData): EmailTemplate {
-    const frontendUrl =
-      this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
+    const frontendUrl = this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
     const invitationUrl = `${frontendUrl}/accept-invitation?token=${data.token}`;
     const workspaceText = data.workspaceName
       ? ` to join the "${data.workspaceName}" workspace`
@@ -77,10 +73,7 @@ export class EmailService {
       invitationUrl,
       message: data.message || '',
       email: data.email,
-      companyName: this.configService.get<string>(
-        'EMAIL_FROM_NAME',
-        'Your Company',
-      ),
+      companyName: this.configService.get<string>('EMAIL_FROM_NAME', 'Your Company'),
       expiresAt: new Date(data.expiresAt).toLocaleDateString(),
       year: new Date().getFullYear().toString(),
     });
@@ -96,9 +89,7 @@ export class EmailService {
     ${data.message ? `\n\nPersonal message: "${data.message}"` : ''}
      To accept your invitation, visit the following link:
      ${invitationUrl}
-    Important: This invitation will expire on ${new Date(
-      data.expiresAt,
-    ).toLocaleDateString()}.
+    Important: This invitation will expire on ${new Date(data.expiresAt).toLocaleDateString()}.
       
       If you have any questions, please contact ${
         data.inviterName
