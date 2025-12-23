@@ -1,6 +1,5 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
-
 import { removeOrgUploadDir } from '@common/utils/upload-path.util';
 import { UserRole } from '@prisma-client';
 import { UpdateOrganizationDto } from './dto';
