@@ -69,10 +69,6 @@ export class SlackController {
         return;
       }
 
-      console.log(
-        `Generated Slack OAuth URL: ${installUrl}${query.workspaceId ? ` (workspace: ${query.workspaceId})` : ''}`,
-      );
-
       // Return JSON response for frontend to handle redirect (avoids CORS issues)
       reply.code(200).send({
         installUrl: installUrl,
@@ -206,15 +202,14 @@ export class SlackController {
       }
     }
 
-    // Process the event
-    try {
-      await this.slackService.processEvent(body);
-      reply.code(200).send({ ok: true });
-    } catch (error: unknown) {
+    // CRITICAL: Respond to Slack immediately (within 3 seconds) or it will retry
+    reply.code(200).send({ ok: true });
+
+    this.slackService.processEvent(body).catch((error: unknown) => {
       const err = error as Error;
-      console.error('Error processing event:', error);
-      reply.code(500).send({ error: err.message || 'Unknown error' });
-    }
+      console.error('Error processing event asynchronously:', err.message);
+      // Log error but don't fail - we've already responded to Slack
+    });
   }
 
   /**
