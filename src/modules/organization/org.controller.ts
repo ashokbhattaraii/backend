@@ -44,7 +44,7 @@ export class OrgController {
     @Body() dto: CreateOrganizationDto,
     @Req() req: { user: { id: string } },
   ) {
-    return this.orgService.createOrganization(dto.name, '', req.user.id, dto.sector);
+    return this.orgService.createOrganization(dto.name, req.user.id, dto.sector);
   }
 
   @Get()

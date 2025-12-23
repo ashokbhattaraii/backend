@@ -6,13 +6,22 @@ import { UpdateOrganizationDto } from './dto';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
 import { cleanupEmptyDirectory } from '@common/utils/multipart-upload.util';
-import { pendingInvitationItems, primaryOrg, UserOrganizationStatus } from './org.interface';
+import {
+  MemberOrganization,
+  Organization,
+  OwnedOrganization,
+  pendingInvitationItems,
+  primaryOrg,
+  UserOrganizationStatus,
+  UserRedirectionResult,
+  Workspace,
+} from './org.interface';
 
 @Injectable()
 export class OrgService {
   constructor(private prisma: PrismaService) {}
 
-  async createOrganization(name: string, tenantId: string, ownerId: string, sector: string) {
+  async createOrganization(name: string, ownerId: string, sector: string): Promise<Organization> {
     const baseSlug = name
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '-')
@@ -92,7 +101,7 @@ export class OrgService {
     };
   }
 
-  async getOrganizationById(ownerId: string, id: string) {
+  async getOrganizationById(ownerId: string, id: string): Promise<Organization> {
     const organization = await this.prisma.organization.findFirst({
       where: {
         id,
@@ -123,14 +132,16 @@ export class OrgService {
     return organization;
   }
 
-  async checkOwnership(ownerId: string, orgId: string) {
+  async checkOwnership(ownerId: string, orgId: string): Promise<boolean> {
     const organization = await this.prisma.organization.findFirst({
       where: { id: orgId, ownerId },
     });
     return !!organization;
   }
-
-  async listOrganizations(userId: string) {
+  async listOrganizations(userId: string): Promise<{
+    owned: OwnedOrganization[];
+    member: MemberOrganization[];
+  }> {
     const ownedOrgs = await this.prisma.organization.findMany({
       where: { ownerId: userId },
       select: {
@@ -169,7 +180,7 @@ export class OrgService {
     };
   }
 
-  async listOrganizationWorkspaces(userId: string, orgId: string) {
+  async listOrganizationWorkspaces(userId: string, orgId: string): Promise<Partial<Workspace>[]> {
     const membership = await this.prisma.userOrganizationRole.findFirst({
       where: { userId, orgId, isActive: true },
     });
@@ -196,7 +207,7 @@ export class OrgService {
     });
   }
 
-  async ensureOrgAdminAccess(orgId: string, userId: string) {
+  async ensureOrgAdminAccess(orgId: string, userId: string): Promise<Organization> {
     const organization = await this.prisma.organization.findUnique({
       where: { id: orgId },
     });
@@ -224,7 +235,11 @@ export class OrgService {
     return organization;
   }
 
-  async updateOrganization(orgId: string, dto: UpdateOrganizationDto, userId: string) {
+  async updateOrganization(
+    orgId: string,
+    dto: UpdateOrganizationDto,
+    userId: string,
+  ): Promise<Organization> {
     const organization = await this.prisma.organization.findUnique({
       where: { id: orgId },
     });
@@ -270,7 +285,7 @@ export class OrgService {
     return updated;
   }
 
-  async deleteOrganization(orgId: string, userId: string) {
+  async deleteOrganization(orgId: string, userId: string): Promise<{ message: string }> {
     const organization = await this.prisma.organization.findFirst({
       where: { id: orgId, ownerId: userId },
     });
@@ -289,7 +304,7 @@ export class OrgService {
   }
 
   // Remove organization's logo file from disk (if stored under uploads) and clear DB field
-  async removeOrganizationLogo(orgId: string) {
+  async removeOrganizationLogo(orgId: string): Promise<Organization> {
     const organization = await this.prisma.organization.findUnique({
       where: { id: orgId },
     });
@@ -342,7 +357,7 @@ export class OrgService {
    * Get user redirection logic based on their organization and workspace status
    * Implements the redirection logic from PRD section 7
    */
-  async getUserRedirectionLogic(userId: string, userEmail: string) {
+  async getUserRedirectionLogic(userId: string, userEmail: string): Promise<UserRedirectionResult> {
     // Check for pending invitations first
     const pendingInvitations = await this.prisma.invitation.findMany({
       where: {
