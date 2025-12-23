@@ -1,0 +1,131 @@
+import { applyDecorators } from '@nestjs/common';
+import { ApiBody, ApiConsumes, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { CreateOrganizationDto, UpdateOrganizationDto, UserRedirectionResponseDto } from './dto';
+
+export const ApiCreateOrganization = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Create a new organization',
+      description: 'Creates organization and assigns creator as ORG_ADMIN.',
+    }),
+    ApiBody({ type: CreateOrganizationDto }),
+    ApiResponse({
+      status: 201,
+      description: 'Organization created successfully.',
+    }),
+    ApiResponse({
+      status: 400,
+      description: 'Invalid organization data.',
+    }),
+  );
+
+export const ApiListOrganizations = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'List all organizations for current user',
+    }),
+    ApiResponse({ status: 200, description: 'User organizations.' }),
+    ApiResponse({
+      status: 404,
+      description: 'No organizations found for the user.',
+    }),
+  );
+
+export const ApiUploadOrgLogo = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Upload organization logo',
+      description: 'Uploads a logo image for the specified organization.',
+    }),
+    ApiConsumes('multipart/form-data'),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          file: {
+            type: 'string',
+            format: 'binary',
+            description: 'Image file to upload as organization logo.',
+          },
+        },
+      },
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Organization logo uploaded successfully.',
+    }),
+    ApiResponse({
+      status: 400,
+      description: 'Invalid image file upload.',
+    }),
+  );
+
+export const ApiRemoveOrgLogo = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Remove organization logo',
+      description: 'Removes the logo image for the specified organization.',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Organization logo removed successfully.',
+    }),
+  );
+
+export const ApiGetOrganization = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Get organization by ID',
+    }),
+    ApiResponse({ status: 200, description: 'Organization details.' }),
+    ApiResponse({
+      status: 404,
+      description: 'Organization not found.',
+    }),
+  );
+
+export const ApiListWorkspaces = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'List workspaces in organization',
+    }),
+    ApiResponse({ status: 200, description: 'Organization workspaces.' }),
+  );
+
+export const ApiUpdateOrganization = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Update organization details',
+    }),
+    ApiBody({ type: UpdateOrganizationDto }),
+    ApiResponse({ status: 200, description: 'Organization updated successfully.' }),
+    ApiResponse({
+      status: 400,
+      description: 'Invalid organization update data.',
+    }),
+  );
+
+export const ApiDeleteOrganization = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Delete organization',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Organization deleted successfully.',
+    }),
+  );
+
+export const ApiGetRedirectionLogic = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Get user redirection logic and state',
+      description:
+        'Determines where to redirect the user based on their organization status, role, and provides organization/workspace data.',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'User redirection information with organization and workspace details.',
+      type: UserRedirectionResponseDto,
+    }),
+  );

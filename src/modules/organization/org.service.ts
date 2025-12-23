@@ -1,78 +1,12 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
-
 import { removeOrgUploadDir } from '@common/utils/upload-path.util';
 import { UserRole } from '@prisma-client';
 import { UpdateOrganizationDto } from './dto';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
 import { cleanupEmptyDirectory } from '@common/utils/multipart-upload.util';
-
-export interface OrganizationMembership {
-  id: string;
-  name: string;
-  slug: string;
-  sector: string | null;
-  url: string | null;
-  role: string;
-  joinedAt: Date;
-}
-
-export interface UserOrganizationStatus {
-  hasOrganization: boolean;
-  redirectTo: string;
-  message?: string;
-  organizations?: {
-    owned: Array<{ id: string; name: string; slug: string }>;
-    member: OrganizationMembership[];
-  };
-}
-
-export interface OnboardingStep {
-  action: string;
-  title: string;
-  description: string;
-  priority: string;
-}
-
-export interface PendingInvitation {
-  id: string;
-  email: string;
-  status: string;
-  expiresAt: Date;
-  workspace?: {
-    name: string;
-    slug: string;
-  } | null;
-  organization?: {
-    name: string;
-    slug: string;
-  } | null;
-}
-
-type pendingInvitationItems = {
-  id: string;
-  email: string;
-  role: string;
-  token: string;
-  expiresAt: Date;
-  invitedBy: string;
-  organization: { id: string; name: string; slug: string } | null;
-  workspace: { id: string; name: string; slug: string } | null;
-};
-
-type primaryOrg = {
-  id: string;
-  name: string;
-  slug: string;
-  sector: string | null;
-  url: string | null;
-  role: string;
-  isOwner: boolean;
-  joinedAt: Date;
-  workspacesCount: number;
-  membersCount: number;
-};
+import { pendingInvitationItems, primaryOrg, UserOrganizationStatus } from './org.interface';
 
 @Injectable()
 export class OrgService {
@@ -579,7 +513,7 @@ export class OrgService {
         slug: org.slug,
         sector: org.sector,
         url: org.url,
-        role: 'ORG_ADMIN' as const,
+        role: 'ORG_ADMIN',
         isOwner: true,
         joinedAt: org.createdAt,
       })),
