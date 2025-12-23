@@ -513,7 +513,7 @@ export class OrgService {
         slug: org.slug,
         sector: org.sector,
         url: org.url,
-        role: 'ORG_ADMIN' as const,
+        role: 'ORG_ADMIN',
         isOwner: true,
         joinedAt: org.createdAt,
       })),
