@@ -90,16 +90,10 @@ export class AdminDocumentController {
       throw new HttpException('File is required.', HttpStatus.BAD_REQUEST);
     }
     if (mpFile.mimetype !== 'application/pdf') {
-      throw new HttpException(
-        'Only PDF files are allowed!',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Only PDF files are allowed!', HttpStatus.BAD_REQUEST);
     }
     if (mpFile.file.truncated) {
-      throw new HttpException(
-        'File too large. Max 10MB.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('File too large. Max 10MB.', HttpStatus.BAD_REQUEST);
     }
     // Sanitize and slugify filename
     const originalName = mpFile.filename || mpFile.fieldname || 'file';
@@ -139,11 +133,7 @@ export class AdminDocumentController {
       mpFile.file.on('error', reject);
     });
     // Store document record
-    const doc = await this.documentService.createDocument(
-      originalName,
-      filePath,
-      industry,
-    );
+    const doc = await this.documentService.createDocument(originalName, filePath, industry);
     return {
       message: 'File uploaded successfully',
       filename: originalName,
@@ -162,8 +152,7 @@ export class AdminDocumentController {
         driveFileId: { type: 'string', example: '1A2B3C4D5E6F7G8H9I0J' },
         url: {
           type: 'string',
-          example:
-            'https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/view?usp=sharing',
+          example: 'https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/view?usp=sharing',
         },
         industry: { type: 'string', example: 'dentistry' },
       },
@@ -174,34 +163,20 @@ export class AdminDocumentController {
     description: 'Google Drive document registered.',
     type: UploadResponseDto,
   })
-  async uploadDriveFile(
-    @Req() req: { body: any; workspace?: { id?: string } },
-  ) {
+  async uploadDriveFile(@Req() req: { body: any; workspace?: { id?: string } }) {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
-      throw new HttpException(
-        'Organization not found in request.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
     }
     const { fileName, driveFileId, url } = req.body;
     if (!fileName || !driveFileId || !url) {
-      throw new HttpException(
-        'Missing required fields.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Missing required fields.', HttpStatus.BAD_REQUEST);
     }
     // Accept industry from request body or x-industry header (optional)
-    const providedIndustry =
-      req.body?.industry || (req as any).headers?.['x-industry'];
+    const providedIndustry = req.body?.industry || (req as any).headers?.['x-industry'];
     const rawindustry = providedIndustry || 'misc';
     const industry = slugify(rawindustry, { lower: true, strict: true });
-    const doc = await this.documentService.createDocument(
-      fileName,
-      url,
-      industry,
-      driveFileId,
-    );
+    const doc = await this.documentService.createDocument(fileName, url, industry, driveFileId);
     return {
       message: 'Google Drive document registered.',
       filename: fileName,
@@ -235,10 +210,7 @@ export class AdminDocumentController {
     },
   })
   @ApiResponse({ status: 404, description: 'Document not found.' })
-  async deleteDocument(
-    @Param('id') id: string,
-    @Req() req: { workspace?: { id?: string } },
-  ) {
+  async deleteDocument(@Param('id') id: string, @Req() req: { workspace?: { id?: string } }) {
     // Find the document
     const doc = await this.documentService.getDocumentById(id);
     if (!doc) {

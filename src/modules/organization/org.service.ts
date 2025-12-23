@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  ForbiddenException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
 
 import { removeOrgUploadDir } from '@common/utils/upload-path.util';
@@ -21,12 +17,7 @@ import {
 export class OrgService {
   constructor(private prisma: PrismaService) {}
 
-  async createOrganization(
-    name: string,
-    tenantId: string,
-    ownerId: string,
-    sector: string,
-  ) {
+  async createOrganization(name: string, tenantId: string, ownerId: string, sector: string) {
     const baseSlug = name
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '-')
@@ -53,32 +44,28 @@ export class OrgService {
     return organization;
   }
 
-  async checkUserOrganizationStatus(
-    userId: string,
-  ): Promise<UserOrganizationStatus> {
+  async checkUserOrganizationStatus(userId: string): Promise<UserOrganizationStatus> {
     const ownedOrganizations = await this.prisma.organization.findMany({
       where: { ownerId: userId },
       select: { id: true, name: true, slug: true },
     });
 
-    const organizationMemberships =
-      await this.prisma.userOrganizationRole.findMany({
-        where: { userId, isActive: true },
-        include: {
-          organization: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              sector: true,
-              url: true,
-            },
+    const organizationMemberships = await this.prisma.userOrganizationRole.findMany({
+      where: { userId, isActive: true },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            sector: true,
+            url: true,
           },
         },
-      });
+      },
+    });
 
-    const hasOrganizations =
-      ownedOrganizations.length > 0 || organizationMemberships.length > 0;
+    const hasOrganizations = ownedOrganizations.length > 0 || organizationMemberships.length > 0;
 
     if (!hasOrganizations) {
       return {
@@ -236,19 +223,13 @@ export class OrgService {
     });
 
     if (!membership) {
-      throw new ForbiddenException(
-        'Only organization admins can perform this action',
-      );
+      throw new ForbiddenException('Only organization admins can perform this action');
     }
 
     return organization;
   }
 
-  async updateOrganization(
-    orgId: string,
-    dto: UpdateOrganizationDto,
-    userId: string,
-  ) {
+  async updateOrganization(orgId: string, dto: UpdateOrganizationDto, userId: string) {
     const organization = await this.prisma.organization.findUnique({
       where: { id: orgId },
     });
@@ -300,9 +281,7 @@ export class OrgService {
     });
 
     if (!organization) {
-      throw new ForbiddenException(
-        'Only organization owners can delete organizations',
-      );
+      throw new ForbiddenException('Only organization owners can delete organizations');
     }
 
     await removeOrgUploadDir(orgId).catch(() => undefined);
@@ -418,28 +397,27 @@ export class OrgService {
       },
     });
 
-    const organizationMemberships =
-      await this.prisma.userOrganizationRole.findMany({
-        where: { userId, isActive: true },
-        include: {
-          organization: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              sector: true,
-              url: true,
-              _count: {
-                select: {
-                  workspaces: true,
-                  userOrganizationRoles: { where: { isActive: true } },
-                },
+    const organizationMemberships = await this.prisma.userOrganizationRole.findMany({
+      where: { userId, isActive: true },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            sector: true,
+            url: true,
+            _count: {
+              select: {
+                workspaces: true,
+                userOrganizationRoles: { where: { isActive: true } },
               },
             },
           },
         },
-        orderBy: { joinedAt: 'desc' },
-      });
+      },
+      orderBy: { joinedAt: 'desc' },
+    });
 
     // Get user's workspaces
     const userWorkspaces = await this.prisma.userWorkspaceRole.findMany({
@@ -464,8 +442,7 @@ export class OrgService {
 
     const hasOwnedOrganizations = ownedOrganizations.length > 0;
     const hasMembershipOrganizations = organizationMemberships.length > 0;
-    const hasAnyOrganization =
-      hasOwnedOrganizations || hasMembershipOrganizations;
+    const hasAnyOrganization = hasOwnedOrganizations || hasMembershipOrganizations;
 
     // Determine user state and redirect logic
     if (!hasAnyOrganization && pendingInvitations.length === 0) {
@@ -547,9 +524,7 @@ export class OrgService {
       })),
       ...organizationMemberships
         .filter(
-          (membership) =>
-            membership.organization &&
-            !ownedOrgIds.has(membership.organization.id),
+          (membership) => membership.organization && !ownedOrgIds.has(membership.organization.id),
         )
         .map((membership) => ({
           id: membership.organization!.id,

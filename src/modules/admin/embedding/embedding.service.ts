@@ -19,10 +19,8 @@ export class AdminEmbeddingService {
     apiKey: process.env.QDRANT_API_KEY,
     checkCompatibility: false,
   });
-  private readonly ollamaUrl =
-    process.env.OLLAMA_URL || 'http://localhost:11434';
-  private readonly defaultEmbeddingModel =
-    process.env.EMBEDDING_MODEL || 'nomic-embed-text:latest';
+  private readonly ollamaUrl = process.env.OLLAMA_URL || 'http://localhost:11434';
+  private readonly defaultEmbeddingModel = process.env.EMBEDDING_MODEL || 'nomic-embed-text:latest';
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -52,8 +50,7 @@ export class AdminEmbeddingService {
       try {
         dataBuffer = fs.readFileSync(filePath);
       } catch (fileError: any) {
-        const errorMessage =
-          fileError instanceof Error ? fileError.message : 'Unknown file error';
+        const errorMessage = fileError instanceof Error ? fileError.message : 'Unknown file error';
         const error = new HttpException(
           `Failed to read PDF file: ${errorMessage}`,
           HttpStatus.INTERNAL_SERVER_ERROR,
@@ -62,18 +59,12 @@ export class AdminEmbeddingService {
         throw error;
       }
 
-      const pdfParseFn = pdfParse as unknown as (
-        input: Buffer,
-      ) => Promise<{ text: string }>;
+      const pdfParseFn = pdfParse as unknown as (input: Buffer) => Promise<{ text: string }>;
 
       let pdfData: { text: string };
       try {
         pdfData = await pdfParseFn(dataBuffer);
-        if (
-          !pdfData ||
-          typeof pdfData.text !== 'string' ||
-          !pdfData.text.trim()
-        ) {
+        if (!pdfData || typeof pdfData.text !== 'string' || !pdfData.text.trim()) {
           const error = new HttpException(
             'PDF appears to be empty or contains no extractable text',
             HttpStatus.BAD_REQUEST,
@@ -83,9 +74,7 @@ export class AdminEmbeddingService {
         }
       } catch (parseError: any) {
         const errorMessage =
-          parseError instanceof Error
-            ? parseError.message
-            : 'Unknown parsing error';
+          parseError instanceof Error ? parseError.message : 'Unknown parsing error';
         const error = new HttpException(
           `Failed to parse PDF: ${errorMessage}`,
           HttpStatus.BAD_REQUEST,
@@ -117,20 +106,20 @@ export class AdminEmbeddingService {
           this.logger.debug(`Processing chunk ${i + 1}/${chunks.length}`);
 
           try {
-            const response: AxiosResponse<OllamaEmbeddingResponse> =
-              await axios.post(`${this.ollamaUrl}/api/embeddings`, {
+            const response: AxiosResponse<OllamaEmbeddingResponse> = await axios.post(
+              `${this.ollamaUrl}/api/embeddings`,
+              {
                 model: embeddingModel,
                 prompt: chunk,
-              });
+              },
+            );
 
             if (!response.data || !Array.isArray(response.data.embedding)) {
               const error = new HttpException(
                 `Invalid embedding response for chunk ${i + 1}`,
                 HttpStatus.INTERNAL_SERVER_ERROR,
               );
-              this.logger.error(
-                `No embedding returned from Ollama for chunk ${i + 1}`,
-              );
+              this.logger.error(`No embedding returned from Ollama for chunk ${i + 1}`);
               throw error;
             }
 
@@ -151,8 +140,7 @@ export class AdminEmbeddingService {
         if (error instanceof HttpException) {
           throw error;
         }
-        const errorMessage =
-          error instanceof Error ? error.message : 'Unknown error';
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         const httpError = new HttpException(
           `Failed to generate embeddings: ${errorMessage}`,
           HttpStatus.INTERNAL_SERVER_ERROR,
@@ -168,9 +156,7 @@ export class AdminEmbeddingService {
         // Generate unique numeric IDs using hash to avoid collisions
         const points = embeddings.map((vector: number[], idx: number) => {
           // Create hash from documentId + index and convert to positive integer
-          const hash = createHash('sha256')
-            .update(`${documentId}-${idx}`)
-            .digest('hex');
+          const hash = createHash('sha256').update(`${documentId}-${idx}`).digest('hex');
           // Use first 12 hex chars to stay within JS safe integer range (2^53-1)
           const uniqueId = parseInt(hash.substring(0, 12), 16);
 
@@ -186,16 +172,12 @@ export class AdminEmbeddingService {
         // Derive collection name from provided meta.industry or file path (uploads/<industry>/...)
         const collectionName = industry;
         const { collections } = await this.qdrant.getCollections();
-        const isCollectionPresent = collections.some(
-          (c) => c.name === collectionName,
-        );
+        const isCollectionPresent = collections.some((c) => c.name === collectionName);
 
         if (!isCollectionPresent) {
           // Use the actual embedding dimension from the first embedding
           const vectorSize = embeddings[0]?.length || 768;
-          this.logger.log(
-            `Creating collection ${collectionName} with vector size ${vectorSize}`,
-          );
+          this.logger.log(`Creating collection ${collectionName} with vector size ${vectorSize}`);
           await this.qdrant.createCollection(collectionName, {
             vectors: {
               size: vectorSize,
@@ -210,9 +192,7 @@ export class AdminEmbeddingService {
         );
       } catch (qdrantError: any) {
         const errorMessage =
-          qdrantError instanceof Error
-            ? qdrantError.message
-            : 'Unknown vector DB error';
+          qdrantError instanceof Error ? qdrantError.message : 'Unknown vector DB error';
         const error = new HttpException(
           `Failed to store embeddings in vector database: ${errorMessage}`,
           HttpStatus.INTERNAL_SERVER_ERROR,
@@ -221,12 +201,8 @@ export class AdminEmbeddingService {
         throw error;
       }
     } catch (error: any) {
-      const errorMessage =
-        error instanceof Error ? error.message : 'Unknown error';
-      this.logger.error(
-        `Embedding process failed for document ${documentId}:`,
-        errorMessage,
-      );
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`Embedding process failed for document ${documentId}:`, errorMessage);
 
       // If it's already an HttpException, just re-throw it
       if (error instanceof HttpException) {
@@ -246,10 +222,7 @@ export class AdminEmbeddingService {
    * @param industry Industry
    * @param documentId Document ID to remove embeddings for
    */
-  async removeDocumentEmbeddings(
-    industry: string,
-    documentId: string,
-  ): Promise<void> {
+  async removeDocumentEmbeddings(industry: string, documentId: string): Promise<void> {
     try {
       const collectionName = industry;
       this.logger.log(
@@ -291,17 +264,12 @@ export class AdminEmbeddingService {
       );
     } catch (qdrantError: any) {
       const errorMessage =
-        qdrantError instanceof Error
-          ? qdrantError.message
-          : 'Unknown vector DB error';
+        qdrantError instanceof Error ? qdrantError.message : 'Unknown vector DB error';
       const error = new HttpException(
         `Failed to remove embeddings from vector database: ${errorMessage}`,
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
-      this.logger.error(
-        `Qdrant removal error for document ${documentId}:`,
-        errorMessage,
-      );
+      this.logger.error(`Qdrant removal error for document ${documentId}:`, errorMessage);
       throw error;
     }
   }

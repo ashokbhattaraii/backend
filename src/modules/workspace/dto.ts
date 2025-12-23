@@ -59,8 +59,7 @@ export class UpdateWorkspaceDto {
 
   @ApiProperty({
     example: 'A workspace for our team collaboration.',
-    description:
-      'An optional longer description explaining the workspace purpose.',
+    description: 'An optional longer description explaining the workspace purpose.',
     required: false,
   })
   @IsString()
@@ -69,8 +68,7 @@ export class UpdateWorkspaceDto {
 
   @ApiProperty({
     example: 'Banking',
-    description:
-      'The sector or industry category for the workspace (optional).',
+    description: 'The sector or industry category for the workspace (optional).',
     required: false,
   })
   @IsString()
@@ -139,8 +137,7 @@ export class UpdateWorkspaceSettingsDto {
   @IsNotEmpty()
   @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
   @IsIn(OPENAI_EMBEDDING_MODELS, {
-    message:
-      'This model is not supported. Please select a valid embedding model.',
+    message: 'This model is not supported. Please select a valid embedding model.',
   })
   embeddingModel: string;
 
@@ -152,8 +149,7 @@ export class UpdateWorkspaceSettingsDto {
   @IsNotEmpty()
   @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
   @IsIn(OPENAI_CHAT_MODELS, {
-    message:
-      'This chat model is not supported. Please select a valid chat model.',
+    message: 'This chat model is not supported. Please select a valid chat model.',
   })
   llmModel: string;
 

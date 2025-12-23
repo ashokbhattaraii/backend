@@ -11,17 +11,11 @@ export function getOrgImagesDirPath(orgId: string): string {
   return join(UPLOADS_ROOT, orgId, 'images');
 }
 
-export function getWorkspaceImagesDirPath(
-  orgId: string,
-  workspaceId: string,
-): string {
+export function getWorkspaceImagesDirPath(orgId: string, workspaceId: string): string {
   return join(UPLOADS_ROOT, orgId, 'workspaces', workspaceId, 'images');
 }
 
-export function getWorkspaceFilesDirPath(
-  orgId: string,
-  workspaceId: string,
-): string {
+export function getWorkspaceFilesDirPath(orgId: string, workspaceId: string): string {
   return join(UPLOADS_ROOT, orgId, 'workspaces', workspaceId, 'files');
 }
 
@@ -29,10 +23,7 @@ export function getOrgRootDirPath(orgId: string): string {
   return join(UPLOADS_ROOT, orgId);
 }
 
-export function getWorkspaceRootDirPath(
-  orgId: string,
-  workspaceId: string,
-): string {
+export function getWorkspaceRootDirPath(orgId: string, workspaceId: string): string {
   return join(UPLOADS_ROOT, orgId, 'workspaces', workspaceId);
 }
 
@@ -41,10 +32,7 @@ export function ensureOrgUploadDir(orgId: string): Promise<string> {
   return Promise.resolve(getOrgImagesDirPath(orgId));
 }
 
-export function ensureWorkspaceUploadDir(
-  orgId: string,
-  workspaceId: string,
-): Promise<string> {
+export function ensureWorkspaceUploadDir(orgId: string, workspaceId: string): Promise<string> {
   return Promise.resolve(getWorkspaceImagesDirPath(orgId, workspaceId));
 }
 
@@ -53,10 +41,7 @@ export async function removeOrgUploadDir(orgId: string): Promise<void> {
   await removeUploadDir(orgDirPath);
 }
 
-export async function removeWorkspaceUploadDir(
-  orgId: string,
-  workspaceId: string,
-): Promise<void> {
+export async function removeWorkspaceUploadDir(orgId: string, workspaceId: string): Promise<void> {
   const workspaceDirPath = getWorkspaceRootDirPath(orgId, workspaceId);
   await removeUploadDir(workspaceDirPath);
 }

@@ -1,10 +1,16 @@
-import {
-  Injectable,
-  NestMiddleware,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, NestMiddleware, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { FastifyRequest, FastifyReply } from 'fastify';
 import { PrismaService } from '@prisma/prisma.service';
+
+interface RequestWithUser extends FastifyRequest {
+  user?: {
+    email: string;
+    isAllowlisted: boolean;
+    effectiveOrgId: string;
+  };
+}
+
 @Injectable()
 export class AdminMiddleware implements NestMiddleware {
   constructor(
@@ -12,21 +18,17 @@ export class AdminMiddleware implements NestMiddleware {
     private jwtService: JwtService,
   ) {}
 
-  async use(req: any, res: any, next: () => void) {
+  async use(req: RequestWithUser, res: FastifyReply, next: () => void) {
     const url = req.url || req.raw?.url || '';
 
     // Only run for admin routes
-    if (
-      !url.startsWith('/api/v1/admin') &&
-      !url.startsWith('/api/v1/embeddings/admin')
-    ) {
+    if (!url.startsWith('/api/v1/admin') && !url.startsWith('/api/v1/embeddings/admin')) {
       return next();
     }
 
     try {
       const token = req.headers['access_token'] as string;
-      if (!token)
-        throw new UnauthorizedException('Missing access_token header');
+      if (!token) throw new UnauthorizedException('Missing access_token header');
 
       // Decode base64 token
       const baseToken = token.replace('base64-', '');

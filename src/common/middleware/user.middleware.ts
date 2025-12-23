@@ -1,11 +1,16 @@
-import {
-  Injectable,
-  NestMiddleware,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, NestMiddleware, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '@prisma/prisma.service';
 import { EnhancedUser } from '@common/types/user.types';
+
+import { FastifyRequest, FastifyReply } from 'fastify';
+
+interface CustomUserRequest extends FastifyRequest {
+  user?: EnhancedUser;
+  workspace?: {
+    id: string;
+  };
+}
 
 @Injectable()
 export class UserMiddleware implements NestMiddleware {
@@ -14,7 +19,7 @@ export class UserMiddleware implements NestMiddleware {
     private prisma: PrismaService,
   ) {}
 
-  async use(req: any, res: any, next: () => void) {
+  async use(req: CustomUserRequest, res: FastifyReply, next: () => void) {
     // Skip user check for auth and docs routes
     const SKIP_PATHS = [
       '/api/docs',
@@ -31,7 +36,7 @@ export class UserMiddleware implements NestMiddleware {
     if (SKIP_PATHS.some((path) => url.startsWith(path))) {
       return next();
     }
-    const token = req.headers['access_token'];
+    const token = req.headers['access_token'] as string;
     const workspaceSlug = req.headers['x-tenant-id'] as string; // Now expecting workspace slug instead of ID
 
     if (!token) {
@@ -43,12 +48,9 @@ export class UserMiddleware implements NestMiddleware {
       const { access_token } = JSON.parse(tokenData) as {
         access_token: string;
       };
-      const payload = this.jwtService.verify<{ sub: string; email: string }>(
-        access_token,
-        {
-          secret: process.env.JWT_SECRET,
-        },
-      );
+      const payload = this.jwtService.verify<{ sub: string; email: string }>(access_token, {
+        secret: process.env.JWT_SECRET,
+      });
       // Query Supabase auth.users table using Prisma raw query
       const users = await this.prisma.$queryRaw<
         { id: string; email: string }[]
@@ -57,25 +59,23 @@ export class UserMiddleware implements NestMiddleware {
       if (!user) throw new UnauthorizedException('User not found in Supabase');
 
       // Get user's organization roles
-      const organizationRoles = await this.prisma.userOrganizationRole.findMany(
-        {
-          where: {
-            userId: user.id,
-            isActive: true,
-          },
-          select: {
-            orgId: true,
-            role: true,
-            organization: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-              },
+      const organizationRoles = await this.prisma.userOrganizationRole.findMany({
+        where: {
+          userId: user.id,
+          isActive: true,
+        },
+        select: {
+          orgId: true,
+          role: true,
+          organization: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
             },
           },
         },
-      );
+      });
       // Get user's workspace roles
       const workspaceRoles = await this.prisma.userWorkspaceRole.findMany({
         where: {
@@ -117,15 +117,13 @@ export class UserMiddleware implements NestMiddleware {
           (ws) => ws.workspace.slug === workspaceSlug,
         );
         if (!isUserAssocWorkspace)
-          throw new UnauthorizedException(
-            "User doesn't belong to the requested workspace",
-          );
+          throw new UnauthorizedException("User doesn't belong to the requested workspace");
 
         // Find the workspace ID from the slug for req.workspace
-        const userWorkspace = workspaceRoles.find(
-          (ws) => ws.workspace.slug === workspaceSlug,
-        );
-        req.workspace = { id: userWorkspace?.workspaceId };
+        const userWorkspace = workspaceRoles.find((ws) => ws.workspace.slug === workspaceSlug);
+        if (userWorkspace) {
+          req.workspace = { id: userWorkspace.workspaceId };
+        }
       }
       next();
     } catch (e: unknown) {

@@ -65,8 +65,7 @@ export class WorkspaceController {
   @Get('my-workspaces')
   @ApiOperation({
     summary: 'List all workspaces for current user',
-    description:
-      'Returns workspaces user has access to, used for dashboard navigation',
+    description: 'Returns workspaces user has access to, used for dashboard navigation',
   })
   @ApiResponse({
     status: 200,
@@ -98,9 +97,7 @@ export class WorkspaceController {
     @Req()
     req: {
       user: { id: string };
-      file: (
-        options?: FastifyMultipartOptions,
-      ) => Promise<FastifyMultipartFile | undefined>;
+      file: (options?: FastifyMultipartOptions) => Promise<FastifyMultipartFile | undefined>;
     },
   ) {
     const workspace = await this.workspaceService.ensureWorkspaceAdminAccess(
@@ -156,10 +153,7 @@ export class WorkspaceController {
     @Param('workspaceId') workspaceId: string,
     @Req() req: { user: { id: string } },
   ) {
-    await this.workspaceService.ensureWorkspaceAdminAccess(
-      workspaceId,
-      req.user.id,
-    );
+    await this.workspaceService.ensureWorkspaceAdminAccess(workspaceId, req.user.id);
     // Remove logo from DB and filesystem
     await this.workspaceService.removeWorkspaceImage(workspaceId);
     return { message: 'Workspace image removed successfully.' };
@@ -185,10 +179,7 @@ export class WorkspaceController {
   })
   async getWorkspaceSettings(@Headers('x-tenant-id') tenantId: string) {
     if (!tenantId) {
-      throw new HttpException(
-        'Workspace not found in request.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
     }
     return this.workspaceService.getWorkspaceSettings(tenantId);
   }
@@ -205,10 +196,7 @@ export class WorkspaceController {
   })
   @ApiResponse({ status: 201, description: 'Workspace created successfully.' })
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
-  createWorkspace(
-    @Body() dto: CreateWorkspaceDto,
-    @Req() req: { user: { id: string } },
-  ) {
+  createWorkspace(@Body() dto: CreateWorkspaceDto, @Req() req: { user: { id: string } }) {
     return this.workspaceService.createWorkspace(
       dto.name,
       dto.description || '',
@@ -268,10 +256,7 @@ export class WorkspaceController {
   ) {
     const workspaceId = req?.workspace?.id;
     if (!workspaceId) {
-      throw new HttpException(
-        'Workspace not found in request.',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
     }
     return this.workspaceService.addUser(workspaceId, req.user.id, dto);
   }
@@ -283,8 +268,7 @@ export class WorkspaceController {
   @Get(':workspaceId/members')
   @ApiOperation({
     summary: 'List workspace members',
-    description:
-      'Returns list of users in the workspace with role and joinedAt.',
+    description: 'Returns list of users in the workspace with role and joinedAt.',
   })
   @ApiResponse({
     status: 200,
@@ -310,15 +294,11 @@ export class WorkspaceController {
   @Patch(':workspaceId')
   @ApiOperation({
     summary: "Update the workspace under user's organization",
-    description:
-      'Updates workspace under organization where user is ORG_ADMIN or WORKSPACE_ADMIN',
+    description: 'Updates workspace under organization where user is ORG_ADMIN or WORKSPACE_ADMIN',
   })
   @ApiResponse({ status: 200, description: 'Workspace updated successfully.' })
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
-  updateWorkspace(
-    @Param('workspaceId') workspaceId: string,
-    @Body() dto: UpdateWorkspaceDto,
-  ) {
+  updateWorkspace(@Param('workspaceId') workspaceId: string, @Body() dto: UpdateWorkspaceDto) {
     return this.workspaceService.updateWorkspace(workspaceId, dto);
   }
 
@@ -424,10 +404,7 @@ export class WorkspaceController {
     },
     @Body() dto: SetSystemPromptDto,
   ) {
-    return this.workspaceService.setSystemPrompt(
-      req.workspace.id,
-      dto.systemPrompt,
-    );
+    return this.workspaceService.setSystemPrompt(req.workspace.id, dto.systemPrompt);
   }
 }
 

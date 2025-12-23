@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Post,
-  Body,
-  Headers,
-  Req,
-  Delete,
-  Param,
-  Get,
-} from '@nestjs/common';
+import { Controller, Post, Body, Headers, Req, Delete, Param, Get } from '@nestjs/common';
 import { WorkspaceApiKeyService } from './workspace-api-key.service';
 import { CreateApiKeyDto } from './dto';
 import { ApiTags, ApiOperation, ApiHeader, ApiResponse } from '@nestjs/swagger';
@@ -60,10 +51,7 @@ export class WorkspaceApiKeyController {
   })
   @ApiOperation({ summary: 'Delete an API key by id' })
   @ApiResponse({ status: 200, description: 'API key successfully deleted.' })
-  async deleteApiKey(
-    @Param('id') id: string,
-    @Headers('x-tenant-id') tenantId: string,
-  ) {
+  async deleteApiKey(@Param('id') id: string, @Headers('x-tenant-id') tenantId: string) {
     return this.apiKeyService.deleteApiKey(id, tenantId);
   }
 }

@@ -9,9 +9,7 @@ import { UPLOADS_ROOT } from './upload-path.util';
 import { FastifyMultipartOptions } from '@fastify/multipart';
 
 export interface RequestMultipartFileOptions {
-  fileRequestFn: (
-    options?: FastifyMultipartOptions,
-  ) => Promise<FastifyMultipartFile | undefined>;
+  fileRequestFn: (options?: FastifyMultipartOptions) => Promise<FastifyMultipartFile | undefined>;
   maxFileSizeBytes?: number;
 }
 
@@ -46,22 +44,14 @@ export async function requestMultipartFile(
   } catch (error) {
     // Generic error handling - file size limit error occurs during pipeline, not here
     console.error('Error requesting file', error);
-    throw new HttpException(
-      'Failed to process file upload.',
-      HttpStatus.INTERNAL_SERVER_ERROR,
-    );
+    throw new HttpException('Failed to process file upload.', HttpStatus.INTERNAL_SERVER_ERROR);
   }
 }
 
-export function validateMultipartFile(
-  options: MultipartValidationOptions,
-): FastifyMultipartFile {
+export function validateMultipartFile(options: MultipartValidationOptions): FastifyMultipartFile {
   // Check if file is present
   if (!options.file) {
-    throw new HttpException(
-      `${options.resourceLabel} file is required.`,
-      HttpStatus.BAD_REQUEST,
-    );
+    throw new HttpException(`${options.resourceLabel} file is required.`, HttpStatus.BAD_REQUEST);
   }
 
   // Check if file is of allowed mime types
@@ -79,8 +69,7 @@ export function validateMultipartFile(
 }
 
 export async function persistMultipartFile(options: MultipartPersistOptions) {
-  const originalName =
-    options.file.filename || options.file.fieldname || 'file';
+  const originalName = options.file.filename || options.file.fieldname || 'file';
   const baseName = originalName.replace(/\.[^/.]+$/, '');
   const safeBase = slugify(baseName, { lower: true, strict: true }) || 'file';
   const extension = resolveExtension(originalName, options.file.mimetype);
@@ -90,10 +79,7 @@ export async function persistMultipartFile(options: MultipartPersistOptions) {
 
   // Derive relative path by computing path relative to UPLOADS_ROOT
   const relativePathFromRoot = relative(UPLOADS_ROOT, options.destinationDir);
-  const relativePath = `uploads/${relativePathFromRoot}/${filename}`.replace(
-    /\\/g,
-    '/',
-  );
+  const relativePath = `uploads/${relativePathFromRoot}/${filename}`.replace(/\\/g, '/');
 
   // listen for file size limit exceeded
   let sizeLimitExceeded = false;
@@ -112,14 +98,9 @@ export async function persistMultipartFile(options: MultipartPersistOptions) {
     await unlink(absPath).catch(() => undefined);
     // Clean up empty directory if requested and upload failed
     if (options.cleanupEmptyDirOnFailure) {
-      await cleanupEmptyDirectory(options.destinationDir).catch(
-        () => undefined,
-      );
+      await cleanupEmptyDirectory(options.destinationDir).catch(() => undefined);
     }
-    throw new HttpException(
-      'Failed to upload file.',
-      HttpStatus.INTERNAL_SERVER_ERROR,
-    );
+    throw new HttpException('Failed to upload file.', HttpStatus.INTERNAL_SERVER_ERROR);
   }
   // Check if file is too large
   if (sizeLimitExceeded || options.file.file.truncated) {
@@ -128,9 +109,7 @@ export async function persistMultipartFile(options: MultipartPersistOptions) {
 
     // Clean up empty directory if requested and upload failed
     if (options.cleanupEmptyDirOnFailure) {
-      await cleanupEmptyDirectory(options.destinationDir).catch(
-        () => undefined,
-      );
+      await cleanupEmptyDirectory(options.destinationDir).catch(() => undefined);
     }
     throw new HttpException(
       `File too large. Max ${options.sizeLimitLabel}.`,

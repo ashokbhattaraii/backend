@@ -1,22 +1,6 @@
 import { FastifyMultipartOptions } from '@fastify/multipart';
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { getOrgImagesDirPath } from '@common/utils/upload-path.util';
 import { RolesGuard } from '@common/guards/role.guard';
 import { FastifyMultipartFile } from '@common/types/multipart';
@@ -25,11 +9,7 @@ import {
   requestMultipartFile,
   validateMultipartFile,
 } from '@common/utils/multipart-upload.util';
-import {
-  CreateOrganizationDto,
-  UpdateOrganizationDto,
-  UserRedirectionResponseDto,
-} from './dto';
+import { CreateOrganizationDto, UpdateOrganizationDto, UserRedirectionResponseDto } from './dto';
 import { OrgService } from './org.service';
 
 @ApiTags('Organization')
@@ -60,12 +40,7 @@ export class OrgController {
     @Body() dto: CreateOrganizationDto,
     @Req() req: { user: { id: string } },
   ) {
-    return this.orgService.createOrganization(
-      dto.name,
-      '',
-      req.user.id,
-      dto.sector,
-    );
+    return this.orgService.createOrganization(dto.name, '', req.user.id, dto.sector);
   }
 
   @Get()
@@ -98,9 +73,7 @@ export class OrgController {
     @Req()
     req: {
       user: { id: string };
-      file: (
-        options?: FastifyMultipartOptions,
-      ) => Promise<FastifyMultipartFile | undefined>;
+      file: (options?: FastifyMultipartOptions) => Promise<FastifyMultipartFile | undefined>;
     },
   ) {
     await this.orgService.ensureOrgAdminAccess(orgId, req.user.id);
@@ -127,11 +100,7 @@ export class OrgController {
     });
 
     // Persist the uploaded logo path to the organization's database record
-    await this.orgService.updateOrganization(
-      orgId,
-      { url: relativePath },
-      req.user.id,
-    );
+    await this.orgService.updateOrganization(orgId, { url: relativePath }, req.user.id);
 
     return {
       message: 'Organization logo uploaded successfully.',
@@ -164,10 +133,7 @@ export class OrgController {
     summary: 'Get organization by ID',
   })
   @ApiResponse({ status: 200, description: 'Organization details.' })
-  async getOrganization(
-    @Param('orgId') orgId: string,
-    @Req() req: { user: { id: string } },
-  ) {
+  async getOrganization(@Param('orgId') orgId: string, @Req() req: { user: { id: string } }) {
     return this.orgService.getOrganizationById(req.user.id, orgId);
   }
 
@@ -176,10 +142,7 @@ export class OrgController {
     summary: 'List workspaces in organization',
   })
   @ApiResponse({ status: 200, description: 'Organization workspaces.' })
-  async listWorkspaces(
-    @Param('orgId') orgId: string,
-    @Req() req: { user: { id: string } },
-  ) {
+  async listWorkspaces(@Param('orgId') orgId: string, @Req() req: { user: { id: string } }) {
     return this.orgService.listOrganizationWorkspaces(req.user.id, orgId);
   }
 
@@ -205,10 +168,7 @@ export class OrgController {
     status: 200,
     description: 'Organization deleted successfully.',
   })
-  async deleteOrganization(
-    @Param('orgId') orgId: string,
-    @Req() req: { user: { id: string } },
-  ) {
+  async deleteOrganization(@Param('orgId') orgId: string, @Req() req: { user: { id: string } }) {
     return this.orgService.deleteOrganization(orgId, req.user.id);
   }
 
@@ -220,13 +180,10 @@ export class OrgController {
   })
   @ApiResponse({
     status: 200,
-    description:
-      'User redirection information with organization and workspace details.',
+    description: 'User redirection information with organization and workspace details.',
     type: UserRedirectionResponseDto,
   })
-  async getUserRedirectionLogic(
-    @Req() req: { user: { id: string; email: string } },
-  ) {
+  async getUserRedirectionLogic(@Req() req: { user: { id: string; email: string } }) {
     return this.orgService.getUserRedirectionLogic(req.user.id, req.user.email);
   }
 }

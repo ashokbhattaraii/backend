@@ -44,18 +44,14 @@ export class InvitationController {
     status: 409,
     description: 'User already exists or pending invitation found.',
   })
-  async createInvitation(
-    @Body() dto: CreateInvitationDto,
-    @Req() req: { user: { id: string } },
-  ) {
+  async createInvitation(@Body() dto: CreateInvitationDto, @Req() req: { user: { id: string } }) {
     return this.invitationService.createInvitation(dto, req.user.id);
   }
 
   @Get('organization/:organizationId')
   @ApiOperation({
     summary: 'List pending invitations for an organization',
-    description:
-      'Get all pending invitations for a specific organization (legacy endpoint)',
+    description: 'Get all pending invitations for a specific organization (legacy endpoint)',
   })
   @ApiParam({
     name: 'organizationId',
@@ -94,10 +90,7 @@ export class InvitationController {
     status: 409,
     description: 'User already member of organization.',
   })
-  async acceptInvitation(
-    @Body() dto: AcceptInvitationDto,
-    @Req() req: { user: { id: string } },
-  ) {
+  async acceptInvitation(@Body() dto: AcceptInvitationDto, @Req() req: { user: { id: string } }) {
     return this.invitationService.acceptInvitation(dto, req.user.id);
   }
 
@@ -166,10 +159,7 @@ export class InvitationController {
     description: 'Invalid request or invitation cannot be resent.',
   })
   @Roles('ORG_ADMIN', 'WORKSPACE_ADMIN')
-  async resendInvitation(
-    @Body() dto: ResendInvitationDto,
-    @Req() req: { user: { id: string } },
-  ) {
+  async resendInvitation(@Body() dto: ResendInvitationDto, @Req() req: { user: { id: string } }) {
     return this.invitationService.resendInvitation(dto, req.user.id);
   }
 
@@ -191,9 +181,6 @@ export class InvitationController {
     @Query() filters: ListInvitationsDto,
     @Req() req: { user: { id: string } },
   ) {
-    return this.invitationService.listInvitationsWithFilters(
-      filters,
-      req.user.id,
-    );
+    return this.invitationService.listInvitationsWithFilters(filters, req.user.id);
   }
 }

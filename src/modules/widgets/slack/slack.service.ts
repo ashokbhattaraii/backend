@@ -54,9 +54,7 @@ export class SlackService {
     this.scopes = process.env.SLACK_SCOPES!.split(',').map((s) => s.trim());
 
     if (!this.clientId || !this.clientSecret) {
-      this.logger.warn(
-        'SLACK_CLIENT_ID or SLACK_CLIENT_SECRET not set. OAuth will not work.',
-      );
+      this.logger.warn('SLACK_CLIENT_ID or SLACK_CLIENT_SECRET not set. OAuth will not work.');
     }
   }
 
@@ -84,8 +82,7 @@ export class SlackService {
 
     // State parameter should contain workspaceId for callback
     // Format: workspaceId or random string if no workspaceId provided
-    const state =
-      workspaceId || `${Math.random().toString(36).substring(2, 15)}`;
+    const state = workspaceId || `${Math.random().toString(36).substring(2, 15)}`;
 
     const params = new URLSearchParams({
       client_id: this.clientId,
@@ -144,9 +141,7 @@ export class SlackService {
           if (workspace?.slug) {
             workspaceSlug = workspace.slug;
           } else {
-            this.logger.warn(
-              `Workspace not found or missing slug for ID: ${workspaceId}`,
-            );
+            this.logger.warn(`Workspace not found or missing slug for ID: ${workspaceId}`);
           }
         } catch (error) {
           this.logger.error(
@@ -199,10 +194,7 @@ export class SlackService {
       };
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(
-        `OAuth callback failed: ${err.message || 'unknown error'}`,
-        err.stack,
-      );
+      this.logger.error(`OAuth callback failed: ${err.message || 'unknown error'}`, err.stack);
       throw error;
     }
   }
@@ -217,9 +209,7 @@ export class SlackService {
   async getWorkspaces(): Promise<
     Array<{ teamId: string; teamName?: string; installedAt: string }>
   > {
-    const widgets = await this.widgetsService.getWidgetsByService(
-      WidgetService.slack,
-    );
+    const widgets = await this.widgetsService.getWidgetsByService(WidgetService.slack);
     return widgets.map((widget) => {
       const credentials = widget.credentials as {
         teamId?: string;
@@ -251,8 +241,7 @@ export class SlackService {
     let internalWorkspaceId: string;
 
     // Detect if identifier is a UUID or slug
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
     if (uuidRegex.test(identifier)) {
       // It's a UUID (workspaceId)
@@ -263,23 +252,16 @@ export class SlackService {
         where: { slug: identifier },
       });
       if (!workspace) {
-        throw new NotFoundException(
-          `Workspace not found for identifier: ${identifier}`,
-        );
+        throw new NotFoundException(`Workspace not found for identifier: ${identifier}`);
       }
       internalWorkspaceId = workspace.id;
     }
 
     // Get the widget for this workspace
-    const widget = await this.widgetsService.getWidget(
-      internalWorkspaceId,
-      WidgetService.slack,
-    );
+    const widget = await this.widgetsService.getWidget(internalWorkspaceId, WidgetService.slack);
 
     if (!widget) {
-      throw new NotFoundException(
-        `Slack workspace not found for identifier: ${identifier}`,
-      );
+      throw new NotFoundException(`Slack workspace not found for identifier: ${identifier}`);
     }
 
     const credentials = widget.credentials as {
@@ -289,9 +271,7 @@ export class SlackService {
     };
 
     if (!credentials?.teamId) {
-      throw new NotFoundException(
-        'Slack workspace credentials not found or invalid',
-      );
+      throw new NotFoundException('Slack workspace credentials not found or invalid');
     }
 
     return {
@@ -306,32 +286,21 @@ export class SlackService {
    * Toggle Slack workspace status (active/inactive)
    * @param workspaceId - Workspace UUID
    */
-  async toggleWorkspaceStatus(
-    workspaceId: string,
-  ): Promise<{ status: boolean; message: string }> {
+  async toggleWorkspaceStatus(workspaceId: string): Promise<{ status: boolean; message: string }> {
     if (!workspaceId) {
       throw new NotFoundException('Workspace ID must be provided');
     }
 
     // Get the widget for this workspace
-    const widget = await this.widgetsService.getWidget(
-      workspaceId,
-      WidgetService.slack,
-    );
+    const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
 
     if (!widget) {
-      throw new NotFoundException(
-        `Slack workspace not found for workspace ID: ${workspaceId}`,
-      );
+      throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
     }
 
     // Toggle the status
     const newStatus = !widget.status;
-    await this.widgetsService.updateWidgetStatus(
-      workspaceId,
-      WidgetService.slack,
-      newStatus,
-    );
+    await this.widgetsService.updateWidgetStatus(workspaceId, WidgetService.slack, newStatus);
 
     this.logger.log(
       `Slack workspace status toggled for ${workspaceId}: ${widget.status} -> ${newStatus}`,
@@ -350,14 +319,9 @@ export class SlackService {
    * @param workspaceId - Internal workspace UUID
    */
   async getChannelsForWorkspace(workspaceId: string): Promise<Channel[]> {
-    const widget = await this.widgetsService.getWidget(
-      workspaceId,
-      WidgetService.slack,
-    );
+    const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
     if (!widget) {
-      throw new NotFoundException(
-        `Slack workspace not found for workspace ID: ${workspaceId}`,
-      );
+      throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
     }
 
     const credentials = widget.credentials as { botToken?: string } | null;
@@ -415,14 +379,9 @@ export class SlackService {
    * @param channelId - Slack channel ID
    */
   async installChannel(workspaceId: string, channelId: string): Promise<void> {
-    const widget = await this.widgetsService.getWidget(
-      workspaceId,
-      WidgetService.slack,
-    );
+    const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
     if (!widget) {
-      throw new NotFoundException(
-        `Slack workspace not found for workspace ID: ${workspaceId}`,
-      );
+      throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
     }
 
     const credentials = widget.credentials as { botToken?: string } | null;
@@ -447,9 +406,7 @@ export class SlackService {
         channelId,
         `👋 ${botName} has joined the channel`,
       );
-      this.logger.log(
-        `Welcome message sent to channel ${channelId} after joining`,
-      );
+      this.logger.log(`Welcome message sent to channel ${channelId} after joining`);
     } catch (error) {
       // Log but don't fail - continue even if message fails
       this.logger.warn(
@@ -458,11 +415,7 @@ export class SlackService {
     }
 
     // Add channel to targets array in database
-    await this.widgetsService.addTarget(
-      workspaceId,
-      WidgetService.slack,
-      channelId,
-    );
+    await this.widgetsService.addTarget(workspaceId, WidgetService.slack, channelId);
 
     this.logger.log(
       `Channel ${channelId} installed for workspace ${workspaceId} and added to targets`,
@@ -474,18 +427,10 @@ export class SlackService {
    * @param workspaceId - Internal workspace UUID
    * @param channelId - Slack channel ID
    */
-  async uninstallChannel(
-    workspaceId: string,
-    channelId: string,
-  ): Promise<void> {
-    const widget = await this.widgetsService.getWidget(
-      workspaceId,
-      WidgetService.slack,
-    );
+  async uninstallChannel(workspaceId: string, channelId: string): Promise<void> {
+    const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
     if (!widget) {
-      throw new NotFoundException(
-        `Slack workspace not found for workspace ID: ${workspaceId}`,
-      );
+      throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
     }
 
     const credentials = widget.credentials as { botToken?: string } | null;
@@ -502,14 +447,8 @@ export class SlackService {
 
     // Send goodbye message before leaving
     try {
-      await this.sendMessage(
-        credentials.botToken,
-        channelId,
-        `👋 ${botName} has left the channel`,
-      );
-      this.logger.log(
-        `Goodbye message sent to channel ${channelId} before leaving`,
-      );
+      await this.sendMessage(credentials.botToken, channelId, `👋 ${botName} has left the channel`);
+      this.logger.log(`Goodbye message sent to channel ${channelId} before leaving`);
     } catch (error) {
       // Log but don't fail - continue with leaving even if message fails
       this.logger.warn(
@@ -521,11 +460,7 @@ export class SlackService {
     await this.leaveChannel(credentials.botToken, channelId);
 
     // Remove channel from targets array in database
-    await this.widgetsService.removeTarget(
-      workspaceId,
-      WidgetService.slack,
-      channelId,
-    );
+    await this.widgetsService.removeTarget(workspaceId, WidgetService.slack, channelId);
 
     this.logger.log(
       `Channel ${channelId} uninstalled for workspace ${workspaceId} and removed from targets`,
@@ -541,14 +476,9 @@ export class SlackService {
    * @param workspaceId - Internal workspace UUID
    */
   async uninstallWorkspace(workspaceId: string): Promise<void> {
-    const widget = await this.widgetsService.getWidget(
-      workspaceId,
-      WidgetService.slack,
-    );
+    const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
     if (!widget) {
-      throw new NotFoundException(
-        `Slack workspace not found for workspace ID: ${workspaceId}`,
-      );
+      throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
     }
 
     const credentials = widget.credentials as {
@@ -582,9 +512,7 @@ export class SlackService {
               channelId,
               `${botName} is uninstalled from this slack workspace. Goodbye!`,
             );
-            this.logger.log(
-              `Goodbye message sent to channel ${channelId} before uninstall`,
-            );
+            this.logger.log(`Goodbye message sent to channel ${channelId} before uninstall`);
           } catch (error) {
             // Log but don't fail - continue with leaving even if message fails
             this.logger.warn(
@@ -624,9 +552,7 @@ export class SlackService {
             `Failed to uninstall app from Slack workspace ${workspaceId}, team ${teamId}: ${result.error || 'unknown error'}`,
           );
           // Fallback to token revocation if apps.uninstall fails
-          this.logger.log(
-            `Attempting token revocation as fallback for workspace ${workspaceId}`,
-          );
+          this.logger.log(`Attempting token revocation as fallback for workspace ${workspaceId}`);
           try {
             await client.auth.revoke();
             this.logger.log(
@@ -678,9 +604,7 @@ export class SlackService {
 
     // Delete the widget from database
     await this.widgetsService.deleteWidget(workspaceId, WidgetService.slack);
-    this.logger.log(
-      `Widget deleted from database for workspace: ${workspaceId}, team: ${teamId}`,
-    );
+    this.logger.log(`Widget deleted from database for workspace: ${workspaceId}, team: ${teamId}`);
   }
 
   // ==================== Admin API Methods End ====================
@@ -697,9 +621,7 @@ export class SlackService {
     const event = payload.event;
     const teamId = payload.team_id;
 
-    this.logger.log(
-      `Event received - teamId: ${teamId}, eventType: ${event?.type}`,
-    );
+    this.logger.log(`Event received - teamId: ${teamId}, eventType: ${event?.type}`);
 
     if (!teamId) {
       this.logger.warn('Event missing team_id');
@@ -713,10 +635,7 @@ export class SlackService {
 
     // Get widget for this workspace
     this.logger.log(`Looking up widget for teamId: ${teamId}`);
-    const widget = await this.widgetsService.findWidgetByTeamId(
-      teamId,
-      WidgetService.slack,
-    );
+    const widget = await this.widgetsService.findWidgetByTeamId(teamId, WidgetService.slack);
     if (!widget) {
       this.logger.warn(`No widget found for team: ${teamId}`);
       return;
@@ -736,19 +655,12 @@ export class SlackService {
       return;
     }
 
-    this.logger.log(
-      `Bot token found for team: ${teamId}, event type: ${event.type}`,
-    );
+    this.logger.log(`Bot token found for team: ${teamId}, event type: ${event.type}`);
 
     // Handle message events
     if (event.type === 'message') {
       this.logger.log(`Processing message event for team: ${teamId}`);
-      await this.handleMessageEvent(
-        event,
-        credentials.botToken,
-        teamId,
-        widget.workspaceId,
-      );
+      await this.handleMessageEvent(event, credentials.botToken, teamId, widget.workspaceId);
     } else {
       this.logger.log(`Ignoring event type: ${event.type} for team: ${teamId}`);
     }
@@ -810,14 +722,10 @@ export class SlackService {
       const thinkingTs = thinkingResult.ts || replyThreadTs;
 
       // Get AI-generated response using RAG
-      const ragResponse = await this.ragService.queryWithRAG(
-        workspaceId,
-        messageText,
-        {
-          maxSources: 1,
-          includeMetadata: false,
-        },
-      );
+      const ragResponse = await this.ragService.queryWithRAG(workspaceId, messageText, {
+        maxSources: 1,
+        includeMetadata: false,
+      });
       const replyText = ragResponse.answer;
 
       // Update the placeholder message with the final reply
@@ -842,12 +750,7 @@ export class SlackService {
         return;
       }
 
-      const result = await this.updateMessage(
-        botToken,
-        channelId,
-        safeThinkingTs,
-        replyText,
-      );
+      const result = await this.updateMessage(botToken, channelId, safeThinkingTs, replyText);
 
       if (result.ok) {
         this.logger.log(
@@ -858,10 +761,7 @@ export class SlackService {
       }
     } catch (error: unknown) {
       if (error instanceof Error) {
-        this.logger.error(
-          `Error handling message event: ${error.message}`,
-          error.stack,
-        );
+        this.logger.error(`Error handling message event: ${error.message}`, error.stack);
       } else {
         this.logger.error('Error handling message event (non-Error type)');
       }
@@ -897,9 +797,7 @@ export class SlackService {
       return (response.channels as Channel[]) || [];
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(
-        `Failed to get public channels: ${err.message || 'unknown error'}`,
-      );
+      this.logger.error(`Failed to get public channels: ${err.message || 'unknown error'}`);
       throw error;
     }
   }
@@ -922,9 +820,7 @@ export class SlackService {
       return (response.channels as Channel[]) || [];
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(
-        `Failed to get all channels: ${err.message || 'unknown error'}`,
-      );
+      this.logger.error(`Failed to get all channels: ${err.message || 'unknown error'}`);
       throw error;
     }
   }
@@ -946,9 +842,7 @@ export class SlackService {
       }
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(
-        `Failed to join channel ${channelId}: ${err.message || 'unknown error'}`,
-      );
+      this.logger.error(`Failed to join channel ${channelId}: ${err.message || 'unknown error'}`);
       throw error;
     }
   }
@@ -966,9 +860,7 @@ export class SlackService {
       }
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(
-        `Failed to leave channel ${channelId}: ${err.message || 'unknown error'}`,
-      );
+      this.logger.error(`Failed to leave channel ${channelId}: ${err.message || 'unknown error'}`);
       throw error;
     }
   }
@@ -1035,9 +927,7 @@ export class SlackService {
       };
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(
-        `Failed to update message: ${err.message || 'unknown'}`,
-      );
+      this.logger.error(`Failed to update message: ${err.message || 'unknown'}`);
       return {
         ok: false,
         error: err.message || 'unknown error',
@@ -1048,10 +938,7 @@ export class SlackService {
   /**
    * Get channel info
    */
-  async getChannelInfo(
-    botToken: string,
-    channelId: string,
-  ): Promise<Channel | null> {
+  async getChannelInfo(botToken: string, channelId: string): Promise<Channel | null> {
     const client = this.getClient(botToken);
     try {
       const response = await client.conversations.info({ channel: channelId });
@@ -1063,9 +950,7 @@ export class SlackService {
       return response.channel as Channel;
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(
-        `Failed to get channel info: ${err.message || 'unknown error'}`,
-      );
+      this.logger.error(`Failed to get channel info: ${err.message || 'unknown error'}`);
       return null;
     }
   }

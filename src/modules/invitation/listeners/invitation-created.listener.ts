@@ -39,8 +39,7 @@ export class InvitationCreatedListener {
       };
 
       // Send email
-      const emailSent =
-        await this.emailService.sendInvitationEmail(emailPayload);
+      const emailSent = await this.emailService.sendInvitationEmail(emailPayload);
 
       if (!emailSent) {
         console.warn(`Failed to send invitation email to ${invitation.email}`);

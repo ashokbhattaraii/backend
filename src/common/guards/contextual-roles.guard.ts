@@ -45,15 +45,12 @@ export class ContextualRolesGuard implements CanActivate {
       request.params?.organizationId ||
       user.organizationRoles.find((r) => r.role === 'ORG_ADMIN')?.orgId;
 
-    const contextWorkspaceId =
-      workspaceId || request.params?.workspaceId || request.workspace?.id;
+    const contextWorkspaceId = workspaceId || request.params?.workspaceId || request.workspace?.id;
 
     const hasContextualRole = (): boolean => {
       // Organization check
       if (contextOrgId) {
-        const orgRoleObj = user.organizationRoles.find(
-          (r) => r.orgId === contextOrgId,
-        );
+        const orgRoleObj = user.organizationRoles.find((r) => r.orgId === contextOrgId);
         const orgRole = orgRoleObj?.role;
 
         if (orgRole === 'ORG_ADMIN') {
@@ -63,9 +60,7 @@ export class ContextualRolesGuard implements CanActivate {
 
       // Workspace check
       if (contextWorkspaceId) {
-        const wsRoleObj = user.workspaceRoles.find(
-          (r) => r.workspaceId === contextWorkspaceId,
-        );
+        const wsRoleObj = user.workspaceRoles.find((r) => r.workspaceId === contextWorkspaceId);
         const wsRole = wsRoleObj?.role;
 
         if (wsRole === 'WORKSPACE_ADMIN') {

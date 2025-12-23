@@ -7,10 +7,7 @@ export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.get<string[]>(
-      'roles',
-      context.getHandler(),
-    );
+    const requiredRoles = this.reflector.get<string[]>('roles', context.getHandler());
     if (!requiredRoles || requiredRoles.length === 0) {
       return true;
     }
@@ -36,9 +33,7 @@ export class RolesGuard implements CanActivate {
       const uniqueUserRoles = [...new Set(userRoles)];
 
       // Check if user has any of the required roles
-      return uniqueUserRoles.some((userRole) =>
-        requiredRoles.includes(userRole),
-      );
+      return uniqueUserRoles.some((userRole) => requiredRoles.includes(userRole));
     };
 
     return hasRole();

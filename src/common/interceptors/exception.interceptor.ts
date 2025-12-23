@@ -17,11 +17,7 @@ export class ExceptionInterceptor implements NestInterceptor {
       .pipe(
         catchError(() =>
           throwError(
-            () =>
-              new HttpException(
-                'Exception interceptor message',
-                HttpStatus.BAD_GATEWAY,
-              ),
+            () => new HttpException('Exception interceptor message', HttpStatus.BAD_GATEWAY),
           ),
         ),
       );

@@ -1,10 +1,7 @@
 import '@dotenvx/dotenvx/config';
 import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from '@nestjs/platform-fastify';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 
@@ -28,10 +25,8 @@ async function bootstrap() {
     allowedHeaders: ['*'],
     credentials: true,
   });
-  const { UserMiddleware } =
-    await import('./common/middleware/user.middleware');
-  const { AdminMiddleware } =
-    await import('./common/middleware/admin.middleware');
+  const { UserMiddleware } = await import('./common/middleware/user.middleware');
+  const { AdminMiddleware } = await import('./common/middleware/admin.middleware');
   const { JwtService } = await import('@nestjs/jwt');
   const { PrismaService } = await import('./prisma/prisma.service');
 
@@ -64,7 +59,7 @@ async function bootstrap() {
   // Api Docs
   setupSwagger(app);
 
-  // Register fastify-raw-body plugin to capture raw body before JSON parsing for signature verification.
+  // Register fastify-raw-body plugin to capture raw body before JSON parsing to verify signature.
   const fastifyInstance = app.getHttpAdapter().getInstance();
   await fastifyInstance.register(fastifyRawBody, {
     field: 'rawBody',

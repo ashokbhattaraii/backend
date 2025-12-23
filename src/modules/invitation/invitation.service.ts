@@ -32,10 +32,7 @@ export class InvitationService {
   /**
    * Create a new invitation
    */
-  async createInvitation(
-    dto: CreateInvitationDto,
-    invitedBy: string,
-  ): Promise<any> {
+  async createInvitation(dto: CreateInvitationDto, invitedBy: string): Promise<any> {
     // Check if there's already a pending invitation
     const existingInvitation = await this.prisma.invitation.findFirst({
       where: {
@@ -48,9 +45,7 @@ export class InvitationService {
     });
 
     if (existingInvitation) {
-      throw new ConflictException(
-        'A pending invitation already exists for this email',
-      );
+      throw new ConflictException('A pending invitation already exists for this email');
     }
 
     // Verify the inviter has permission to invite to this organization
@@ -73,15 +68,14 @@ export class InvitationService {
       }
     } else {
       // For organization invitations, check ORG_ADMIN permission
-      const inviterMembership =
-        await this.prisma.userOrganizationRole.findFirst({
-          where: {
-            userId: invitedBy,
-            orgId: dto.orgId,
-            role: { in: ['ORG_ADMIN'] },
-            isActive: true,
-          },
-        });
+      const inviterMembership = await this.prisma.userOrganizationRole.findFirst({
+        where: {
+          userId: invitedBy,
+          orgId: dto.orgId,
+          role: { in: ['ORG_ADMIN'] },
+          isActive: true,
+        },
+      });
 
       if (!inviterMembership) {
         throw new BadRequestException(
@@ -100,9 +94,7 @@ export class InvitationService {
       });
 
       if (!workspace) {
-        throw new BadRequestException(
-          'Workspace does not belong to this organization',
-        );
+        throw new BadRequestException('Workspace does not belong to this organization');
       }
     }
 
@@ -133,10 +125,7 @@ export class InvitationService {
 
     // Send email notification
     // await this.sendInvitationEmail(invitation);
-    this.eventEmitter.emit(
-      'invitation.created',
-      new InvitationCreatedEvent(invitation),
-    );
+    this.eventEmitter.emit('invitation.created', new InvitationCreatedEvent(invitation));
 
     return {
       id: invitation.id,
@@ -152,10 +141,7 @@ export class InvitationService {
   /**
    * List pending invitations for an organization
    */
-  async listInvitations(
-    organizationId: string,
-    userId: string,
-  ): Promise<any[]> {
+  async listInvitations(organizationId: string, userId: string): Promise<any[]> {
     // Verify user has permission to view invitations
     const membership = await this.prisma.userOrganizationRole.findFirst({
       where: {
@@ -198,10 +184,7 @@ export class InvitationService {
   /**
    * Accept an invitation
    */
-  async acceptInvitation(
-    dto: AcceptInvitationDto,
-    userId: string,
-  ): Promise<any> {
+  async acceptInvitation(dto: AcceptInvitationDto, userId: string): Promise<any> {
     // Find the invitation
     const invitation = await this.prisma.invitation.findFirst({
       where: {
@@ -249,14 +232,13 @@ export class InvitationService {
 
     // If invitation is for a workspace, check if user is already in that workspace
     if (invitation.workspaceId) {
-      const existingWorkspaceMember =
-        await this.prisma.userWorkspaceRole.findFirst({
-          where: {
-            userId,
-            workspaceId: invitation.workspaceId,
-            isActive: true,
-          },
-        });
+      const existingWorkspaceMember = await this.prisma.userWorkspaceRole.findFirst({
+        where: {
+          userId,
+          workspaceId: invitation.workspaceId,
+          isActive: true,
+        },
+      });
 
       if (existingWorkspaceMember) {
         // Mark invitation as accepted
@@ -265,9 +247,7 @@ export class InvitationService {
           data: { status: 'ACCEPTED', acceptedAt: new Date() },
         });
 
-        throw new ConflictException(
-          'You are already a member of this workspace',
-        );
+        throw new ConflictException('You are already a member of this workspace');
       }
     } else if (existingOrgMember) {
       // If invitation is only for organization (no workspace) and user is already a member
@@ -276,9 +256,7 @@ export class InvitationService {
         data: { status: 'ACCEPTED', acceptedAt: new Date() },
       });
 
-      throw new ConflictException(
-        'You are already a member of this organization',
-      );
+      throw new ConflictException('You are already a member of this organization');
     }
 
     return await this.prisma.$transaction(async (prisma) => {
@@ -349,9 +327,7 @@ export class InvitationService {
     });
 
     if (!membership && invitation.invitedBy !== userId) {
-      throw new BadRequestException(
-        'You do not have permission to cancel this invitation',
-      );
+      throw new BadRequestException('You do not have permission to cancel this invitation');
     }
 
     await this.prisma.invitation.update({
@@ -411,8 +387,7 @@ export class InvitationService {
       const emailData: InvitationEmailData = {
         email: invitation.email as string,
         token: invitation.token as string,
-        organizationName:
-          (invitation.organization?.name as string) || 'Unknown Organization',
+        organizationName: (invitation.organization?.name as string) || 'Unknown Organization',
         workspaceName: invitation.workspace?.name as string | undefined,
         role: invitation.role as string,
         inviterName,
@@ -435,10 +410,7 @@ export class InvitationService {
   /**
    * Resend invitation
    */
-  async resendInvitation(
-    dto: InvitationIdentifierDto,
-    userId: string,
-  ): Promise<any> {
+  async resendInvitation(dto: InvitationIdentifierDto, userId: string): Promise<any> {
     let invitation;
 
     if (dto.invitationId) {
@@ -497,9 +469,7 @@ export class InvitationService {
     });
 
     if (!orgMembership && !wsMembership) {
-      throw new BadRequestException(
-        'You do not have permission to resend this invitation',
-      );
+      throw new BadRequestException('You do not have permission to resend this invitation');
     }
 
     // Generate new token and extend expiry
@@ -520,10 +490,7 @@ export class InvitationService {
 
     // Send email
     // await this.sendInvitationEmail(updatedInvitation);
-    this.eventEmitter.emit(
-      'invitation.created',
-      new InvitationCreatedEvent(updatedInvitation),
-    );
+    this.eventEmitter.emit('invitation.created', new InvitationCreatedEvent(updatedInvitation));
 
     return {
       message: 'Invitation resent successfully',
@@ -535,10 +502,7 @@ export class InvitationService {
   /**
    * Revoke invitation
    */
-  async revokeInvitation(
-    dto: InvitationIdentifierDto,
-    userId: string,
-  ): Promise<any> {
+  async revokeInvitation(dto: InvitationIdentifierDto, userId: string): Promise<any> {
     let invitation;
 
     if (dto.invitationId) {
@@ -589,9 +553,7 @@ export class InvitationService {
     });
 
     if (!orgMembership && !wsMembership) {
-      throw new BadRequestException(
-        'You do not have permission to resend this invitation',
-      );
+      throw new BadRequestException('You do not have permission to resend this invitation');
     }
 
     await this.prisma.invitation.update({
@@ -653,9 +615,7 @@ export class InvitationService {
       });
 
       if (adminMemberships.length === 0) {
-        throw new BadRequestException(
-          'You do not have permission to view any invitations',
-        );
+        throw new BadRequestException('You do not have permission to view any invitations');
       }
 
       where.orgId = { in: adminMemberships.map((m) => m.orgId) };

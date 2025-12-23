@@ -1,21 +1,9 @@
-import {
-  Controller,
-  Post,
-  Body,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
+import { Controller, Post, Body, HttpException, HttpStatus } from '@nestjs/common';
 import { AdminEmbeddingService } from './embedding.service';
 import { AdminDocumentService } from '@modules/admin/document/document.service';
 import { EmbedPdfDto, UnembedDocumentDto } from './dto';
 import { DocumentStatus } from '@prisma-client';
-import {
-  ApiTags,
-  ApiOperation,
-  ApiBody,
-  ApiResponse,
-  ApiExtraModels,
-} from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBody, ApiResponse, ApiExtraModels } from '@nestjs/swagger';
 
 @ApiTags('Admin Embedding')
 @ApiExtraModels(EmbedPdfDto, UnembedDocumentDto)
@@ -51,33 +39,20 @@ export class AdminEmbeddingController {
   })
   async embedPdfAdmin(@Body() body: EmbedPdfDto) {
     try {
-      const document = await this.adminDocumentService.getDocumentById(
-        body.documentId,
-      );
+      const document = await this.adminDocumentService.getDocumentById(body.documentId);
       if (!document || !document.url) {
-        throw new HttpException(
-          'Document not found or missing file path.',
-          HttpStatus.NOT_FOUND,
-        );
+        throw new HttpException('Document not found or missing file path.', HttpStatus.NOT_FOUND);
       }
 
       const { url, industry } = document;
       if (typeof url !== 'string') {
-        throw new HttpException(
-          'Document URL is invalid.',
-          HttpStatus.BAD_REQUEST,
-        );
+        throw new HttpException('Document URL is invalid.', HttpStatus.BAD_REQUEST);
       }
 
       const meta = {
         fileName: document.fileName,
       };
-      await this.embeddingService.embedPdfAndStore(
-        url,
-        body.documentId,
-        industry!,
-        meta,
-      );
+      await this.embeddingService.embedPdfAndStore(url, body.documentId, industry!, meta);
       await this.adminDocumentService.updateDocumentStatus(
         body.documentId,
         DocumentStatus.PROCESSED,
@@ -128,35 +103,21 @@ export class AdminEmbeddingController {
   async unembedDocument(@Body() body: UnembedDocumentDto) {
     try {
       // Check if document exists
-      const document = await this.adminDocumentService.getDocumentById(
-        body.documentId,
-      );
+      const document = await this.adminDocumentService.getDocumentById(body.documentId);
       if (!document) {
         throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
       }
       // Remove embeddings from Qdrant
-      await this.embeddingService.removeDocumentEmbeddings(
-        document.industry!,
-        body.documentId,
-      );
+      await this.embeddingService.removeDocumentEmbeddings(document.industry!, body.documentId);
       try {
-        await this.embeddingService.removeDocumentEmbeddings(
-          document.industry!,
-          body.documentId,
-        );
+        await this.embeddingService.removeDocumentEmbeddings(document.industry!, body.documentId);
       } catch (error) {
-        console.error(
-          `[Controller] Failed to unembed document: ${body.documentId}`,
-          error,
-        );
+        console.error(`[Controller] Failed to unembed document: ${body.documentId}`, error);
         throw error; // re-throw to keep the original behavior
       }
 
       // Update document status to PENDING
-      await this.adminDocumentService.updateDocumentStatus(
-        body.documentId,
-        DocumentStatus.PENDING,
-      );
+      await this.adminDocumentService.updateDocumentStatus(body.documentId, DocumentStatus.PENDING);
 
       return {
         status: 'completed',

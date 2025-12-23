@@ -11,8 +11,7 @@ export class OAuthCallbackQueryDto {
   code?: string;
 
   @ApiPropertyOptional({
-    description:
-      'State parameter passed during OAuth initiation (contains workspaceId)',
+    description: 'State parameter passed during OAuth initiation (contains workspaceId)',
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @IsOptional()

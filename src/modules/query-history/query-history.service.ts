@@ -77,10 +77,7 @@ export class QueryHistoryService {
         skip: offset,
       });
     } catch (error) {
-      this.logger.error(
-        `Failed to get query history for org ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to get query history for org ${workspaceId}:`, error);
       throw error;
     }
   }
@@ -142,10 +139,7 @@ export class QueryHistoryService {
       this.logger.log(`Updated feedback for query ${queryId}`);
       return updated;
     } catch (error) {
-      this.logger.error(
-        `Failed to update feedback for query ${queryId}:`,
-        error,
-      );
+      this.logger.error(`Failed to update feedback for query ${queryId}:`, error);
       throw error;
     }
   }
@@ -205,10 +199,7 @@ export class QueryHistoryService {
         totalCost: Number(stats._sum.cost) || 0,
       };
     } catch (error) {
-      this.logger.error(
-        `Failed to get query statistics for org ${workspaceId}:`,
-        error,
-      );
+      this.logger.error(`Failed to get query statistics for org ${workspaceId}:`, error);
       throw error;
     }
   }

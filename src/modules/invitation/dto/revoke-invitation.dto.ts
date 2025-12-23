@@ -3,8 +3,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class RevokeInvitationDto {
   @ApiPropertyOptional({
-    description:
-      'Invitation ID to revoke (alternative to email+orgId+workspaceId)',
+    description: 'Invitation ID to revoke (alternative to email+orgId+workspaceId)',
     example: 'inv-123',
   })
   @IsOptional()
@@ -12,8 +11,7 @@ export class RevokeInvitationDto {
   invitationId?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Email address (used with orgId and workspaceId as alternative to invitationId)',
+    description: 'Email address (used with orgId and workspaceId as alternative to invitationId)',
     example: 'user@example.com',
   })
   @IsOptional()
@@ -21,8 +19,7 @@ export class RevokeInvitationDto {
   email?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Organization ID (used with email as alternative to invitationId)',
+    description: 'Organization ID (used with email as alternative to invitationId)',
     example: 'org-123',
   })
   @IsOptional()
@@ -30,8 +27,7 @@ export class RevokeInvitationDto {
   orgId?: string;
 
   @ApiPropertyOptional({
-    description:
-      'Workspace ID (optional, used with email+orgId as alternative to invitationId)',
+    description: 'Workspace ID (optional, used with email+orgId as alternative to invitationId)',
     example: 'workspace-123',
   })
   @IsOptional()
