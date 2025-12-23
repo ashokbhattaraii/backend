@@ -1,6 +1,6 @@
 import { FastifyMultipartOptions } from '@fastify/multipart';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
-import { ApiBody, ApiConsumes, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiTags } from '@nestjs/swagger';
 import { getOrgImagesDirPath } from '@common/utils/upload-path.util';
 import { RolesGuard } from '@common/guards/role.guard';
 import { FastifyMultipartFile } from '@common/types/multipart';
@@ -9,8 +9,19 @@ import {
   requestMultipartFile,
   validateMultipartFile,
 } from '@common/utils/multipart-upload.util';
-import { CreateOrganizationDto, UpdateOrganizationDto, UserRedirectionResponseDto } from './dto';
+import { CreateOrganizationDto, UpdateOrganizationDto } from './dto';
 import { OrgService } from './org.service';
+import {
+  ApiCreateOrganization,
+  ApiDeleteOrganization,
+  ApiGetOrganization,
+  ApiGetRedirectionLogic,
+  ApiListOrganizations,
+  ApiListWorkspaces,
+  ApiRemoveOrgLogo,
+  ApiUpdateOrganization,
+  ApiUploadOrgLogo,
+} from './org.docs';
 
 @ApiTags('Organization')
 @Controller('organizations')
@@ -28,14 +39,7 @@ export class OrgController {
   ];
 
   @Post()
-  @ApiOperation({
-    summary: 'Create a new organization',
-    description: 'Creates organization and assigns creator as ORG_ADMIN.',
-  })
-  @ApiResponse({
-    status: 201,
-    description: 'Organization created successfully.',
-  })
+  @ApiCreateOrganization()
   async createOrganization(
     @Body() dto: CreateOrganizationDto,
     @Req() req: { user: { id: string } },
@@ -44,30 +48,13 @@ export class OrgController {
   }
 
   @Get()
-  @ApiOperation({
-    summary: 'List all organizations for current user',
-  })
-  @ApiResponse({ status: 200, description: 'User organizations.' })
+  @ApiListOrganizations()
   async listOrganizations(@Req() req: { user: { id: string } }) {
     return this.orgService.listOrganizations(req.user.id);
   }
 
   @Post(':orgId/logo')
-  @ApiOperation({
-    summary: 'Upload organization logo (max 10MB)',
-  })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-      },
-    },
-  })
+  @ApiUploadOrgLogo()
   async uploadOrganizationLogo(
     @Param('orgId') orgId: string,
     @Req()
@@ -110,11 +97,7 @@ export class OrgController {
   }
 
   @Delete(':orgId/remove-logo')
-  @ApiOperation({ summary: 'Remove organization logo' })
-  @ApiResponse({
-    status: 200,
-    description: 'Organization logo removed successfully.',
-  })
+  @ApiRemoveOrgLogo()
   async removeOrganizationLogo(
     @Param('orgId') orgId: string,
     @Req() req: { user: { id: string } },
@@ -129,29 +112,19 @@ export class OrgController {
   }
 
   @Get(':orgId')
-  @ApiOperation({
-    summary: 'Get organization by ID',
-  })
-  @ApiResponse({ status: 200, description: 'Organization details.' })
+  @ApiGetOrganization()
   async getOrganization(@Param('orgId') orgId: string, @Req() req: { user: { id: string } }) {
     return this.orgService.getOrganizationById(req.user.id, orgId);
   }
 
   @Get(':orgId/workspaces')
-  @ApiOperation({
-    summary: 'List workspaces in organization',
-  })
-  @ApiResponse({ status: 200, description: 'Organization workspaces.' })
+  @ApiListWorkspaces()
   async listWorkspaces(@Param('orgId') orgId: string, @Req() req: { user: { id: string } }) {
     return this.orgService.listOrganizationWorkspaces(req.user.id, orgId);
   }
 
   @Patch(':orgId')
-  @ApiOperation({ summary: 'Update organization details' })
-  @ApiResponse({
-    status: 200,
-    description: 'Organization updated successfully.',
-  })
+  @ApiUpdateOrganization()
   async updateOrganization(
     @Param('orgId') orgId: string,
     @Body() dto: UpdateOrganizationDto,
@@ -161,28 +134,13 @@ export class OrgController {
   }
 
   @Delete(':orgId')
-  @ApiOperation({
-    summary: 'Delete organization',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Organization deleted successfully.',
-  })
+  @ApiDeleteOrganization()
   async deleteOrganization(@Param('orgId') orgId: string, @Req() req: { user: { id: string } }) {
     return this.orgService.deleteOrganization(orgId, req.user.id);
   }
 
   @Get('context')
-  @ApiOperation({
-    summary: 'Get user redirection logic and state',
-    description:
-      'Determines where to redirect the user based on their organization status, role, and provides organization/workspace data.',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'User redirection information with organization and workspace details.',
-    type: UserRedirectionResponseDto,
-  })
+  @ApiGetRedirectionLogic()
   async getUserRedirectionLogic(@Req() req: { user: { id: string; email: string } }) {
     return this.orgService.getUserRedirectionLogic(req.user.id, req.user.email);
   }

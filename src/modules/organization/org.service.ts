@@ -7,11 +7,7 @@ import { UpdateOrganizationDto } from './dto';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
 import { cleanupEmptyDirectory } from '@common/utils/multipart-upload.util';
-import {
-  pendingInvitationItems,
-  primaryOrg,
-  UserOrganizationStatus,
-} from './org.types';
+import { pendingInvitationItems, primaryOrg, UserOrganizationStatus } from './org.interface';
 
 @Injectable()
 export class OrgService {
