@@ -615,8 +615,6 @@ export class SlackService {
    * Process incoming Slack event
    */
   async processEvent(body: SlackEventPayload): Promise<void> {
-    this.logger.log('*** processEventService called ***');
-
     const payload: SlackEventPayload = body || {};
     const event = payload.event;
     const teamId = payload.team_id;
@@ -633,20 +631,13 @@ export class SlackService {
       return;
     }
 
-    // Get widget for this workspace
-    this.logger.log(`Looking up widget for teamId: ${teamId}`);
     const widget = await this.widgetsService.findWidgetByTeamId(teamId, WidgetService.slack);
     if (!widget) {
       this.logger.warn(`No widget found for team: ${teamId}`);
       return;
     }
 
-    this.logger.log(`Found widget for team: ${teamId}, widgetId: ${widget.id}`);
-
     const credentials = widget.credentials as { botToken?: string } | null;
-    this.logger.log(
-      `Widget credentials: ${JSON.stringify(credentials ? Object.keys(credentials) : 'null')}`,
-    );
 
     if (!credentials?.botToken) {
       this.logger.warn(
@@ -655,11 +646,8 @@ export class SlackService {
       return;
     }
 
-    this.logger.log(`Bot token found for team: ${teamId}, event type: ${event.type}`);
-
     // Handle message events
     if (event.type === 'message') {
-      this.logger.log(`Processing message event for team: ${teamId}`);
       await this.handleMessageEvent(event, credentials.botToken, teamId, widget.workspaceId);
     } else {
       this.logger.log(`Ignoring event type: ${event.type} for team: ${teamId}`);
@@ -708,18 +696,28 @@ export class SlackService {
     // If message is not in a thread, create a new thread using message's ts
     const replyThreadTs = threadTs || messageTs;
 
-    try {
-      // Ensure bot is in the channel
-      await this.joinChannel(botToken, channelId);
+    const client = new WebClient(botToken);
 
+    try {
       // Send "thinking" placeholder in thread
-      const thinkingResult = await this.sendMessage(
-        botToken,
-        channelId,
-        `🤔 ${botName} is thinking...`,
-        replyThreadTs,
-      );
-      const thinkingTs = thinkingResult.ts || replyThreadTs;
+      let thinkingTs: string | undefined;
+      try {
+        const thinkingResponse = await client.chat.postMessage({
+          channel: channelId,
+          text: `🤔 ${botName} is thinking...`,
+          thread_ts: replyThreadTs,
+        });
+
+        if (!thinkingResponse.ok) {
+          throw new Error(thinkingResponse.error || 'Failed to send thinking message');
+        }
+
+        thinkingTs = thinkingResponse.ts || replyThreadTs;
+      } catch (error) {
+        const err = error as Error;
+        this.logger.error(`Failed to send thinking message: ${err.message || 'unknown'}`);
+        thinkingTs = replyThreadTs;
+      }
 
       // Get AI-generated response using RAG
       const ragResponse = await this.ragService.queryWithRAG(workspaceId, messageText, {
@@ -734,30 +732,45 @@ export class SlackService {
         this.logger.warn(
           'No valid timestamp found to update the thinking message; sending a new message instead.',
         );
-        const fallbackResult = await this.sendMessage(
-          botToken,
-          channelId,
-          replyText,
-          replyThreadTs,
-        );
-        if (fallbackResult.ok) {
-          this.logger.log(
-            `Replied to message in channel ${channelId} (thread: ${threadTs ? 'existing' : 'new'})`,
-          );
-        } else if (fallbackResult.error) {
-          this.logger.error(`Failed to send reply: ${fallbackResult.error}`);
+        try {
+          const fallbackResponse = await client.chat.postMessage({
+            channel: channelId,
+            text: replyText,
+            thread_ts: replyThreadTs,
+          });
+
+          if (fallbackResponse.ok) {
+            this.logger.log(
+              `Replied to message in channel ${channelId} (thread: ${threadTs ? 'existing' : 'new'})`,
+            );
+          } else {
+            this.logger.error(`Failed to send reply: ${fallbackResponse.error}`);
+          }
+        } catch (error) {
+          const err = error as Error;
+          this.logger.error(`Failed to send reply: ${err.message || 'unknown'}`);
         }
         return;
       }
 
-      const result = await this.updateMessage(botToken, channelId, safeThinkingTs, replyText);
+      // Update the thinking message with the final reply
+      try {
+        const updateResponse = await client.chat.update({
+          channel: channelId,
+          ts: safeThinkingTs,
+          text: replyText,
+        });
 
-      if (result.ok) {
-        this.logger.log(
-          `Replied to message in channel ${channelId} (thread: ${threadTs ? 'existing' : 'new'})`,
-        );
-      } else if (result.error) {
-        this.logger.error(`Failed to send reply: ${result.error}`);
+        if (updateResponse.ok) {
+          this.logger.log(
+            `Replied to message in channel ${channelId} (thread: ${threadTs ? 'existing' : 'new'})`,
+          );
+        } else {
+          this.logger.error(`Failed to update message: ${updateResponse.error}`);
+        }
+      } catch (error) {
+        const err = error as Error;
+        this.logger.error(`Failed to update message: ${err.message || 'unknown error'}`);
       }
     } catch (error: unknown) {
       if (error instanceof Error) {
@@ -875,6 +888,7 @@ export class SlackService {
     threadTs?: string,
   ): Promise<{ ok: boolean; ts?: string; error?: string }> {
     const client = this.getClient(botToken);
+
     try {
       const response = await client.chat.postMessage({
         channel: channelId,
