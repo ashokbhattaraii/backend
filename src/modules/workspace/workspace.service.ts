@@ -111,6 +111,7 @@ export class WorkspaceService {
     });
 
     const rawKey = 'rk_' + randomBytes(32).toString('hex');
+
     await this.prisma.workspaceApiKey.create({
       data: {
         workspaceId: workspace.id,
@@ -241,7 +242,7 @@ export class WorkspaceService {
           absPath = join(process.cwd(), normalized.slice(idx));
         }
       }
-    } catch (e) {
+    } catch {
       absPath = null;
     }
 

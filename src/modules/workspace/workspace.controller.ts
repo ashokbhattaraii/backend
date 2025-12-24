@@ -102,7 +102,9 @@ export class WorkspaceController {
 
     // Request file
     const mpFile = await requestMultipartFile({
-      fileRequestFn: req.file.bind(req),
+      fileRequestFn: req.file.bind(req) as (
+        options?: FastifyMultipartOptions,
+      ) => Promise<FastifyMultipartFile | undefined>,
     });
 
     // Validate file (presence and MIME type)
@@ -198,7 +200,6 @@ export class WorkspaceController {
    */
   @Get(':workspaceId/members')
   @ApiGetWorkspaceMembers()
-  // @ContextualRoles({ roles: ['WORKSPACE_ADMIN','WORKSPACE_MEMBER','WORKSPACE_VIEWER','ORG_ADMIN'] })
   getMembers(@Param('workspaceId', ParseUuidPipe) workspaceId: string) {
     return this.workspaceService.getWorkspaceMembers(workspaceId);
   }
