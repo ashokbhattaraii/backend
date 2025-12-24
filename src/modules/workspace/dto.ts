@@ -135,7 +135,7 @@ export class UpdateWorkspaceSettingsDto {
   })
   @IsString()
   @IsNotEmpty()
-  @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
+  @ValidateIf((o: UpdateWorkspaceSettingsDto) => o.provider === PROVIDERS.OPENAI)
   @IsIn(OPENAI_EMBEDDING_MODELS, {
     message: 'This model is not supported. Please select a valid embedding model.',
   })
@@ -147,7 +147,7 @@ export class UpdateWorkspaceSettingsDto {
   })
   @IsString()
   @IsNotEmpty()
-  @ValidateIf((o) => o.provider === PROVIDERS.OPENAI)
+  @ValidateIf((o: UpdateWorkspaceSettingsDto) => o.provider === PROVIDERS.OPENAI)
   @IsIn(OPENAI_CHAT_MODELS, {
     message: 'This chat model is not supported. Please select a valid chat model.',
   })
@@ -173,7 +173,7 @@ export class UpdateWorkspaceSettingsDto {
     example: 'my-secret-api-key',
     description: 'API Key for the selected provider',
   })
-  @ValidateIf((o) => o.provider === 'openAI')
+  @ValidateIf((o: UpdateWorkspaceSettingsDto) => o.provider === PROVIDERS.OPENAI)
   @IsString()
   apiKey?: string;
 }
