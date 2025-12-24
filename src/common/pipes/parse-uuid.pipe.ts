@@ -1,5 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
-import { PipeTransform, Injectable } from '@nestjs/common';
+import { BadRequestException, PipeTransform, Injectable } from '@nestjs/common';
 
 @Injectable()
 export class ParseUuidPipe implements PipeTransform<string> {

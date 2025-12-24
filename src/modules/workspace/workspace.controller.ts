@@ -1,19 +1,6 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Headers,
-  HttpException,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  Put,
-  Req,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpException } from '@nestjs/common';
+import { HttpStatus, Param, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-
 import { ContextualRoles } from '@common/decorators/role.decorator';
 import { ContextualRolesGuard } from '@common/guards/contextual-roles.guard';
 import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
@@ -34,7 +21,6 @@ import {
   UpdateWorkspaceSettingsDto,
 } from '@modules/workspace/dto';
 import { WorkspaceService } from '@modules/workspace/workspace.service';
-import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
 import * as WorkspaceDocs from './workspace.docs';
 
 @ApiTags('Workspace')
@@ -247,8 +233,4 @@ export class WorkspaceController {
   ) {
     return this.workspaceService.setSystemPrompt(req.workspace.id, dto.systemPrompt);
   }
-}
-
-function UseGuards(...guards: any[]): any {
-  return applyDecorators(NestUseGuards(...guards));
 }
