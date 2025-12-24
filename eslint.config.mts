@@ -2,6 +2,8 @@ import js from '@eslint/js';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { defineConfig } from 'eslint/config';
+import eslintConfigPrettier from 'eslint-config-prettier/flat';
+import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default defineConfig([
   {
@@ -11,6 +13,8 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   tseslint.configs.recommended,
+  eslintConfigPrettier,
+  eslintPluginPrettierRecommended,
   {
     languageOptions: {
       parserOptions: {
@@ -35,7 +39,7 @@ export default defineConfig([
       'max-len': [
         'error',
         {
-          code: 100,
+          code: 120,
           tabWidth: 2,
           ignoreUrls: true,
           ignoreStrings: true,
