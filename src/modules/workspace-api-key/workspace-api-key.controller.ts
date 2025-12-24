@@ -1,7 +1,8 @@
-import { Controller, Post, Body, Headers, Req, Delete, Param, Get } from '@nestjs/common';
-import { WorkspaceApiKeyService } from './workspace-api-key.service';
+import { Body, Controller, Delete, Get, Headers, Param, Post, Req } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { CreateApiKeyDto } from './dto';
-import { ApiTags, ApiOperation, ApiHeader, ApiResponse } from '@nestjs/swagger';
+import { ApiCreateApiKey, ApiDeleteApiKey, ApiGetApiKeys } from './workspace-api-key.docs';
+import { WorkspaceApiKeyService } from './workspace-api-key.service';
 
 @ApiTags('Organization API Key')
 @Controller('organization-api-key')
@@ -9,14 +10,7 @@ export class WorkspaceApiKeyController {
   constructor(private readonly apiKeyService: WorkspaceApiKeyService) {}
 
   @Post('create')
-  @ApiOperation({ summary: 'Create a new API key for an organization' })
-  @ApiResponse({ status: 201, description: 'API key successfully created.' })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'user-123',
-  })
+  @ApiCreateApiKey()
   async createApiKey(
     @Headers('x-tenant-id') tenantId: string,
     @Body() dto: CreateApiKeyDto,
@@ -30,27 +24,13 @@ export class WorkspaceApiKeyController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all API keys for an organization' })
-  @ApiResponse({ status: 200, description: 'API keys successfully retrieved.' })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'tenant-123',
-  })
+  @ApiGetApiKeys()
   async getApiKeys(@Headers('x-tenant-id') tenantId: string) {
     return this.apiKeyService.getApiKeys(tenantId);
   }
 
   @Delete(':id')
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'user-123',
-  })
-  @ApiOperation({ summary: 'Delete an API key by id' })
-  @ApiResponse({ status: 200, description: 'API key successfully deleted.' })
+  @ApiDeleteApiKey()
   async deleteApiKey(@Param('id') id: string, @Headers('x-tenant-id') tenantId: string) {
     return this.apiKeyService.deleteApiKey(id, tenantId);
   }
