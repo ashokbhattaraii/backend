@@ -1,3 +1,4 @@
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
 import {
   Body,
   Controller,
@@ -12,19 +13,22 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
-import { ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { ApiTags } from '@nestjs/swagger';
 import * as crypto from 'crypto';
 import { FastifyReply, FastifyRequest } from 'fastify';
+import { OAuthCallbackQueryDto, OAuthInstallQueryDto } from './dto';
 import {
-  ChannelResponseDto,
-  ErrorResponseDto,
-  OAuthCallbackQueryDto,
-  OAuthInstallQueryDto,
-  OAuthInstallResponseDto,
-  SuccessResponseDto,
-  WorkspaceResponseDto,
-} from './dto';
+  ApiGetChannelsForWorkspace,
+  ApiGetInstalledWorkspaces,
+  ApiGetWorkspaceByInternalIdOrSlug,
+  ApiInstallChannel,
+  ApiInstallSlackOAuth,
+  ApiOAuthCallback,
+  ApiToggleWorkspaceStatus,
+  ApiUninstallChannel,
+  ApiUninstallWorkspace,
+} from './slack.docs';
+import type { SlackEventPayload } from './slack.interface';
 import { SlackService } from './slack.service';
 
 @ApiTags('Slack Widget')
@@ -40,21 +44,7 @@ export class SlackController {
    * Returns JSON with installUrl for frontend to handle redirect
    */
   @Get('oauth/install')
-  @ApiOperation({
-    summary: 'Get Slack OAuth installation URL',
-    description: 'Generates a Slack OAuth installation URL for the specified workspace',
-  })
-  @ApiQuery({ name: 'workspaceId', required: false, type: String })
-  @ApiResponse({
-    status: 200,
-    description: 'OAuth installation URL generated successfully',
-    type: OAuthInstallResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to generate OAuth URL',
-    type: ErrorResponseDto,
-  })
+  @ApiInstallSlackOAuth()
   install(@Query() query: OAuthInstallQueryDto, @Res() reply: FastifyReply): void {
     try {
       const installUrl = this.slackService.getInstallUrl(query.workspaceId);
@@ -87,27 +77,7 @@ export class SlackController {
    * GET /oauth/callback?code=xxx&state=xxx
    */
   @Get('oauth/callback')
-  @ApiOperation({
-    summary: 'Handle Slack OAuth callback',
-    description: 'Processes the OAuth callback from Slack and redirects to the frontend',
-  })
-  @ApiQuery({ name: 'code', required: false, type: String })
-  @ApiQuery({ name: 'state', required: false, type: String })
-  @ApiQuery({ name: 'error', required: false, type: String })
-  @ApiResponse({
-    status: 302,
-    description: 'Redirects to frontend with installation details',
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'OAuth authorization failed or missing code',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to complete OAuth flow',
-    type: ErrorResponseDto,
-  })
+  @ApiOAuthCallback()
   async callback(@Query() query: OAuthCallbackQueryDto, @Res() reply: FastifyReply): Promise<void> {
     if (query.error) {
       reply.code(400).send({
@@ -150,17 +120,17 @@ export class SlackController {
    * POST /events
    */
   @Post('events')
-  async handleEvents(
+  handleEvents(
     @Req() req: FastifyRequest & { rawBody?: Buffer },
     @Res() reply: FastifyReply,
     @Headers('x-slack-signature') signature: string,
     @Headers('x-slack-request-timestamp') timestamp: string,
     @Headers('x-slack-retry-num') retryNum: string,
     @Headers('x-slack-retry-reason') retryReason: string,
-    @Body() body: any,
-  ): Promise<void> {
+    @Body() body: SlackEventPayload,
+  ): void {
     // Handle URL verification challenge
-    if (body && body.type === 'url_verification') {
+    if (body.type === 'url_verification') {
       reply.code(200).send({ challenge: body.challenge });
       return;
     }
@@ -173,8 +143,7 @@ export class SlackController {
     }
 
     // Verify raw body is present
-    const rawBody = (req as any).rawBody;
-    if (!rawBody) {
+    if (!req.rawBody) {
       reply.code(400).send({ error: 'Missing raw body for signature verification' });
       return;
     }
@@ -182,19 +151,8 @@ export class SlackController {
     // Verify Slack signature
     const signingSecret = process.env.SLACK_SIGNING_SECRET;
     if (signingSecret && signature && timestamp) {
-      // Get raw body - it should be a Buffer from fastify-raw-body
-      const rawBody = (req as any).rawBody;
-      if (!rawBody) {
-        reply.code(400).send({ error: 'Missing raw body for signature verification' });
-        return;
-      }
-
-      const isValid = this.verifySlackSignature(
-        signingSecret,
-        signature,
-        timestamp,
-        Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(rawBody),
-      );
+      const rawBody = req.rawBody;
+      const isValid = this.verifySlackSignature(signingSecret, signature, timestamp, rawBody);
 
       if (!isValid) {
         reply.code(401).send({ error: 'Invalid signature' });
@@ -250,20 +208,7 @@ export class SlackController {
    * GET /workspaces
    */
   @Get('workspaces')
-  @ApiOperation({
-    summary: 'Get all installed Slack workspaces',
-    description: 'Returns a list of all Slack workspaces where the app is installed',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'List of installed workspaces',
-    type: [WorkspaceResponseDto],
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to fetch workspaces',
-    type: ErrorResponseDto,
-  })
+  @ApiGetInstalledWorkspaces()
   async getWorkspaces(@Res() reply: FastifyReply): Promise<void> {
     try {
       const workspaces = await this.slackService.getWorkspaces();
@@ -283,32 +228,7 @@ export class SlackController {
    * Automatically detects if identifier is a UUID (workspaceId) or slug
    */
   @Get('workspaces/:identifier')
-  @ApiOperation({
-    summary: 'Get Slack workspace by internal workspace ID or slug',
-    description:
-      'Returns the Slack workspace information for the specified internal workspace ID or slug. Automatically detects if the identifier is a UUID or slug.',
-  })
-  @ApiParam({
-    name: 'identifier',
-    description: 'Workspace ID (UUID) or slug. The endpoint automatically detects the type.',
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    type: String,
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Slack workspace found',
-    type: WorkspaceResponseDto,
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Workspace or Slack workspace not found',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to fetch workspace',
-    type: ErrorResponseDto,
-  })
+  @ApiGetWorkspaceByInternalIdOrSlug()
   async getWorkspaceByInternalIdOrSlug(
     @Param('identifier') identifier: string,
     @Res() reply: FastifyReply,
@@ -337,46 +257,7 @@ export class SlackController {
    * PATCH /workspaces/:workspaceId/toggle
    */
   @Patch('workspaces/:workspaceId/toggle')
-  @ApiOperation({
-    summary: 'Toggle Slack workspace status',
-    description:
-      'Toggles the active/inactive status of a Slack workspace for the specified workspace UUID.',
-  })
-  @ApiParam({
-    name: 'workspaceId',
-    description: 'Workspace ID (UUID)',
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    type: String,
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Workspace status toggled successfully',
-    schema: {
-      type: 'object',
-      properties: {
-        status: {
-          type: 'boolean',
-          description: 'New status (true = active, false = inactive)',
-        },
-        message: { type: 'string', description: 'Status change message' },
-      },
-    },
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Invalid UUID format',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Workspace or Slack workspace not found',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to toggle workspace status',
-    type: ErrorResponseDto,
-  })
+  @ApiToggleWorkspaceStatus()
   async toggleWorkspaceStatus(
     @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Res() reply: FastifyReply,
@@ -405,32 +286,7 @@ export class SlackController {
    * GET /workspaces/:workspaceId/channels
    */
   @Get('workspaces/:workspaceId/channels')
-  @ApiOperation({
-    summary: 'Get all channels for a Slack workspace',
-    description:
-      'Returns a list of all channels in the specified Slack workspace with their connection status',
-  })
-  @ApiParam({
-    name: 'workspaceId',
-    description: 'Internal workspace ID (UUID)',
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    type: String,
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'List of channels',
-    type: [ChannelResponseDto],
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Workspace or Slack workspace not found',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to fetch channels',
-    type: ErrorResponseDto,
-  })
+  @ApiGetChannelsForWorkspace()
   async getChannels(
     @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Res() reply: FastifyReply,
@@ -459,37 +315,7 @@ export class SlackController {
    * POST /workspaces/:workspaceId/channels/:channelId/install
    */
   @Post('workspaces/:workspaceId/channels/:channelId/install')
-  @ApiOperation({
-    summary: 'Install bot to a Slack channel',
-    description:
-      'Joins the bot to the specified channel in Slack and adds it to the workspace targets array',
-  })
-  @ApiParam({
-    name: 'workspaceId',
-    description: 'Internal workspace ID (UUID)',
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    type: String,
-  })
-  @ApiParam({
-    name: 'channelId',
-    description: 'Slack channel ID',
-    example: 'C0A335M7MHU',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Channel installed successfully',
-    type: SuccessResponseDto,
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Workspace or Slack workspace not found',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to install channel',
-    type: ErrorResponseDto,
-  })
+  @ApiInstallChannel()
   async installChannel(
     @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Param('channelId') channelId: string,
@@ -522,37 +348,7 @@ export class SlackController {
    * POST /workspaces/:workspaceId/channels/:channelId/uninstall
    */
   @Post('workspaces/:workspaceId/channels/:channelId/uninstall')
-  @ApiOperation({
-    summary: 'Uninstall bot from a Slack channel',
-    description:
-      'Removes the bot from the specified channel in Slack and removes it from the workspace targets array',
-  })
-  @ApiParam({
-    name: 'workspaceId',
-    description: 'Internal workspace ID (UUID)',
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    type: String,
-  })
-  @ApiParam({
-    name: 'channelId',
-    description: 'Slack channel ID',
-    example: 'C0A335M7MHU',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Channel uninstalled successfully',
-    type: SuccessResponseDto,
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Workspace or Slack workspace not found',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to uninstall channel',
-    type: ErrorResponseDto,
-  })
+  @ApiUninstallChannel()
   async uninstallChannel(
     @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Param('channelId') channelId: string,
@@ -585,32 +381,7 @@ export class SlackController {
    * DELETE /workspaces/:workspaceId
    */
   @Delete('workspaces/:workspaceId')
-  @ApiOperation({
-    summary: 'Uninstall app from Slack workspace',
-    description:
-      'Completely removes the app from the specified Slack workspace, revoking all tokens',
-  })
-  @ApiParam({
-    name: 'workspaceId',
-    description: 'Internal workspace ID (UUID)',
-    example: '550e8400-e29b-41d4-a716-446655440000',
-    type: String,
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Workspace uninstalled successfully',
-    type: SuccessResponseDto,
-  })
-  @ApiResponse({
-    status: 404,
-    description: 'Workspace or Slack workspace not found',
-    type: ErrorResponseDto,
-  })
-  @ApiResponse({
-    status: 500,
-    description: 'Failed to uninstall workspace',
-    type: ErrorResponseDto,
-  })
+  @ApiUninstallWorkspace()
   async uninstallWorkspace(
     @Param('workspaceId', ParseUuidPipe) workspaceId: string,
     @Res() reply: FastifyReply,
