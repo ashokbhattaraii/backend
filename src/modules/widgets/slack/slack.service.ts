@@ -699,11 +699,21 @@ export class SlackService {
       }
 
       // Get AI-generated response using RAG
-      const ragResponse = await this.ragService.queryWithRAG(workspaceId, messageText, {
-        maxSources: 1,
-        includeMetadata: false,
-      });
-      const replyText = ragResponse.answer;
+      let replyText: string;
+      try {
+        const ragResponse = await this.ragService.queryWithRAG(workspaceId, messageText, {
+          maxSources: 1,
+          includeMetadata: false,
+        });
+        replyText = ragResponse.answer;
+      } catch (ragError: unknown) {
+        const err = ragError as Error;
+        this.logger.error(
+          `RAG query failed for workspace ${workspaceId}: ${err.message || 'unknown error'}`,
+          err.stack,
+        );
+        replyText = `⚠️ Sorry, I encountered an error while processing your request. Please try again later.`;
+      }
 
       // Update the placeholder message with the final reply
       const safeThinkingTs = thinkingTs || replyThreadTs || messageTs;
