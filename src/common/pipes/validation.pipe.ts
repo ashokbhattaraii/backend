@@ -9,7 +9,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
 @Injectable()
-export class ValidationPipe<T = any> implements PipeTransform<T> {
+export class ValidationPipe<T = unknown> implements PipeTransform<T> {
   async transform(value: T, metadata: ArgumentMetadata): Promise<T> {
     const { metatype } = metadata;
     if (!metatype || !this.toValidate(metatype)) {
@@ -23,7 +23,7 @@ export class ValidationPipe<T = any> implements PipeTransform<T> {
     return value;
   }
 
-  private toValidate(metatype: Type<any>): boolean {
+  private toValidate(metatype: Type<unknown>): boolean {
     const types = [String, Boolean, Number, Array, Object];
     return !types.find((type) => metatype === type);
   }

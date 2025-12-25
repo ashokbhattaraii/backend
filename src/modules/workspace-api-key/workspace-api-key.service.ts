@@ -26,7 +26,7 @@ export class WorkspaceApiKeyService {
         createdBy,
       },
     });
-    const { ...safeApiKey } = response;
+    const { workspaceId: _workspaceId, ...safeApiKey } = response;
     return {
       ...safeApiKey,
       apiKey: rawKey,

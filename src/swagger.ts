@@ -1,5 +1,4 @@
-import { Logger } from '@nestjs/common';
-import { INestApplication } from '@nestjs/common';
+import { Logger, INestApplication } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder, OpenAPIObject } from '@nestjs/swagger';
 
 export function setupSwagger(app: INestApplication) {

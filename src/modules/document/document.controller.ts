@@ -1,12 +1,11 @@
 import { FastifyMultipartOptions } from '@fastify/multipart';
 import {
-  applyDecorators,
   Controller,
   Delete,
   Get,
   HttpException,
   HttpStatus,
-  UseGuards as NestUseGuards,
+  UseGuards,
   Param,
   Patch,
   Post,
@@ -315,9 +314,4 @@ export class DocumentController {
 
     return this.documentService.toggleDocumentStatus(workspaceId, documentId);
   }
-}
-
-function UseGuards(...guards: any[]) {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-  return applyDecorators(NestUseGuards(...guards));
 }

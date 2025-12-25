@@ -1,15 +1,5 @@
-import {
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  HttpException,
-  HttpStatus,
-  Req,
-  applyDecorators,
-} from '@nestjs/common';
-import { UseGuards as NestUseGuards } from '@nestjs/common';
+import { Controller, Delete, Get, Req, UseGuards } from '@nestjs/common';
+import { Param, Post, HttpException, HttpStatus } from '@nestjs/common';
 import {
   ApiOperation,
   ApiResponse,
@@ -239,9 +229,4 @@ interface FastifyMultipartFile {
   fields: Record<string, unknown>;
   _bufIndex?: number;
   value?: unknown;
-}
-
-function UseGuards(...guards: any[]) {
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-  return applyDecorators(NestUseGuards(...guards));
 }

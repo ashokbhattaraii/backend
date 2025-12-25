@@ -1,19 +1,6 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Headers,
-  HttpException,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-  Put,
-  Req,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpException } from '@nestjs/common';
+import { HttpStatus, Param, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-
 import { ContextualRoles } from '@common/decorators/role.decorator';
 import { ContextualRolesGuard } from '@common/guards/contextual-roles.guard';
 import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
@@ -34,21 +21,7 @@ import {
   UpdateWorkspaceSettingsDto,
 } from '@modules/workspace/dto';
 import { WorkspaceService } from '@modules/workspace/workspace.service';
-import { applyDecorators, UseGuards as NestUseGuards } from '@nestjs/common';
-import {
-  ApiCreateWorkspace,
-  ApiDeleteWorkspace,
-  ApiGetMyWorkspaces,
-  ApiGetWorkspaceMembers,
-  ApiGetWorkspaceSettings,
-  ApiInviteWorkspaceMember,
-  ApiRemoveUserFromWorkspace,
-  ApiRemoveWorkspaceImage,
-  ApiSetSystemPrompt,
-  ApiUpdateWorkspace,
-  ApiUpdateWorkspaceSettings,
-  ApiUploadWorkspacePhoto,
-} from './workspace.docs';
+import * as WorkspaceDocs from './workspace.docs';
 
 @ApiTags('Workspace')
 @Controller('workspaces')
@@ -66,17 +39,17 @@ export class WorkspaceController {
   ];
 
   /**
-   * PRD Section 3.5: Get user's workspaces for dashboard navigation
+   * Get user's workspaces for dashboard navigation
    * Used by both Admin and Member dashboards to show available workspaces
    */
   @Get('my-workspaces')
-  @ApiGetMyWorkspaces()
+  @WorkspaceDocs.ApiGetMyWorkspaces()
   async getMyWorkspaces(@Req() req: { user: { id: string } }) {
     return this.workspaceService.getUserWorkspaces(req.user.id);
   }
 
   @Post(':workspaceId/photo')
-  @ApiUploadWorkspacePhoto()
+  @WorkspaceDocs.ApiUploadWorkspacePhoto()
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   async uploadWorkspacePhoto(
     @Param('workspaceId') workspaceId: string,
@@ -132,7 +105,7 @@ export class WorkspaceController {
   }
 
   @Delete(':workspaceId/remove-image')
-  @ApiRemoveWorkspaceImage()
+  @WorkspaceDocs.ApiRemoveWorkspaceImage()
   async removeWorkspaceImage(
     @Param('workspaceId') workspaceId: string,
     @Req() req: { user: { id: string } },
@@ -144,7 +117,7 @@ export class WorkspaceController {
   }
 
   @Get('settings')
-  @ApiGetWorkspaceSettings()
+  @WorkspaceDocs.ApiGetWorkspaceSettings()
   @ContextualRoles({
     roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN', 'WORKSPACE_MEMBER'],
   })
@@ -160,7 +133,7 @@ export class WorkspaceController {
    * Only ORG_ADMIN can create workspaces, creator becomes WORKSPACE_ADMIN
    */
   @Post()
-  @ApiCreateWorkspace()
+  @WorkspaceDocs.ApiCreateWorkspace()
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   createWorkspace(@Body() dto: CreateWorkspaceDto, @Req() req: { user: { id: string } }) {
     return this.workspaceService.createWorkspace(
@@ -172,12 +145,12 @@ export class WorkspaceController {
   }
 
   /**
-   * PRD Section 3.4: Invite members to workspace
+   * Invite members to workspace
    * WORKSPACE_ADMIN can invite users by email to join workspace
    * System generates invitation token and sends email
    */
   @Post('invite')
-  @ApiInviteWorkspaceMember()
+  @WorkspaceDocs.ApiInviteWorkspaceMember()
   @ContextualRoles({ roles: ['WORKSPACE_ADMIN', 'ORG_ADMIN'] })
   inviteUser(
     @Body() dto: AddUserDto,
@@ -199,20 +172,20 @@ export class WorkspaceController {
    * Accessible to workspace members and admins
    */
   @Get(':workspaceId/members')
-  @ApiGetWorkspaceMembers()
+  @WorkspaceDocs.ApiGetWorkspaceMembers()
   getMembers(@Param('workspaceId', ParseUuidPipe) workspaceId: string) {
     return this.workspaceService.getWorkspaceMembers(workspaceId);
   }
 
   @Patch(':workspaceId')
-  @ApiUpdateWorkspace()
+  @WorkspaceDocs.ApiUpdateWorkspace()
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   updateWorkspace(@Param('workspaceId') workspaceId: string, @Body() dto: UpdateWorkspaceDto) {
     return this.workspaceService.updateWorkspace(workspaceId, dto);
   }
 
   @Delete(':workspaceId')
-  @ApiDeleteWorkspace()
+  @WorkspaceDocs.ApiDeleteWorkspace()
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   async deleteWorkspace(
     @Param('workspaceId') workspaceId: string,
@@ -223,7 +196,7 @@ export class WorkspaceController {
 
   /* update workspace setting*/
   @Put('settings')
-  @ApiUpdateWorkspaceSettings()
+  @WorkspaceDocs.ApiUpdateWorkspaceSettings()
   @ContextualRoles({ roles: ['ORG_ADMIN', 'WORKSPACE_ADMIN'] })
   async updateWorkspaceSettings(
     @Headers('x-tenant-id') tenantId: string,
@@ -238,7 +211,7 @@ export class WorkspaceController {
    * Cannot remove self or other workspace admins
    */
   @Delete(':workspaceId/remove-user')
-  @ApiRemoveUserFromWorkspace()
+  @WorkspaceDocs.ApiRemoveUserFromWorkspace()
   @ContextualRoles({ roles: ['WORKSPACE_ADMIN', 'ORG_ADMIN'] })
   removeUser(
     @Param('workspaceId', ParseUuidPipe) workspaceId: string,
@@ -249,7 +222,7 @@ export class WorkspaceController {
   }
 
   @Post('/settings/systemPrompt')
-  @ApiSetSystemPrompt()
+  @WorkspaceDocs.ApiSetSystemPrompt()
   setSystemPrompt(
     @Req()
     req: {
@@ -260,8 +233,4 @@ export class WorkspaceController {
   ) {
     return this.workspaceService.setSystemPrompt(req.workspace.id, dto.systemPrompt);
   }
-}
-
-function UseGuards(...guards: any[]): any {
-  return applyDecorators(NestUseGuards(...guards));
 }
