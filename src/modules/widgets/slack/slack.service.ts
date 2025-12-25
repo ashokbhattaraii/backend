@@ -1,39 +1,22 @@
+import { RAGService } from '@modules/rag/rag.service';
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { WebClient } from '@slack/web-api';
-import { WidgetsService } from '../widgets.service';
 import { WidgetService } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
-import { RAGService } from '@modules/rag/rag.service';
-
-interface Channel {
-  id: string;
-  name: string;
-  is_private?: boolean;
-  is_archived?: boolean;
-  is_member?: boolean;
-}
-
-interface SlackEvent {
-  type: string;
-  team?: string;
-  event?: {
-    type: string;
-    text?: string;
-    user?: string;
-    channel?: string;
-    ts?: string;
-    thread_ts?: string;
-    bot_id?: string;
-    subtype?: string;
-  };
-}
-
-interface SlackEventPayload {
-  type?: string;
-  challenge?: string;
-  team_id?: string;
-  event?: SlackEvent['event'];
-}
+import { GenericMessageEvent } from '@slack/types';
+import { WebClient } from '@slack/web-api';
+import { WidgetsService } from '../widgets.service';
+import {
+  EventCallbackPayload,
+  GetAllChannelsResult,
+  GetChannelInfoResult,
+  GetInstallUrlResult,
+  GetPublicChannelsResult,
+  GetWorkspacesResult,
+  HandleOAuthCallbackResult,
+  SendMessageResult,
+  ToggleWorkspaceStatusResult,
+  UpdateMessageResult,
+} from './slack.interface';
 
 @Injectable()
 export class SlackService {
@@ -68,7 +51,7 @@ export class SlackService {
    * Generate the OAuth install URL
    * @param workspaceId - The workspace ID to associate with this installation
    */
-  getInstallUrl(workspaceId?: string): string {
+  getInstallUrl(workspaceId?: string): GetInstallUrlResult {
     // Validate required configuration
     if (!this.clientId) {
       throw new Error('SLACK_CLIENT_ID is not configured');
@@ -104,15 +87,7 @@ export class SlackService {
    * @param code - OAuth authorization code
    * @param state - State parameter containing workspaceId
    */
-  async handleOAuthCallback(
-    code: string,
-    state: string,
-  ): Promise<{
-    teamId: string;
-    teamName?: string;
-    workspaceId: string;
-    workspaceSlug: string;
-  }> {
+  async handleOAuthCallback(code: string, state: string): Promise<HandleOAuthCallbackResult> {
     try {
       const client = new WebClient();
 
@@ -206,9 +181,7 @@ export class SlackService {
   /**
    * Get all installed workspaces
    */
-  async getWorkspaces(): Promise<
-    Array<{ teamId: string; teamName?: string; installedAt: string }>
-  > {
+  async getWorkspaces(): Promise<GetWorkspacesResult> {
     const widgets = await this.widgetsService.getWidgetsByService(WidgetService.slack);
     return widgets.map((widget) => {
       const credentials = widget.credentials as {
@@ -278,7 +251,7 @@ export class SlackService {
       teamId: credentials.teamId,
       teamName: credentials.teamName,
       installedAt: credentials.installedAt || widget.createdAt.toISOString(),
-      status: widget.status, // Include the widget status (active/inactive)
+      status: widget.status,
     };
   }
 
@@ -286,7 +259,7 @@ export class SlackService {
    * Toggle Slack workspace status (active/inactive)
    * @param workspaceId - Workspace UUID
    */
-  async toggleWorkspaceStatus(workspaceId: string): Promise<{ status: boolean; message: string }> {
+  async toggleWorkspaceStatus(workspaceId: string): Promise<ToggleWorkspaceStatusResult> {
     if (!workspaceId) {
       throw new NotFoundException('Workspace ID must be provided');
     }
@@ -318,7 +291,7 @@ export class SlackService {
    * Get all channels for a workspace
    * @param workspaceId - Internal workspace UUID
    */
-  async getChannelsForWorkspace(workspaceId: string): Promise<Channel[]> {
+  async getChannelsForWorkspace(workspaceId: string): Promise<any[]> {
     const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
     if (!widget) {
       throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
@@ -330,6 +303,10 @@ export class SlackService {
     }
 
     const allChannels = await this.getAllChannels(credentials.botToken);
+
+    if (!allChannels) {
+      throw new Error('Failed to fetch channels');
+    }
 
     // Get all channels that are already associated with other internal workspaces
     const otherWidgets = await this.prisma.widget.findMany({
@@ -359,17 +336,17 @@ export class SlackService {
     const currentTargets = widget.targets || [];
     const filteredChannels = allChannels.filter((channel) => {
       // Keep channel if it's already in current workspace's targets
-      if (currentTargets.includes(channel.id)) {
+      if (currentTargets.includes(channel?.id as string)) {
         return true;
       }
       // Exclude channel if it's used by another workspace
-      return !usedChannelIds.has(channel.id);
+      return !usedChannelIds.has(channel?.id as string);
     });
 
     // Mark channels that are in the current workspace's targets array
     return filteredChannels.map((channel) => ({
       ...channel,
-      is_member: currentTargets.includes(channel.id) || channel.is_member,
+      is_member: currentTargets.includes(channel?.id as string) || channel?.is_member,
     }));
   }
 
@@ -614,10 +591,9 @@ export class SlackService {
   /**
    * Process incoming Slack event
    */
-  async processEvent(body: SlackEventPayload): Promise<void> {
-    const payload: SlackEventPayload = body || {};
-    const event = payload.event;
-    const teamId = payload.team_id;
+  async processEvent(body: EventCallbackPayload): Promise<void> {
+    const event = body.event;
+    const teamId = body.team_id;
 
     this.logger.log(`Event received - teamId: ${teamId}, eventType: ${event?.type}`);
 
@@ -650,7 +626,7 @@ export class SlackService {
     if (event.type === 'message') {
       await this.handleMessageEvent(event, credentials.botToken, teamId, widget.workspaceId);
     } else {
-      this.logger.log(`Ignoring event type: ${event.type} for team: ${teamId}`);
+      this.logger.log(`Ignoring event type: ${String(event.type)} for team: ${teamId}`);
     }
   }
 
@@ -658,7 +634,7 @@ export class SlackService {
    * Handle message events
    */
   private async handleMessageEvent(
-    event: SlackEvent['event'],
+    event: GenericMessageEvent,
     botToken: string,
     teamId: string,
     workspaceId: string,
@@ -666,19 +642,22 @@ export class SlackService {
     if (!event) return;
 
     // Skip bot messages and messages from bots
-    if (event.bot_id || event.subtype === 'bot_message') {
+    if ('bot_id' in event && event.bot_id) {
+      return;
+    }
+    if ('subtype' in event && event.subtype === 'bot_message') {
       return;
     }
 
-    // Skip if no text or channel
-    if (!event.text || !event.channel) {
+    // Skip if no text or channel (type guard to ensure we have a message with text)
+    if (!('text' in event) || !event.text || !('channel' in event) || !event.channel) {
       return;
     }
 
     const channelId = event.channel;
     const messageText = event.text;
-    const messageTs = event.ts;
-    const threadTs = event.thread_ts; // If this exists, message is in a thread
+    const messageTs = 'ts' in event ? event.ts : undefined;
+    const threadTs = 'thread_ts' in event ? event.thread_ts : undefined;
 
     this.logger.log(
       `Received message in channel ${channelId} (team: ${teamId}): ${messageText.substring(0, 50)}...`,
@@ -781,13 +760,6 @@ export class SlackService {
     }
   }
 
-  /**
-   * Utility to pause execution
-   */
-  private sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
-
   // ==================== Event Processing Methods End ====================
 
   // ==================== Slack API Methods Start ====================
@@ -795,7 +767,7 @@ export class SlackService {
   /**
    * Get list of public channels
    */
-  async getPublicChannels(botToken: string): Promise<Channel[]> {
+  async getPublicChannels(botToken: string): Promise<GetPublicChannelsResult> {
     const client = this.getClient(botToken);
     try {
       const response = await client.conversations.list({
@@ -807,7 +779,7 @@ export class SlackService {
         throw new Error(response.error || 'Failed to fetch channels');
       }
 
-      return (response.channels as Channel[]) || [];
+      return response.channels;
     } catch (error: unknown) {
       const err = error as Error;
       this.logger.error(`Failed to get public channels: ${err.message || 'unknown error'}`);
@@ -818,7 +790,7 @@ export class SlackService {
   /**
    * Get all channels (public and private)
    */
-  async getAllChannels(botToken: string): Promise<Channel[]> {
+  async getAllChannels(botToken: string): Promise<GetAllChannelsResult> {
     const client = this.getClient(botToken);
     try {
       const response = await client.conversations.list({
@@ -830,7 +802,7 @@ export class SlackService {
         throw new Error(response.error || 'Failed to fetch channels');
       }
 
-      return (response.channels as Channel[]) || [];
+      return response.channels;
     } catch (error: unknown) {
       const err = error as Error;
       this.logger.error(`Failed to get all channels: ${err.message || 'unknown error'}`);
@@ -886,7 +858,7 @@ export class SlackService {
     channelId: string,
     text: string,
     threadTs?: string,
-  ): Promise<{ ok: boolean; ts?: string; error?: string }> {
+  ): Promise<SendMessageResult> {
     const client = this.getClient(botToken);
 
     try {
@@ -922,7 +894,7 @@ export class SlackService {
     channelId: string,
     ts: string,
     text: string,
-  ): Promise<{ ok: boolean; ts?: string; error?: string }> {
+  ): Promise<UpdateMessageResult> {
     const client = this.getClient(botToken);
     try {
       const response = await client.chat.update({
@@ -952,7 +924,7 @@ export class SlackService {
   /**
    * Get channel info
    */
-  async getChannelInfo(botToken: string, channelId: string): Promise<Channel | null> {
+  async getChannelInfo(botToken: string, channelId: string): Promise<GetChannelInfoResult> {
     const client = this.getClient(botToken);
     try {
       const response = await client.conversations.info({ channel: channelId });
@@ -961,7 +933,7 @@ export class SlackService {
         return null;
       }
 
-      return response.channel as Channel;
+      return response.channel;
     } catch (error: unknown) {
       const err = error as Error;
       this.logger.error(`Failed to get channel info: ${err.message || 'unknown error'}`);
