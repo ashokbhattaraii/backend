@@ -85,6 +85,4 @@ export type UpdateMessageErrorResult = {
 
 export type UpdateMessageResult = Readonly<UpdateMessageSuccessResult | UpdateMessageErrorResult>;
 
-export type GetChannelInfoResult = ConversationsInfoResponse['channel'] | null;
-
-export type GetChannelsForWorkspaceResult = ConversationsListResponse['channels'];
+export type GetChannelInfoResult = ConversationsInfoResponse['channel'][];

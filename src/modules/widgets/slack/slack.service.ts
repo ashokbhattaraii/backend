@@ -291,7 +291,7 @@ export class SlackService {
    * Get all channels for a workspace
    * @param workspaceId - Internal workspace UUID
    */
-  async getChannelsForWorkspace(workspaceId: string): Promise<any[]> {
+  async getChannelsForWorkspace(workspaceId: string): Promise<GetChannelInfoResult> {
     const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
     if (!widget) {
       throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
