@@ -7,8 +7,10 @@ import { WebClient } from '@slack/web-api';
 import { WidgetsService } from '../widgets.service';
 import {
   EventCallbackPayload,
+  FindWidgetByTeamIdResult,
   GetAllChannelsResult,
   GetChannelInfoResult,
+  GetChannelsForWorkspaceResult,
   GetInstallUrlResult,
   GetPublicChannelsResult,
   GetWorkspacesResult,
@@ -291,7 +293,7 @@ export class SlackService {
    * Get all channels for a workspace
    * @param workspaceId - Internal workspace UUID
    */
-  async getChannelsForWorkspace(workspaceId: string): Promise<GetChannelInfoResult> {
+  async getChannelsForWorkspace(workspaceId: string): Promise<GetChannelsForWorkspaceResult> {
     const widget = await this.widgetsService.getWidget(workspaceId, WidgetService.slack);
     if (!widget) {
       throw new NotFoundException(`Slack workspace not found for workspace ID: ${workspaceId}`);
@@ -607,7 +609,7 @@ export class SlackService {
       return;
     }
 
-    const widget = await this.widgetsService.findWidgetByTeamId(teamId, WidgetService.slack);
+    const widget = await this.findWidgetByTeamId(teamId);
     if (!widget) {
       this.logger.warn(`No widget found for team: ${teamId}`);
       return;
@@ -952,4 +954,27 @@ export class SlackService {
   }
 
   // ==================== Slack API Methods End ====================
+
+  private async findWidgetByTeamId(teamId: string): Promise<FindWidgetByTeamIdResult> {
+    try {
+      // Get all active Slack widgets and filter by teamId in credentials
+      const widgets = await this.prisma.widget.findMany({
+        where: {
+          service: WidgetService.slack,
+          status: true,
+        },
+      });
+
+      // Filter by teamId in credentials
+      const widget = widgets.find((w) => {
+        const credentials = w.credentials as { teamId?: string } | null;
+        return credentials?.teamId === teamId;
+      });
+
+      return widget || null;
+    } catch (error) {
+      this.logger.error(`Failed to find widget by teamId ${teamId}:`, error);
+      return null;
+    }
+  }
 }
