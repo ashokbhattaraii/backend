@@ -13,6 +13,17 @@ import { InvitationEmailData } from '@services/email/email.interface';
 import * as crypto from 'crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InvitationCreatedEvent } from './events/invitation-created.event';
+import {
+  CreateInvitationResponse,
+  ListInvitationItem,
+  AcceptInvitationResponse,
+  CheckPendingInvitationItem,
+  ResendInvitationResponse,
+  RevokeInvitationResponse,
+  ListInvitationsResponse,
+  InvitationWithRelations,
+  Invitation,
+} from './invitation.interface';
 
 @Injectable()
 export class InvitationService {
@@ -32,7 +43,10 @@ export class InvitationService {
   /**
    * Create a new invitation
    */
-  async createInvitation(dto: CreateInvitationDto, invitedBy: string): Promise<any> {
+  async createInvitation(
+    dto: CreateInvitationDto,
+    invitedBy: string,
+  ): Promise<CreateInvitationResponse> {
     // Check if there's already a pending invitation
     const existingInvitation = await this.prisma.invitation.findFirst({
       where: {
@@ -141,7 +155,7 @@ export class InvitationService {
   /**
    * List pending invitations for an organization
    */
-  async listInvitations(organizationId: string, userId: string): Promise<any[]> {
+  async listInvitations(organizationId: string, userId: string): Promise<ListInvitationItem[]> {
     // Verify user has permission to view invitations
     const membership = await this.prisma.userOrganizationRole.findFirst({
       where: {
@@ -184,7 +198,10 @@ export class InvitationService {
   /**
    * Accept an invitation
    */
-  async acceptInvitation(dto: AcceptInvitationDto, userId: string): Promise<any> {
+  async acceptInvitation(
+    dto: AcceptInvitationDto,
+    userId: string,
+  ): Promise<AcceptInvitationResponse> {
     // Find the invitation
     const invitation = await this.prisma.invitation.findFirst({
       where: {
@@ -293,6 +310,11 @@ export class InvitationService {
         });
       }
 
+      // orgMembership should never be null at this point, but TypeScript doesn't know that
+      if (!orgMembership) {
+        throw new BadRequestException('Failed to create organization membership');
+      }
+
       return {
         message: 'Invitation accepted successfully',
         organization: invitation.organization,
@@ -306,7 +328,7 @@ export class InvitationService {
   /**
    * Cancel/revoke an invitation
    */
-  async cancelInvitation(invitationId: string, userId: string): Promise<any> {
+  async cancelInvitation(invitationId: string, userId: string): Promise<RevokeInvitationResponse> {
     const invitation = await this.prisma.invitation.findUnique({
       where: { id: invitationId },
       include: { organization: true },
@@ -341,7 +363,7 @@ export class InvitationService {
   /**
    * Check for pending invitations for a user (used during signup/login)
    */
-  async checkPendingInvitations(email: string): Promise<any[]> {
+  async checkPendingInvitations(email: string): Promise<CheckPendingInvitationItem[]> {
     const invitations = await this.prisma.invitation.findMany({
       where: {
         email,
@@ -372,7 +394,7 @@ export class InvitationService {
   /**
    * Send invitation email to the invited user
    */
-  private async sendInvitationEmail(invitation: any): Promise<void> {
+  private async sendInvitationEmail(invitation: InvitationWithRelations): Promise<void> {
     try {
       // Get inviter details from auth.users table
       const inviterDetails = await this.prisma.$queryRawUnsafe<
@@ -410,8 +432,11 @@ export class InvitationService {
   /**
    * Resend invitation
    */
-  async resendInvitation(dto: InvitationIdentifierDto, userId: string): Promise<any> {
-    let invitation;
+  async resendInvitation(
+    dto: InvitationIdentifierDto,
+    userId: string,
+  ): Promise<ResendInvitationResponse> {
+    let invitation: InvitationWithRelations | null = null;
 
     if (dto.invitationId) {
       invitation = await this.prisma.invitation.findUnique({
@@ -422,7 +447,12 @@ export class InvitationService {
         },
       });
     } else if (dto.email && dto.orgId) {
-      const where: any = {
+      const where: {
+        email: string;
+        orgId: string;
+        status: InvitationStatus;
+        workspaceId?: string;
+      } = {
         email: dto.email,
         orgId: dto.orgId,
         status: 'PENDING',
@@ -502,15 +532,23 @@ export class InvitationService {
   /**
    * Revoke invitation
    */
-  async revokeInvitation(dto: InvitationIdentifierDto, userId: string): Promise<any> {
-    let invitation;
+  async revokeInvitation(
+    dto: InvitationIdentifierDto,
+    userId: string,
+  ): Promise<RevokeInvitationResponse> {
+    let invitation: Invitation | null = null;
 
     if (dto.invitationId) {
       invitation = await this.prisma.invitation.findUnique({
         where: { id: dto.invitationId },
       });
     } else if (dto.email && dto.orgId) {
-      const where: any = {
+      const where: {
+        email: string;
+        orgId: string;
+        status: InvitationStatus;
+        workspaceId?: string;
+      } = {
         email: dto.email,
         orgId: dto.orgId,
         status: 'PENDING',
@@ -571,19 +609,24 @@ export class InvitationService {
     filters: {
       orgId?: string;
       workspaceId?: string;
-      status?: any;
+      status?: InvitationStatus;
       email?: string;
       page?: number;
       limit?: number;
     },
     userId: string,
-  ): Promise<any> {
+  ): Promise<ListInvitationsResponse> {
     const page = filters.page || 1;
     const limit = filters.limit || 10;
     const skip = (page - 1) * limit;
 
     // Build where clause
-    const where: any = {};
+    const where: {
+      orgId?: string | { in: string[] };
+      workspaceId?: string;
+      status?: InvitationStatus;
+      email?: { contains: string; mode: 'insensitive' };
+    } = {};
 
     if (filters.orgId) {
       // Verify user has permission to view invitations for this org
