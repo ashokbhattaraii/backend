@@ -1,5 +1,6 @@
 import { OnEvent } from '@nestjs/event-emitter';
 import { InvitationCreatedEvent } from '../events/invitation-created.event';
+import type { InvitationWithRelations } from '../invitation.interface';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { EmailService } from 'src/services/email/email.service';
@@ -13,7 +14,7 @@ export class InvitationCreatedListener {
 
   @OnEvent('invitation.created', { async: true })
   async handleInvitationCreated(event: InvitationCreatedEvent) {
-    const invitation = event.invitation;
+    const invitation: InvitationWithRelations = event.invitation;
 
     try {
       // Fetch inviter details
@@ -30,11 +31,11 @@ export class InvitationCreatedListener {
       const emailPayload = {
         email: invitation.email,
         token: invitation.token,
-        organizationName: invitation.organization?.name,
+        organizationName: invitation.organization?.name ?? '',
         workspaceName: invitation.workspace?.name,
-        role: invitation.role,
+        role: String(invitation.role),
         inviterName,
-        message: invitation.message,
+        message: invitation.message ?? undefined,
         expiresAt: invitation.expiresAt,
       };
 

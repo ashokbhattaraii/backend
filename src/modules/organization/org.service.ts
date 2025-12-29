@@ -259,7 +259,7 @@ export class OrgService {
       );
     }
 
-    const data: Record<string, any> = {};
+    const data: Record<string, unknown> = {};
     if (dto.name) {
       const baseSlug = dto.name
         .toLowerCase()
@@ -331,7 +331,7 @@ export class OrgService {
           absPath = join(process.cwd(), normalized.slice(idx));
         }
       }
-    } catch (e) {
+    } catch {
       absPath = null;
     }
 

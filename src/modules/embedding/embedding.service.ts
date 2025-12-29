@@ -60,7 +60,7 @@ export class EmbeddingService {
     workspaceId: string,
     filePath: string,
     documentId: string,
-    meta?: Record<string, any>,
+    meta?: Record<string, unknown>,
   ): Promise<void> {
     try {
       // 0. Get workspace-specific embedding model
@@ -82,7 +82,7 @@ export class EmbeddingService {
       let dataBuffer: Buffer;
       try {
         dataBuffer = fs.readFileSync(filePath);
-      } catch (fileError: any) {
+      } catch (fileError) {
         const errorMessage = fileError instanceof Error ? fileError.message : 'Unknown file error';
         const error = new HttpException(
           `Failed to read PDF file: ${errorMessage}`,
@@ -105,7 +105,7 @@ export class EmbeddingService {
           this.logger.error('PDF parsing resulted in empty text');
           throw error;
         }
-      } catch (parseError: any) {
+      } catch (parseError) {
         const errorMessage =
           parseError instanceof Error ? parseError.message : 'Unknown parsing error';
         const error = new HttpException(
@@ -169,7 +169,7 @@ export class EmbeddingService {
             throw embeddingError;
           }
         }
-      } catch (error: any) {
+      } catch (error) {
         if (error instanceof HttpException) {
           throw error;
         }
@@ -224,7 +224,7 @@ export class EmbeddingService {
         this.logger.log(
           `Successfully stored ${points.length} embeddings for document ${documentId}`,
         );
-      } catch (qdrantError: any) {
+      } catch (qdrantError) {
         const errorMessage =
           qdrantError instanceof Error ? qdrantError.message : 'Unknown vector DB error';
         const error = new HttpException(
@@ -234,7 +234,7 @@ export class EmbeddingService {
         this.logger.error(`Qdrant storage error: ${errorMessage}`);
         throw error;
       }
-    } catch (error: any) {
+    } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       this.logger.error(`Embedding process failed for document ${documentId}:`, errorMessage);
 
@@ -290,7 +290,7 @@ export class EmbeddingService {
       this.logger.log(
         `Successfully removed embeddings for document ${documentId}. Operation ID: ${deleteResult.operation_id}`,
       );
-    } catch (qdrantError: any) {
+    } catch (qdrantError) {
       const errorMessage =
         qdrantError instanceof Error ? qdrantError.message : 'Unknown vector DB error';
       const error = new HttpException(
@@ -305,7 +305,7 @@ export class EmbeddingService {
   async _deleteEntireCollection(workspaceId: string): Promise<void> {
     try {
       await this.qdrant.deleteCollection(workspaceId);
-    } catch (error: any) {
+    } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new HttpException(
         `Failed to delete collection: ${errorMessage}`,

@@ -1,29 +1,7 @@
 import { FastifyMultipartOptions } from '@fastify/multipart';
-import {
-  Controller,
-  Delete,
-  Get,
-  HttpException,
-  HttpStatus,
-  UseGuards,
-  Param,
-  Patch,
-  Post,
-  Query,
-  Req,
-} from '@nestjs/common';
-import {
-  ApiBody,
-  ApiConsumes,
-  ApiCreatedResponse,
-  ApiExtraModels,
-  ApiHeader,
-  ApiOkResponse,
-  ApiOperation,
-  ApiQuery,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { Controller, Delete, Get, HttpException, HttpStatus } from '@nestjs/common';
+import { UseGuards, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { unlink } from 'fs/promises';
 import { join } from 'path';
 import { RolesGuard } from '@common/guards/role.guard';
@@ -35,24 +13,15 @@ import {
 } from '@common/utils/multipart-upload.util';
 import { DocumentService } from './document.service';
 import { getWorkspaceFilesDirPath } from '@common/utils/upload-path.util';
-
-class DocumentDto {
-  id: string;
-  workspaceId: string;
-  fileName: string;
-  url: string;
-  driveFileId?: string;
-  status: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-class UploadResponseDto {
-  message: string;
-  filename: string;
-  url: string;
-  document: DocumentDto;
-}
+import { DocumentDto, GDriveRequest, UploadResponseDto } from './document.interface';
+import {
+  ApiAllFiles,
+  ApiDeleteDoc,
+  ApiDocToggle,
+  ApiIndustryDocs,
+  ApiUploadDoc,
+  ApiUploadDriveDoc,
+} from './document.docs';
 
 @ApiTags('Document')
 @ApiExtraModels(DocumentDto, UploadResponseDto)
@@ -61,37 +30,9 @@ class UploadResponseDto {
 export class DocumentController {
   private static readonly PDF_SIZE_LABEL = '10MB';
   private static readonly PDF_MIME_TYPES = ['application/pdf'];
-
   constructor(private readonly documentService: DocumentService) {}
   @Post('upload')
-  @ApiOperation({ summary: 'Upload a PDF document (max 10MB)' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-      },
-    },
-  })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'workspace-123',
-  })
-  @ApiCreatedResponse({
-    description: 'File uploaded successfully.',
-    type: UploadResponseDto,
-  })
-  @ApiResponse({ status: 400, description: 'Invalid file type or size.' })
-  @ApiResponse({
-    status: 403,
-    description: 'Demo workspace document limit exceeded (max 2 documents).',
-  })
+  @ApiUploadDoc()
   async uploadFile(
     @Req()
     req: {
@@ -104,25 +45,21 @@ export class DocumentController {
     if (!workspaceId) {
       throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
     }
-
     // Get workspace to retrieve orgId for proper folder structure
     const workspace = await this.documentService.getWorkspaceWithOrgId(workspaceId);
     if (!workspace || !workspace.orgId) {
       throw new HttpException('Workspace or organization not found.', HttpStatus.BAD_REQUEST);
     }
-
     // Request file
     const mpFile = await requestMultipartFile({
-      fileRequestFn: req.file.bind(req),
+      fileRequestFn: (opts?: FastifyMultipartOptions) => req.file(opts),
     });
-
     // Validate file (presence and MIME type)
     const file = validateMultipartFile({
       file: mpFile,
       allowedMimeTypes: DocumentController.PDF_MIME_TYPES,
       resourceLabel: 'PDF document',
     });
-
     // Save file to disk
     const destinationDir = getWorkspaceFilesDirPath(workspace.orgId, workspaceId);
     const { relativePath, originalName } = await persistMultipartFile({
@@ -131,10 +68,8 @@ export class DocumentController {
       sizeLimitLabel: DocumentController.PDF_SIZE_LABEL,
       cleanupEmptyDirOnFailure: true,
     });
-
     // Store document record
     const doc = await this.documentService.createDocument(workspaceId, originalName, relativePath);
-
     return {
       message: 'File uploaded successfully',
       filename: originalName,
@@ -144,36 +79,8 @@ export class DocumentController {
   }
 
   @Post('upload-drive')
-  @ApiOperation({ summary: 'Register a Google Drive document' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        fileName: { type: 'string', example: 'internship-letter.docx.pdf' },
-        driveFileId: { type: 'string', example: '1A2B3C4D5E6F7G8H9I0J' },
-        url: {
-          type: 'string',
-          example: 'https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/view?usp=sharing',
-        },
-      },
-      required: ['fileName', 'driveFileId', 'url'],
-    },
-  })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'workspace-123',
-  })
-  @ApiCreatedResponse({
-    description: 'Google Drive document registered.',
-    type: UploadResponseDto,
-  })
-  @ApiResponse({
-    status: 403,
-    description: 'Demo workspace document limit exceeded (max 2 documents).',
-  })
-  async uploadDriveFile(@Req() req: { body: any; workspace?: { id?: string } }) {
+  @ApiUploadDriveDoc()
+  async uploadDriveFile(@Req() req: { body: GDriveRequest; workspace?: { id?: string } }) {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
       throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
@@ -192,20 +99,7 @@ export class DocumentController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all files for the current workspace' })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'workspace-123',
-  })
-  @ApiOkResponse({
-    description: 'List of files for the workspace.',
-    schema: {
-      type: 'array',
-      items: { $ref: '#/components/schemas/DocumentDto' },
-    },
-  })
+  @ApiAllFiles()
   async getAllFiles(@Req() req: { workspace?: { id?: string } }) {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
@@ -215,23 +109,7 @@ export class DocumentController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a document by ID' })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'workspace-123',
-  })
-  @ApiOkResponse({
-    description: 'Document deleted.',
-    schema: {
-      type: 'object',
-      properties: {
-        message: { type: 'string', example: 'Document deleted.' },
-      },
-    },
-  })
-  @ApiResponse({ status: 404, description: 'Document not found.' })
+  @ApiDeleteDoc()
   async deleteDocument(@Param('id') id: string, @Req() req: { workspace?: { id?: string } }) {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
@@ -256,24 +134,7 @@ export class DocumentController {
   }
 
   @Get('industry-docs')
-  @ApiOperation({
-    summary: 'Get documents filtered by industry ( workspaceId = null)',
-  })
-  @ApiOkResponse({
-    description: 'List of documents filtered by industry',
-  })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'workspace-123',
-  })
-  @ApiQuery({
-    name: 'industry',
-    required: false,
-    description: 'Comma-separated industries to filter documents',
-    type: String,
-  })
+  @ApiIndustryDocs()
   async getDocumentsByIndustry(
     @Req() req: { workspace?: { id?: string } },
     @Query('industry') industry?: string,
@@ -283,26 +144,7 @@ export class DocumentController {
   }
 
   @Patch(':documentId/toggle')
-  @ApiOperation({
-    summary: 'Toggle document enabled/disabled status for a workspace (negative check)',
-  })
-  @ApiHeader({
-    name: 'x-tenant-id',
-    description: 'Workspace Slug Only',
-    required: true,
-    example: 'workspace-123',
-  })
-  @ApiOkResponse({
-    description: 'Document status toggled successfully.',
-    schema: {
-      type: 'object',
-      properties: {
-        documentId: { type: 'string' },
-        enabled: { type: 'boolean' },
-        message: { type: 'string' },
-      },
-    },
-  })
+  @ApiDocToggle()
   async toggleDocumentStatus(
     @Param('documentId') documentId: string,
     @Req() req: { workspace?: { id?: string } },

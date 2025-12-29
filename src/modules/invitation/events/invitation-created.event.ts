@@ -1,3 +1,5 @@
+import type { InvitationWithRelations } from '../invitation.interface';
+
 export class InvitationCreatedEvent {
-  constructor(public invitation: any) {}
+  constructor(public invitation: InvitationWithRelations) {}
 }

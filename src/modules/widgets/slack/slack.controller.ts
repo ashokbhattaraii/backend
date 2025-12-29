@@ -145,7 +145,7 @@ export class SlackController {
     @Headers('x-slack-request-timestamp') timestamp: string,
     @Headers('x-slack-retry-num') retryNum: string,
     @Headers('x-slack-retry-reason') retryReason: string,
-    @Body() body: any,
+    @Body() body: { type: string; challenge: string },
   ): Promise<void> {
     // Handle URL verification challenge
     if (body && body.type === 'url_verification') {
@@ -161,7 +161,7 @@ export class SlackController {
     }
 
     // Verify raw body is present
-    const rawBody = (req as any).rawBody;
+    const rawBody = (req as FastifyRequest).rawBody;
     if (!rawBody) {
       reply.code(400).send({ error: 'Missing raw body for signature verification' });
       return;
@@ -171,7 +171,7 @@ export class SlackController {
     const signingSecret = process.env.SLACK_SIGNING_SECRET;
     if (signingSecret && signature && timestamp) {
       // Get raw body - it should be a Buffer from fastify-raw-body
-      const rawBody = (req as any).rawBody;
+      const rawBody = (req as FastifyRequest).rawBody;
       if (!rawBody) {
         reply.code(400).send({ error: 'Missing raw body for signature verification' });
         return;
