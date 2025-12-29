@@ -11,7 +11,6 @@ interface CustomUserRequest extends FastifyRequest {
     id: string;
   };
 }
-
 @Injectable()
 export class UserMiddleware implements NestMiddleware {
   constructor(
