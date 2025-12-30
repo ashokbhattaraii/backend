@@ -794,46 +794,113 @@ export class SlackService {
 
   /**
    * Get list of public channels
+   * Handles pagination to fetch all channels
    */
   async getPublicChannels(botToken: string): Promise<Channel[]> {
     const client = this.getClient(botToken);
+    const allChannels: Channel[] = [];
+    let cursor: string | undefined = undefined;
+    let pageCount = 0;
+
     try {
-      const response = await client.conversations.list({
-        types: 'public_channel',
-        exclude_archived: true,
-      });
+      do {
+        pageCount++;
 
-      if (!response.ok) {
-        throw new Error(response.error || 'Failed to fetch channels');
-      }
+        const response = await client.conversations.list({
+          types: 'public_channel',
+          exclude_archived: true,
+          limit: 200, // Maximum recommended by Slack
+          cursor: cursor, // Use cursor for pagination
+        });
 
-      return (response.channels as Channel[]) || [];
+        if (!response.ok) {
+          throw new Error(response.error || 'Failed to fetch channels');
+        }
+
+        // Add channels from this page
+        if (response.channels && Array.isArray(response.channels)) {
+          allChannels.push(...(response.channels as Channel[]));
+        }
+
+        // Get next cursor from response_metadata
+        cursor = response.response_metadata?.next_cursor;
+
+        // If cursor is empty string, we're done
+        if (!cursor || cursor === '') {
+          break;
+        }
+      } while (cursor);
+
+      this.logger.log(
+        `Total public channels fetched: ${allChannels.length} across ${pageCount} page(s)`,
+      );
+
+      return allChannels;
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(`Failed to get public channels: ${err.message || 'unknown error'}`);
+      this.logger.error(
+        `Failed to get public channels: ${err.message || 'unknown error'}`,
+        err.stack,
+      );
       throw error;
     }
   }
 
   /**
    * Get all channels (public and private)
+   * Handles pagination to fetch all channels
    */
   async getAllChannels(botToken: string): Promise<Channel[]> {
     const client = this.getClient(botToken);
-    try {
-      const response = await client.conversations.list({
-        types: 'public_channel,private_channel',
-        exclude_archived: true,
-      });
+    const allChannels: Channel[] = [];
+    let cursor: string | undefined = undefined;
+    let pageCount = 0;
 
-      if (!response.ok) {
-        throw new Error(response.error || 'Failed to fetch channels');
+    try {
+      do {
+        pageCount++;
+
+        const response = await client.conversations.list({
+          types: 'public_channel,private_channel',
+          exclude_archived: true,
+          limit: 200, // Maximum recommended by Slack
+          cursor: cursor, // Use cursor for pagination
+        });
+
+        if (!response.ok) {
+          throw new Error(response.error || 'Failed to fetch channels');
+        }
+
+        // Add channels from this page
+        if (response.channels && Array.isArray(response.channels)) {
+          allChannels.push(...(response.channels as Channel[]));
+        }
+
+        // Get next cursor from response_metadata
+        cursor = response.response_metadata?.next_cursor;
+
+        // If cursor is empty string, we're done
+        if (!cursor || cursor === '') {
+          break;
+        }
+      } while (cursor);
+
+      this.logger.log(`Total channels fetched: ${allChannels.length} across ${pageCount} page(s)`);
+
+      // Debug: Log channel names (first 10)
+      if (allChannels.length > 0) {
+        this.logger.debug(
+          `Channel names (first 10): ${allChannels
+            .map((c) => c.name)
+            .slice(0, 10)
+            .join(', ')}${allChannels.length > 10 ? '...' : ''}`,
+        );
       }
 
-      return (response.channels as Channel[]) || [];
+      return allChannels;
     } catch (error: unknown) {
       const err = error as Error;
-      this.logger.error(`Failed to get all channels: ${err.message || 'unknown error'}`);
+      this.logger.error(`Failed to get all channels: ${err.message || 'unknown error'}`, err.stack);
       throw error;
     }
   }
