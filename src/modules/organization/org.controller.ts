@@ -68,7 +68,7 @@ export class OrgController {
 
     // Request file
     const mpFile = await requestMultipartFile({
-      fileRequestFn: req.file.bind(req),
+      fileRequestFn: (opts?: FastifyMultipartOptions) => req.file(opts),
     });
 
     // Validate file (presence and MIME type)

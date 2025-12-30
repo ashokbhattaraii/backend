@@ -1,41 +1,24 @@
 import { Controller, Delete, Get, Req, UseGuards } from '@nestjs/common';
 import { Param, Post, HttpException, HttpStatus } from '@nestjs/common';
-import {
-  ApiOperation,
-  ApiResponse,
-  ApiTags,
-  ApiConsumes,
-  ApiBody,
-  ApiExtraModels,
-  ApiOkResponse,
-  ApiCreatedResponse,
-  ApiHeader,
-} from '@nestjs/swagger';
+import { ApiTags, ApiExtraModels } from '@nestjs/swagger';
 import { join, extname } from 'path';
 import slugify from 'slugify';
 import { createWriteStream, mkdirSync } from 'fs';
 import { unlink } from 'fs/promises';
 import { RolesGuard } from '@common/guards/role.guard';
 import { AdminDocumentService } from './document.service';
-
-class DocumentDto {
-  id: string;
-  workspaceId: string;
-  fileName: string;
-  url: string;
-  driveFileId?: string;
-  industry?: string;
-  status: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-class UploadResponseDto {
-  message: string;
-  filename: string;
-  url: string;
-  document: DocumentDto;
-}
+import {
+  DocumentDto,
+  UploadResponseDto,
+  FastifyMultipartFile,
+  GDriveRequest,
+} from './document.interface';
+import {
+  ApiAllAdminDocuments,
+  ApiDeleteDocument,
+  ApiUploadDrive,
+  ApiUploadFile,
+} from './document.docs';
 
 @ApiTags('Admin Document')
 @ApiExtraModels(DocumentDto, UploadResponseDto)
@@ -44,30 +27,7 @@ class UploadResponseDto {
 export class AdminDocumentController {
   constructor(private readonly documentService: AdminDocumentService) {}
   @Post('upload')
-  @ApiOperation({ summary: 'Upload a PDF document (max 10MB)' })
-  @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        file: {
-          type: 'string',
-          format: 'binary',
-        },
-      },
-    },
-  })
-  @ApiHeader({
-    name: 'x-industry',
-    description: 'Add Industry for categorizing the document',
-    required: true,
-    example: 'Banking',
-  })
-  @ApiCreatedResponse({
-    description: 'File uploaded successfully.',
-    type: UploadResponseDto,
-  })
-  @ApiResponse({ status: 400, description: 'Invalid file type or size.' })
+  @ApiUploadFile()
   async uploadFile(
     @Req()
     req: {
@@ -95,19 +55,29 @@ export class AdminDocumentController {
     const slugifiedName = `${safeName}-${Date.now()}${ext}`;
 
     // Determine industry: prefer provided industry field, then header x-industry, then query param, then 'misc'
-    const providedindustry =
-      (mpFile.fields && (mpFile.fields.industry as string)) ||
-      ((req as any).headers && (req as any).headers['x-industry']) ||
-      ((req as any).query && (req as any).query.industry) ||
-      undefined;
-    const rawindustry = providedindustry || 'misc';
+    const fieldIndustry =
+      mpFile.fields && typeof mpFile.fields.industry === 'string'
+        ? mpFile.fields.industry
+        : undefined;
+    const headerIndustry = (() => {
+      const h = (req as unknown as { headers?: Record<string, string | string[] | undefined> })
+        .headers?.['x-industry'];
+      if (Array.isArray(h)) return h[0];
+      return typeof h === 'string' ? h : undefined;
+    })();
+    const queryIndustry = (() => {
+      const q = (req as unknown as { query?: Record<string, unknown> }).query?.industry;
+      return typeof q === 'string' ? q : undefined;
+    })();
+    const providedindustry = fieldIndustry ?? headerIndustry ?? queryIndustry ?? undefined;
+    const rawindustry = providedindustry ?? 'misc';
     const industry = slugify(rawindustry, { lower: true, strict: true });
 
     // Ensure uploads/<industry> directory exists
     const destDir = join(process.cwd(), 'uploads', industry);
     try {
       mkdirSync(destDir, { recursive: true });
-    } catch (err) {
+    } catch {
       throw new HttpException(
         'Failed to create upload directory',
         HttpStatus.INTERNAL_SERVER_ERROR,
@@ -133,27 +103,8 @@ export class AdminDocumentController {
   }
 
   @Post('upload-drive')
-  @ApiOperation({ summary: 'Register a Google Drive document' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        fileName: { type: 'string', example: 'internship-letter.docx.pdf' },
-        driveFileId: { type: 'string', example: '1A2B3C4D5E6F7G8H9I0J' },
-        url: {
-          type: 'string',
-          example: 'https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/view?usp=sharing',
-        },
-        industry: { type: 'string', example: 'dentistry' },
-      },
-      required: ['fileName', 'driveFileId', 'url'],
-    },
-  })
-  @ApiCreatedResponse({
-    description: 'Google Drive document registered.',
-    type: UploadResponseDto,
-  })
-  async uploadDriveFile(@Req() req: { body: any; workspace?: { id?: string } }) {
+  @ApiUploadDrive()
+  async uploadDriveFile(@Req() req: { body: GDriveRequest; workspace?: { id?: string } }) {
     const workspaceId = req.workspace?.id;
     if (!workspaceId) {
       throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
@@ -163,9 +114,8 @@ export class AdminDocumentController {
       throw new HttpException('Missing required fields.', HttpStatus.BAD_REQUEST);
     }
     // Accept industry from request body or x-industry header (optional)
-    const providedIndustry = req.body?.industry || (req as any).headers?.['x-industry'];
-    const rawindustry = providedIndustry || 'misc';
-    const industry = slugify(rawindustry, { lower: true, strict: true });
+    const providedIndustry: string = req.body?.industry || 'misc';
+    const industry = slugify(providedIndustry, { lower: true, strict: true });
     const doc = await this.documentService.createDocument(fileName, url, industry, driveFileId);
     return {
       message: 'Google Drive document registered.',
@@ -176,32 +126,14 @@ export class AdminDocumentController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all files for the current workspace' })
-  @ApiOkResponse({
-    description: 'List of files for the workspace.',
-    schema: {
-      type: 'array',
-      items: { $ref: '#/components/schemas/DocumentDto' },
-    },
-  })
+  @ApiAllAdminDocuments()
   async getAllAdminDocuments() {
-    return this.documentService.getAllAdminDocuments(); // or rename to getAllAdminDocuments
+    return this.documentService.getAllAdminDocuments();
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete a document by ID' })
-  @ApiOkResponse({
-    description: 'Document deleted.',
-    schema: {
-      type: 'object',
-      properties: {
-        message: { type: 'string', example: 'Document deleted.' },
-      },
-    },
-  })
-  @ApiResponse({ status: 404, description: 'Document not found.' })
-  async deleteDocument(@Param('id') id: string, @Req() req: { workspace?: { id?: string } }) {
-    // Find the document
+  @ApiDeleteDocument()
+  async deleteDocument(@Param('id') id: string) {
     const doc = await this.documentService.getDocumentById(id);
     if (!doc) {
       throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
@@ -218,15 +150,4 @@ export class AdminDocumentController {
     await this.documentService.deleteDocument(id);
     return { message: 'Document deleted.' };
   }
-}
-
-interface FastifyMultipartFile {
-  fieldname: string;
-  filename: string;
-  encoding: string;
-  mimetype: string;
-  file: NodeJS.ReadableStream & { truncated?: boolean };
-  fields: Record<string, unknown>;
-  _bufIndex?: number;
-  value?: unknown;
 }

@@ -3,6 +3,10 @@ import { PrismaService } from '@prisma/prisma.service';
 import { DocumentStatus } from '@prisma-client';
 import { RAGService } from '@modules/rag/rag.service';
 
+interface QueryIndustry {
+  workspaceId?: null;
+  industry?: { in: string[] };
+}
 @Injectable()
 export class DocumentService {
   private readonly logger = new Logger(DocumentService.name);
@@ -158,7 +162,7 @@ export class DocumentService {
   }
 
   async getDocumentsByIndustry(industry?: string, workspaceId?: string) {
-    const where: any = {
+    const where: QueryIndustry = {
       workspaceId: null,
     };
 

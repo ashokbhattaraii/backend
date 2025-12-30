@@ -150,17 +150,8 @@ export class AdminDocumentService {
         this.logger.warn(`Failed to check collections: ${error}`);
         return 0;
       }
-
-      // Note: This is a simplified cleanup approach
-      // For a complete implementation, you would need to:
-      // 1. Scroll through all vectors in the collection
-      // 2. Check each vector's documentId against validDocumentIds
-      // 3. Delete vectors with documentIds not in the set
-      // This requires implementing collection scrolling in RAGService
-
       // Placeholder logic to avoid unused variable warning
       this.logger.debug(`Found ${validDocumentIds.size} valid documents for admin`);
-
       this.logger.log(`Cleanup completed for admin`);
       return 0; // Placeholder - implement full cleanup logic as needed
     } catch (error) {

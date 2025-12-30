@@ -3,7 +3,6 @@ import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse, AxiosError } from 'axios';
 import * as fs from 'fs';
 import * as pdfParse from 'pdf-parse';
-import { PrismaService } from '@prisma/prisma.service';
 import { chunkText } from 'src/utils/chunking';
 import { createHash } from 'crypto';
 
@@ -22,13 +21,11 @@ export class AdminEmbeddingService {
   private readonly ollamaUrl = process.env.OLLAMA_URL || 'http://localhost:11434';
   private readonly defaultEmbeddingModel = process.env.EMBEDDING_MODEL || 'nomic-embed-text:latest';
 
-  constructor(private readonly prisma: PrismaService) {}
-
   async embedPdfAndStore(
     filePath: string,
     documentId: string,
     industry: string,
-    meta?: Record<string, any>,
+    meta?: Record<string, unknown>,
   ): Promise<void> {
     try {
       const embeddingModel = this.defaultEmbeddingModel;
@@ -49,7 +46,7 @@ export class AdminEmbeddingService {
       let dataBuffer: Buffer;
       try {
         dataBuffer = fs.readFileSync(filePath);
-      } catch (fileError: any) {
+      } catch (fileError) {
         const errorMessage = fileError instanceof Error ? fileError.message : 'Unknown file error';
         const error = new HttpException(
           `Failed to read PDF file: ${errorMessage}`,
@@ -72,7 +69,7 @@ export class AdminEmbeddingService {
           this.logger.error('PDF parsing resulted in empty text');
           throw error;
         }
-      } catch (parseError: any) {
+      } catch (parseError) {
         const errorMessage =
           parseError instanceof Error ? parseError.message : 'Unknown parsing error';
         const error = new HttpException(
@@ -136,7 +133,7 @@ export class AdminEmbeddingService {
             throw embeddingError;
           }
         }
-      } catch (error: any) {
+      } catch (error) {
         if (error instanceof HttpException) {
           throw error;
         }
@@ -190,7 +187,7 @@ export class AdminEmbeddingService {
         this.logger.log(
           `Successfully stored ${points.length} embeddings for document ${documentId}`,
         );
-      } catch (qdrantError: any) {
+      } catch (qdrantError) {
         const errorMessage =
           qdrantError instanceof Error ? qdrantError.message : 'Unknown vector DB error';
         const error = new HttpException(
@@ -200,7 +197,7 @@ export class AdminEmbeddingService {
         this.logger.error(`Qdrant storage error: ${errorMessage}`);
         throw error;
       }
-    } catch (error: any) {
+    } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       this.logger.error(`Embedding process failed for document ${documentId}:`, errorMessage);
 
@@ -262,7 +259,7 @@ export class AdminEmbeddingService {
       this.logger.log(
         `Successfully removed embeddings for document ${documentId}. Operation ID: ${deleteResult.operation_id}`,
       );
-    } catch (qdrantError: any) {
+    } catch (qdrantError) {
       const errorMessage =
         qdrantError instanceof Error ? qdrantError.message : 'Unknown vector DB error';
       const error = new HttpException(

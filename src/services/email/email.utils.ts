@@ -2,7 +2,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as Handlebars from 'handlebars';
 
-export function loadEmailTemplate(templateName: string, placeholders: Record<string, any>): string {
+export function loadEmailTemplate(
+  templateName: string,
+  placeholders: Record<string, unknown>,
+): string {
   const filename = `${templateName}.html`;
 
   const candidates = [

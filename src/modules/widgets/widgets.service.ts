@@ -3,6 +3,7 @@ import { PrismaService } from '@prisma/prisma.service';
 import { Widget, WidgetService } from '@prisma-client';
 
 interface WidgetCredentials {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   [key: string]: any;
 }
 

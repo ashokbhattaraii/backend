@@ -80,4 +80,5 @@ async function bootstrap() {
   await app.listen(port, '0.0.0.0');
   logger.log(`Application listening on port ${port} in ${env_mode} mode`);
 }
+
 void bootstrap();
