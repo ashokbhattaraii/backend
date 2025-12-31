@@ -15,6 +15,7 @@ import { InvitationModule } from './modules/invitation/invitation.module';
 import { EmailModule } from './services/email/email.module';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { WidgetsModule } from './modules/widgets/widgets.module';
+import { McpServerModule } from '@modules/mcp-server/mcp-server.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
     RAGModule,
     WidgetsModule,
     WorkspaceModule,
+    McpServerModule,
   ],
 })
 export class AppModule {}
