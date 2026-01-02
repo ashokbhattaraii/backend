@@ -278,8 +278,8 @@ model McpServer{
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(255)
   url         String   @db.VarChar(500)
-  sectorName  String?  @db.VarChar(100) @unique
-  mcpAuthToken String?  @db.VarChar(500)  // stored securely
+  sectorName  String  @db.VarChar(100) @unique
+  authentication Json? @db.JsonB
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now()) @db.Timestamptz
   updatedAt   DateTime @updatedAt @db.Timestamptz

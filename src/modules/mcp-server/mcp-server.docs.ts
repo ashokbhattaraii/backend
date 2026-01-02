@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CreateMcpServerDto } from './dto';
 
 export const ApiCreateMcpServer = () => {
@@ -28,8 +28,26 @@ export const ApiGetMcpServer = () => {
 export const ApiGetMcpServerBySector = () => {
   return applyDecorators(
     ApiOperation({ summary: 'Get MCP Server by Sector Name' }),
+
     ApiResponse({ status: 200, description: 'MCP Server details.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found for the given sector.' }),
+  );
+};
+export const ApiUpdateMcpServer = () => {
+  return applyDecorators(
+    ApiOperation({ summary: 'Update MCP Server by ID' }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiBody({ type: CreateMcpServerDto }),
+    ApiResponse({ status: 200, description: 'MCP Server updated successfully.' }),
+    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+  );
+};
+export const ApiToggleMcpServer = () => {
+  return applyDecorators(
+    ApiOperation({ summary: 'Toggle MCP Server active/inactive status' }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiResponse({ status: 200, description: 'MCP Server status toggled successfully.' }),
+    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
   );
 };
 export const ApiDeleteMcpServer = () => {

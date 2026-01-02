@@ -1,5 +1,5 @@
 import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
-import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { McpServerService } from './mcp-server.service';
 
 import {
@@ -7,6 +7,8 @@ import {
   ApiDeleteMcpServer,
   ApiGetMcpServer,
   ApiListMcpServers,
+  ApiToggleMcpServer,
+  ApiUpdateMcpServer,
 } from './mcp-server.docs';
 import { CreateMcpServerDto } from './dto';
 @ApiTags('MCP Server')
@@ -18,8 +20,8 @@ export class McpServerController {
   @Post()
   @ApiCreateMcpServer()
   async createMcpServer(@Body() dto: CreateMcpServerDto) {
-    const { name, url, mcpAuthToken, sectorName } = dto;
-    return this.mcpServerService.createMcpServer(name, url, mcpAuthToken!, sectorName!);
+    const { name, url, authentication, sectorName } = dto;
+    return this.mcpServerService.createMcpServer(name, url, authentication ?? {}, sectorName);
   }
 
   @Get()
@@ -38,6 +40,19 @@ export class McpServerController {
   async getMcpServerBySectorName(@Param('sectorName') sectorName: string) {
     return this.mcpServerService.getMcpServerBySectorName(sectorName);
   }
+
+  @Put(':id')
+  @ApiUpdateMcpServer()
+  async updateMcpServer(@Param('id') id: string, @Body() dto: Partial<CreateMcpServerDto>) {
+    return this.mcpServerService.updateMcpServer(id, dto);
+  }
+
+  @Patch(':id')
+  @ApiToggleMcpServer()
+  async toggleMcpServer(@Param('id') id: string) {
+    return this.mcpServerService.toggleMcpServer(id);
+  }
+
   @Delete(':id')
   @ApiDeleteMcpServer()
   async deleteMcpServer(@Param('id') id: string) {
