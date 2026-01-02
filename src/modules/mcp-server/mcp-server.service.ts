@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { McpServer, Prisma } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { MCP_SERVER_PUBLIC_SELECT, McpServerResponse } from './mcp-server.interface';
@@ -13,6 +13,15 @@ export class McpServerService {
     authentication: Record<string, string>,
     sectorName: string,
   ): Promise<McpServerResponse> {
+    const mcpServer = await this.prisma.mcpServer.findUnique({
+      where: { sectorName },
+    });
+    if (mcpServer) {
+      throw new HttpException(
+        'MCP Server with this sector name already exists',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
     return this.prisma.mcpServer.create({
       data: {
         name,
@@ -27,6 +36,7 @@ export class McpServerService {
   async listMcpServers(): Promise<McpServerResponse[]> {
     return this.prisma.mcpServer.findMany({
       select: MCP_SERVER_PUBLIC_SELECT,
+      orderBy: { createdAt: 'asc' },
     });
   }
 
@@ -49,7 +59,7 @@ export class McpServerService {
       where: { id },
     });
     if (!mcpServer) {
-      throw new Error('MCP Server not found');
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
     }
     return this.prisma.mcpServer.update({
       where: { id },
@@ -63,7 +73,7 @@ export class McpServerService {
       where: { id },
     });
     if (!result) {
-      throw new Error('MCP Server not found');
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
     }
     await this.prisma.mcpServer.update({
       where: { id },
@@ -81,7 +91,7 @@ export class McpServerService {
       where: { id },
     });
     if (!mcpServer) {
-      throw new Error('MCP Server not found');
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
     }
     return this.prisma.mcpServer.delete({
       where: { id },
