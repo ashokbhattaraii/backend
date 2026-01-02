@@ -2,13 +2,6 @@ import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
 import { McpServerService } from './mcp-server.service';
 
-// {
-// "name":"Banking MCP",
-// "url":"http://localhost:8000/mcp",
-// "mcpAuthToken":"mysecretpassword",
-// "sectorName":"banking"
-// }
-
 import {
   ApiCreateMcpServer,
   ApiDeleteMcpServer,

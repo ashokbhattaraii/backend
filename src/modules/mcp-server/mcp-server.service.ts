@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { McpServer } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
-import { McpServer } from './mcp-server.interface';
 
 @Injectable()
 export class McpServerService {
