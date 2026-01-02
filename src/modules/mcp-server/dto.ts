@@ -1,4 +1,4 @@
-import { IsString, IsUrl, IsOptional, IsJSON, IsObject } from 'class-validator';
+import { IsString, IsOptional, IsObject } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateMcpServerDto {
