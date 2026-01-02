@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma-client';
+import { McpServer, Prisma } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { MCP_SERVER_PUBLIC_SELECT, McpServerResponse } from './mcp-server.interface';
 
@@ -37,10 +37,10 @@ export class McpServerService {
     });
   }
 
-  async getMcpServerBySectorName(sectorName: string): Promise<McpServerResponse | null> {
+  async getMcpServerBySectorName(sectorName: string): Promise<McpServer | null> {
     return this.prisma.mcpServer.findUnique({
       where: { sectorName },
-      select: MCP_SERVER_PUBLIC_SELECT,
+      // select: MCP_SERVER_PUBLIC_SELECT,
     });
   }
 
