@@ -50,7 +50,6 @@ export class McpServerService {
   async getMcpServerBySectorName(sectorName: string): Promise<McpServer | null> {
     return this.prisma.mcpServer.findUnique({
       where: { sectorName },
-      // select: MCP_SERVER_PUBLIC_SELECT,
     });
   }
 
