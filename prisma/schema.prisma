@@ -34,6 +34,7 @@ model Workspace {
   apiKeys        WorkspaceApiKey[]
   invitations    Invitation[]
   widgets        Widget[]
+  mcpTools       WorkspaceMcpTool[]
 
   @@map("workspaces")
 }
@@ -286,9 +287,51 @@ model McpServer{
 
   @@index([sectorName])
   @@map("mcp_servers")
+  mcpTools McpTool[]
 }
 
+// ---------------------
+// Mcp tool
+// ---------------------
+model McpTool {
+  id            String   @id @default(uuid()) @db.Uuid
+  mcpServerId   String   @db.Uuid
+  name          String   @db.VarChar(255)
+  description   String?  @db.Text
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now()) @db.Timestamptz
+  updatedAt     DateTime @updatedAt @db.Timestamptz
 
+  mcpServer      McpServer           @relation(fields: [mcpServerId], references: [id], onDelete: Cascade)
+  workspaceTools WorkspaceMcpTool[]
+
+  @@unique([name, mcpServerId])
+  @@index([mcpServerId])
+  @@index([isActive])
+  @@map("mcp_tools")
+}
+
+// ---------------------
+// Workspace MCP Tool
+// ---------------------
+
+model WorkspaceMcpTool {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @db.Uuid
+  mcpToolId   String   @db.Uuid
+  enabled     Boolean  @default(true) // Enable/disable tool for this workspace
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+
+  // Relations
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  mcpTool   McpTool   @relation(fields: [mcpToolId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, mcpToolId]) // One entry per workspace-tool pair
+  @@index([workspaceId, enabled])
+  @@index([mcpToolId])
+  @@map("workspace_mcp_tools")
+}
 
 // ---------------------
 // admin users

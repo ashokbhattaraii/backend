@@ -35,19 +35,31 @@ export const ApiGetMcpServerBySector = () => {
 };
 export const ApiUpdateMcpServer = () => {
   return applyDecorators(
-    ApiOperation({ summary: 'Update MCP Server by ID' }),
+    ApiOperation({
+      summary: 'Update MCP Server by ID',
+      description:
+        'Partially update any fields of the MCP server. Accepts any fields from Prisma.McpServerUpdateInput',
+    }),
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiBody({ type: CreateMcpServerDto }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Server name' },
+          url: { type: 'string', description: 'Server URL' },
+          sectorName: { type: 'string', description: 'Sector name' },
+          isActive: { type: 'boolean', description: 'Server active status' },
+          authentication: {
+            type: 'object',
+            description: 'Authentication headers or tokens',
+          },
+        },
+        example: { isActive: true },
+      },
+    }),
     ApiResponse({ status: 200, description: 'MCP Server updated successfully.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
-  );
-};
-export const ApiToggleMcpServer = () => {
-  return applyDecorators(
-    ApiOperation({ summary: 'Toggle MCP Server active/inactive status' }),
-    ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiResponse({ status: 200, description: 'MCP Server status toggled successfully.' }),
-    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+    ApiResponse({ status: 400, description: 'Validation error from Prisma.' }),
   );
 };
 export const ApiDeleteMcpServer = () => {
@@ -55,5 +67,53 @@ export const ApiDeleteMcpServer = () => {
     ApiOperation({ summary: 'Delete MCP Server by ID' }),
     ApiResponse({ status: 200, description: 'MCP Server deleted successfully.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+  );
+};
+
+export const ApiSyncServerTools = () => {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Sync tools from MCP server to database',
+      description:
+        'Fetches all available tools from the MCP server and saves/updates them in the database',
+    }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiResponse({
+      status: 200,
+      description: 'Tools synced successfully. Returns count of synced and failed tools.',
+    }),
+    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+    ApiResponse({
+      status: 500,
+      description: 'Failed to connect to MCP server or sync tools.',
+    }),
+  );
+};
+
+export const ApiUpdateMcpTool = () => {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Update MCP Tool',
+      description:
+        'Partially update any fields of the MCP tool. Accepts any fields from Prisma.McpToolUpdateInput',
+    }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiParam({ name: 'toolId', description: 'MCP Tool ID' }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          isActive: { type: 'boolean', description: 'Tool active status' },
+          description: { type: 'string', description: 'Tool description' },
+        },
+        example: { isActive: true },
+      },
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Tool updated successfully. Returns the updated tool object.',
+    }),
+    ApiResponse({ status: 404, description: 'MCP Server or Tool not found.' }),
+    ApiResponse({ status: 400, description: 'Validation error from Prisma.' }),
   );
 };
