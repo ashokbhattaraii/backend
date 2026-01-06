@@ -22,12 +22,16 @@ import {
 } from '@modules/workspace/dto';
 import { WorkspaceService } from '@modules/workspace/workspace.service';
 import * as WorkspaceDocs from './workspace.docs';
+import { WorkspaceMcpToolService } from '@modules/workspace-mcp-tools/workspace-mcptool-service';
 
 @ApiTags('Workspace')
 @Controller('workspaces')
 @UseGuards(ContextualRolesGuard)
 export class WorkspaceController {
-  constructor(private readonly workspaceService: WorkspaceService) {}
+  constructor(
+    private readonly workspaceService: WorkspaceService,
+    private readonly workspaceMcpToolService: WorkspaceMcpToolService,
+  ) {}
 
   private static readonly IMAGE_SIZE_LABEL = '10MB';
   private static readonly IMAGE_MIME_TYPES = [
@@ -232,5 +236,16 @@ export class WorkspaceController {
     @Body() dto: SetSystemPromptDto,
   ) {
     return this.workspaceService.setSystemPrompt(req.workspace.id, dto.systemPrompt);
+  }
+
+  @Patch(':workspaceId/tools/:toolId')
+  @WorkspaceDocs.ApiWorkspaceToolsToggle()
+  toggleToolForWorkspace(
+    @Param('workspaceId') workspaceId: string,
+    @Param('toolId') toolId: string,
+    @Body() dto: { enabled: boolean },
+  ) {
+    console.log(workspaceId, toolId, 'payload');
+    return this.workspaceMcpToolService.toggleToolForWorkspace(workspaceId, toolId, dto);
   }
 }

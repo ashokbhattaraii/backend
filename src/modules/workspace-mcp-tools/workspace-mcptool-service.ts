@@ -1,0 +1,31 @@
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { WorkspaceMcpTool } from '@prisma-client';
+import { PrismaService } from '@prisma/prisma.service';
+
+@Injectable()
+export class WorkspaceMcpToolService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async toggleToolForWorkspace(
+    workspaceId: string,
+    toolId: string,
+    dto: { enabled: boolean },
+  ): Promise<WorkspaceMcpTool> {
+    const workSpace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+    });
+
+    if (!workSpace) {
+      throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
+    }
+
+    const updatedMcpTool = await this.prisma.workspaceMcpTool.create({
+      data: {
+        ...dto,
+        workspaceId,
+        mcpToolId: toolId,
+      },
+    });
+    return updatedMcpTool;
+  }
+}

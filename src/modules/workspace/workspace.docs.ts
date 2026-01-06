@@ -1,5 +1,12 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiConsumes, ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiHeader,
+  ApiOperation,
+  ApiParam,
+  ApiResponse,
+} from '@nestjs/swagger';
 
 export const ApiGetMyWorkspaces = () =>
   applyDecorators(
@@ -215,4 +222,27 @@ export const ApiSetSystemPrompt = () =>
       required: true,
       example: 'user-123',
     }),
+  );
+
+export const ApiWorkspaceToolsToggle = () =>
+  applyDecorators(
+    ApiOperation({ summary: 'Enable or disable MCP tools for the workspace' }),
+    ApiParam({ name: 'workspaceId', description: 'Workspace ID' }),
+    ApiParam({ name: 'toolId', description: 'MCP Tool ID' }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          enabled: { type: 'boolean', description: 'Enable or disable the tool' },
+        },
+        example: { enabled: true },
+      },
+    }),
+    ApiHeader({
+      name: 'x-tenant-id',
+      description: 'Workspace Slug Only',
+      required: true,
+      example: 'workspace-123',
+    }),
+    ApiResponse({ status: 200, description: 'Workspace MCP tool settings updated.' }),
   );
