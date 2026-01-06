@@ -11,6 +11,7 @@ export const OPENAI_CHAT_MODELS: string[] = [
 ];
 
 export const OPENAI_EMBEDDING_MODELS: string[] = [
+  'nomic-embed-text:latest',
   'text-embedding-3-small',
   'text-embedding-3-large',
   'text-embedding-ada-002',
