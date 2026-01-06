@@ -294,4 +294,41 @@ export class McpServerService {
       select: MCP_SERVER_PUBLIC_SELECT,
     });
   }
+
+  /**
+   * Toggle tool active/inactive status
+   * @param serverId MCP Server ID
+   * @param toolId Tool ID
+   * @returns Updated tool with new status
+   */
+  async toggleMcpTool(serverId: string, toolId: string): Promise<McpTool> {
+    // Verify server exists
+    const server = await this.prisma.mcpServer.findUnique({
+      where: { id: serverId },
+    });
+    if (!server) {
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+
+    // Verify tool exists and belongs to the server
+    const tool = await this.prisma.mcpTool.findFirst({
+      where: {
+        id: toolId,
+        mcpServerId: serverId,
+      },
+    });
+
+    if (!tool) {
+      throw new HttpException(
+        'MCP Tool not found or does not belong to this server',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    // Toggle the tool status and return directly
+    return this.prisma.mcpTool.update({
+      where: { id: toolId },
+      data: { isActive: !tool.isActive },
+    });
+  }
 }

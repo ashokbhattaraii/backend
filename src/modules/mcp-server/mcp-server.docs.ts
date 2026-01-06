@@ -58,30 +58,6 @@ export const ApiDeleteMcpServer = () => {
   );
 };
 
-export const ApiListServerTools = () => {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'List tools from a specific MCP server',
-      description: 'Fetches all available tools directly from the MCP server',
-    }),
-    ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiResponse({ status: 200, description: 'List of tools from the MCP server.' }),
-    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
-    ApiQuery({
-      name: 'enabledTools',
-      required: false,
-      type: [String],
-      description: 'Comma-separated list of tool names to enable (only these will be returned)',
-    }),
-    ApiQuery({
-      name: 'disabledTools',
-      required: false,
-      type: [String],
-      description: 'Comma-separated list of tool names to disable (these will be excluded)',
-    }),
-  );
-};
-
 export const ApiSyncServerTools = () => {
   return applyDecorators(
     ApiOperation({
@@ -99,5 +75,21 @@ export const ApiSyncServerTools = () => {
       status: 500,
       description: 'Failed to connect to MCP server or sync tools.',
     }),
+  );
+};
+
+export const ApiToggleMcpTool = () => {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Toggle MCP Tool active/inactive status',
+      description: 'Enables or disables a specific tool for an MCP server',
+    }),
+    ApiParam({ name: 'serverId', description: 'MCP Server ID' }),
+    ApiParam({ name: 'toolId', description: 'MCP Tool ID' }),
+    ApiResponse({
+      status: 200,
+      description: 'Tool status toggled successfully. Returns the updated tool object.',
+    }),
+    ApiResponse({ status: 404, description: 'MCP Server or Tool not found.' }),
   );
 };
