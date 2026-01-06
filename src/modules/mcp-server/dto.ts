@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsObject } from 'class-validator';
+import { IsString, IsOptional, IsObject, IsUrl } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateMcpServerDto {
@@ -8,6 +8,7 @@ export class CreateMcpServerDto {
 
   @ApiProperty({ example: 'http://localhost:8000/mcp' })
   @IsString()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   url: string;
 
   @ApiProperty({ example: 'banking', required: false })

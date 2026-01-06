@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { CreateMcpServerDto } from './dto';
 
 export const ApiCreateMcpServer = () => {
@@ -55,5 +55,49 @@ export const ApiDeleteMcpServer = () => {
     ApiOperation({ summary: 'Delete MCP Server by ID' }),
     ApiResponse({ status: 200, description: 'MCP Server deleted successfully.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+  );
+};
+
+export const ApiListServerTools = () => {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'List tools from a specific MCP server',
+      description: 'Fetches all available tools directly from the MCP server',
+    }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiResponse({ status: 200, description: 'List of tools from the MCP server.' }),
+    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+    ApiQuery({
+      name: 'enabledTools',
+      required: false,
+      type: [String],
+      description: 'Comma-separated list of tool names to enable (only these will be returned)',
+    }),
+    ApiQuery({
+      name: 'disabledTools',
+      required: false,
+      type: [String],
+      description: 'Comma-separated list of tool names to disable (these will be excluded)',
+    }),
+  );
+};
+
+export const ApiSyncServerTools = () => {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Sync tools from MCP server to database',
+      description:
+        'Fetches all available tools from the MCP server and saves/updates them in the database',
+    }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiResponse({
+      status: 200,
+      description: 'Tools synced successfully. Returns count of synced and failed tools.',
+    }),
+    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+    ApiResponse({
+      status: 500,
+      description: 'Failed to connect to MCP server or sync tools.',
+    }),
   );
 };

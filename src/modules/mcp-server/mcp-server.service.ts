@@ -1,18 +1,84 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { McpServer, Prisma } from '@prisma-client';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { McpServer, McpTool, Prisma } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
-import { MCP_SERVER_PUBLIC_SELECT, McpServerResponse } from './mcp-server.interface';
+import { MCPClientService } from '../mcp-tool/mcp-client.service';
+import {
+  MCP_SERVER_PUBLIC_SELECT,
+  MCP_SERVER_WITH_TOOLS_SELECT,
+  McpServerResponse,
+  McpServerValidationResult,
+  McpServerWithToolsResponse,
+} from './mcp-server.interface';
 
 @Injectable()
 export class McpServerService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(McpServerService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mcpClient: MCPClientService,
+  ) {}
+
+  /**
+   * Validate MCP server by attempting to list tools
+   * This ensures the server is accessible and working before saving to DB
+   * This method can be overridden or replaced with different validation logic
+   * Returns a result object instead of throwing to keep validation logic separate from error handling
+   * @param url MCP server URL
+   * @param authentication Authentication credentials
+   * @returns Validation result with valid flag and optional error message
+   */
+  async validateMcpServer(
+    url: string,
+    authentication: Record<string, string>,
+  ): Promise<McpServerValidationResult> {
+    try {
+      // Validate URL format
+      try {
+        new URL(url);
+      } catch {
+        return { valid: false, error: 'Invalid URL format' };
+      }
+
+      // Use fetchMCPTools directly to check sessionId
+      // fetchMCPTools returns { tools: [], sessionId: null } on error
+      // So if sessionId is null, it means connection failed
+      const { tools, sessionId } = await this.mcpClient.fetchMCPTools({
+        serverUrl: url,
+        headers: authentication,
+      });
+
+      // If sessionId is null, it means there was an error (fetchMCPTools caught it)
+      if (sessionId === null) {
+        return {
+          valid: false,
+          error:
+            'Failed to connect to MCP server or initialize session. Please check the URL and authentication.',
+        };
+      }
+
+      // Server is valid if we got a sessionId (connection successful)
+      // Even if no tools are returned, the server is working
+      this.logger.log(`MCP Server validation successful: ${url} (found ${tools.length} tools)`);
+
+      return { valid: true };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'unknown error';
+      this.logger.error(`MCP Server validation failed for ${url}: ${errorMessage}`);
+
+      return {
+        valid: false,
+        error: `Failed to connect to MCP server or list tools: ${errorMessage}`,
+      };
+    }
+  }
 
   async createMcpServer(
     name: string,
     url: string,
     authentication: Record<string, string>,
     sectorName: string,
-  ): Promise<McpServerResponse> {
+  ): Promise<McpServerWithToolsResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { sectorName },
     });
@@ -22,35 +88,165 @@ export class McpServerService {
         HttpStatus.BAD_REQUEST,
       );
     }
-    return this.prisma.mcpServer.create({
+
+    // Validate MCP server BEFORE creating in DB
+    // Only create if server is accessible and working
+    const validation = await this.validateMcpServer(url, authentication);
+    if (!validation.valid) {
+      throw new HttpException(
+        `MCP Server validation failed: ${validation.error}. Please check the URL and ensure the server is accessible and working.`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // Server is valid, create it in the database
+    const createdServer = await this.prisma.mcpServer.create({
       data: {
         name,
         url,
         sectorName,
         authentication,
       },
-      select: MCP_SERVER_PUBLIC_SELECT,
     });
+
+    // Sync tools from the validated server
+    // This should always succeed since we validated above
+    try {
+      await this.syncToolsFromServer(createdServer.id, url, authentication);
+    } catch (error) {
+      // This should rarely happen since we validated, but log it anyway
+      this.logger.error(
+        `MCP Server created but failed to sync tools: ${error instanceof Error ? error.message : 'unknown error'}. This is unexpected since validation passed.`,
+      );
+      // Don't throw - server is created, tools can be synced manually later
+    }
+
+    // Fetch the server with tools populated from the relation
+    const serverWithTools = await this.prisma.mcpServer.findUnique({
+      where: { id: createdServer.id },
+      select: MCP_SERVER_WITH_TOOLS_SELECT,
+    });
+
+    if (!serverWithTools) {
+      throw new HttpException(
+        'Failed to retrieve created server',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+
+    this.logger.log(
+      `MCP Server created and tools synced successfully: ${name} (${sectorName}) - ${serverWithTools.mcpTools.length} tools synced`,
+    );
+
+    return serverWithTools;
+  }
+
+  /**
+   * Sync tools from MCP server to database
+   * Fetches tools from the MCP server and saves them to the McpTool table
+   */
+  async syncToolsFromServer(
+    serverId: string,
+    serverUrl: string,
+    authentication: Record<string, string>,
+  ): Promise<{ synced: number; errors: number; tools: McpTool[] }> {
+    try {
+      // Fetch tools from MCP server
+      const tools = await this.mcpClient.listMCPTools({
+        serverUrl,
+        headers: authentication,
+      });
+
+      if (tools.length === 0) {
+        this.logger.log(`No tools found on MCP server: ${serverId}`);
+        return { synced: 0, errors: 0, tools: [] };
+      }
+
+      let synced = 0;
+      let errors = 0;
+      const syncedTools: McpTool[] = [];
+
+      // Save each tool to database
+      for (const tool of tools) {
+        try {
+          // Check if tool already exists using findFirst (since composite unique key)
+          const existingTool = await this.prisma.mcpTool.findFirst({
+            where: {
+              name: tool.name,
+              mcpServerId: serverId,
+            },
+          });
+
+          let savedTool: McpTool;
+          if (existingTool) {
+            savedTool = await this.prisma.mcpTool.update({
+              where: { id: existingTool.id },
+              data: {
+                description: tool.description || null,
+                updatedAt: new Date(),
+              },
+            });
+          } else {
+            savedTool = await this.prisma.mcpTool.create({
+              data: {
+                mcpServerId: serverId,
+                name: tool.name,
+                description: tool.description || null,
+                isActive: true,
+              },
+            });
+          }
+          syncedTools.push(savedTool);
+          synced++;
+        } catch (error) {
+          errors++;
+          this.logger.error(
+            `Failed to save tool ${tool.name} for server ${serverId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+          );
+        }
+      }
+
+      this.logger.log(`Tools synced for server ${serverId}: ${synced} synced, ${errors} errors`);
+
+      return { synced, errors, tools: syncedTools };
+    } catch (error) {
+      this.logger.error(
+        `Failed to sync tools from MCP server ${serverId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      throw error;
+    }
   }
 
   async listMcpServers(): Promise<McpServerResponse[]> {
     return this.prisma.mcpServer.findMany({
-      select: MCP_SERVER_PUBLIC_SELECT,
+      select: MCP_SERVER_WITH_TOOLS_SELECT,
       orderBy: { createdAt: 'asc' },
     });
   }
 
-  async getMcpServerById(id: string): Promise<McpServerResponse | null> {
-    return this.prisma.mcpServer.findUnique({
+  async getMcpServerById(id: string): Promise<McpServerResponse> {
+    const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { id },
-      select: MCP_SERVER_PUBLIC_SELECT,
+      select: MCP_SERVER_WITH_TOOLS_SELECT,
     });
+
+    if (!mcpServer) {
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+
+    return mcpServer;
   }
 
   async getMcpServerBySectorName(sectorName: string): Promise<McpServer | null> {
     return this.prisma.mcpServer.findUnique({
       where: { sectorName },
       // select: MCP_SERVER_PUBLIC_SELECT,
+    });
+  }
+
+  async getMcpServerWithAuthById(id: string): Promise<McpServer | null> {
+    return this.prisma.mcpServer.findUnique({
+      where: { id },
     });
   }
 
