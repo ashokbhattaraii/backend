@@ -376,13 +376,33 @@ export class OrgService {
     });
     let pendingInvitationItems: pendingInvitationItems[] = [];
     if (pendingInvitations.length > 0) {
+      // Collect inviter IDs and fetch their email/full_name from auth.users
+      const inviterIds = pendingInvitations.map((inv) => inv.invitedBy).filter(Boolean);
+      const uniqueInviterIds = [...new Set(inviterIds)];
+      const usersFromAuth = await this.prisma.$queryRawUnsafe<
+        { id: string; email: string; full_name: string | null }[]
+      >(
+        `SELECT id, email, raw_user_meta_data->>'full_name' AS "full_name"
+      FROM auth.users
+      WHERE id = ANY($1::uuid[])`,
+        uniqueInviterIds,
+      );
+
+      const inviterMap = Object.fromEntries(
+        usersFromAuth.map((u) => [u.id, { email: u.email, full_name: u.full_name }]),
+      );
+
       pendingInvitationItems = pendingInvitations.map((inv) => ({
         id: inv.id,
         email: inv.email,
         role: inv.role,
         token: inv.token,
         expiresAt: inv.expiresAt,
-        invitedBy: inv.invitedBy,
+        invitedBy: {
+          id: inv.invitedBy,
+          email: inviterMap[inv.invitedBy]?.email || '',
+          full_name: inviterMap[inv.invitedBy]?.full_name || '',
+        },
         organization: inv.organization,
         workspace: inv.workspace,
       }));

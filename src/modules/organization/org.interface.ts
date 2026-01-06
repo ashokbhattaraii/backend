@@ -80,7 +80,7 @@ export type pendingInvitationItems = {
   role: string;
   token: string;
   expiresAt: Date;
-  invitedBy: string;
+  invitedBy: { id: string; full_name: string; email: string };
   organization: { id: string; name: string; slug: string } | null;
   workspace: { id: string; name: string; slug: string } | null;
 };
