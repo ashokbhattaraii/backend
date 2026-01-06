@@ -237,10 +237,10 @@ export class McpServerService {
     return mcpServer;
   }
 
-  async getMcpServerBySectorName(sectorName: string): Promise<McpServer | null> {
+  async getMcpServerBySectorName(sectorName: string): Promise<McpServerWithToolsResponse | null> {
     return this.prisma.mcpServer.findUnique({
       where: { sectorName },
-      // select: MCP_SERVER_PUBLIC_SELECT,
+      select: MCP_SERVER_WITH_TOOLS_SELECT,
     });
   }
 

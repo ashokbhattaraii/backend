@@ -14,7 +14,7 @@ import { Prisma } from '@prisma-client';
 import { MCPClientService } from '../mcp-tool/mcp-client.service';
 import { McpServerService } from './mcp-server.service';
 
-import { CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto } from './dto';
+import { CreateMcpServerDto } from './dto';
 import {
   ApiCreateMcpServer,
   ApiDeleteMcpServer,
@@ -26,7 +26,7 @@ import {
 } from './mcp-server.docs';
 @ApiTags('MCP Server')
 @Controller('mcp-servers')
-@ApiExtraModels(CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto)
+@ApiExtraModels(CreateMcpServerDto)
 export class McpServerController {
   constructor(
     private readonly mcpServerService: McpServerService,
@@ -35,39 +35,31 @@ export class McpServerController {
 
   @Post()
   @ApiCreateMcpServer()
-  async createMcpServer(@Body() dto: CreateMcpServerDto) {
+  createMcpServer(@Body() dto: CreateMcpServerDto) {
     const { name, url, authentication, sectorName } = dto;
     return this.mcpServerService.createMcpServer(name, url, authentication ?? {}, sectorName);
   }
 
   @Get()
   @ApiListMcpServers()
-  async listMcpServers() {
+  listMcpServers() {
     return this.mcpServerService.listMcpServers();
   }
 
   @Get(':id')
   @ApiGetMcpServer()
-  async getMcpServerById(@Param('id') id: string) {
+  getMcpServerById(@Param('id') id: string) {
     return this.mcpServerService.getMcpServerById(id);
   }
 
   @Get('sector/:sectorName')
-  async getMcpServerBySectorName(@Param('sectorName') sectorName: string) {
+  getMcpServerBySectorName(@Param('sectorName') sectorName: string) {
     return this.mcpServerService.getMcpServerBySectorName(sectorName);
   }
 
   @Patch(':id')
   @ApiUpdateMcpServer()
-  async updateMcpServer(@Param('id') id: string, @Body() dto: UpdateMcpServerDto) {
-    // Convert DTO to Prisma type
-    const data: Prisma.McpServerUpdateInput = {
-      ...(dto.name !== undefined && { name: dto.name }),
-      ...(dto.url !== undefined && { url: dto.url }),
-      ...(dto.sectorName !== undefined && { sectorName: dto.sectorName }),
-      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-      ...(dto.authentication !== undefined && { authentication: dto.authentication }),
-    };
+  updateMcpServer(@Param('id') id: string, @Body() data: Partial<Prisma.McpServerUpdateInput>) {
     return this.mcpServerService.updateMcpServer(id, data);
   }
 
@@ -91,16 +83,11 @@ export class McpServerController {
 
   @Patch(':id/tools/:toolId')
   @ApiUpdateMcpTool()
-  async updateMcpTool(
+  updateMcpTool(
     @Param('id') id: string,
     @Param('toolId') toolId: string,
-    @Body() dto: UpdateMcpToolDto,
+    @Body() data: Partial<Prisma.McpToolUpdateInput>,
   ) {
-    // Convert DTO to Prisma type
-    const data: Prisma.McpToolUpdateInput = {
-      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
-      ...(dto.description !== undefined && { description: dto.description }),
-    };
     return this.mcpServerService.updateMcpTool(id, toolId, data);
   }
 }

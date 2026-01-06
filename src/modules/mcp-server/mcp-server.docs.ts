@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto } from './dto';
+import { CreateMcpServerDto } from './dto';
 
 export const ApiCreateMcpServer = () => {
   return applyDecorators(
@@ -35,12 +35,31 @@ export const ApiGetMcpServerBySector = () => {
 };
 export const ApiUpdateMcpServer = () => {
   return applyDecorators(
-    ApiOperation({ summary: 'Update MCP Server by ID' }),
+    ApiOperation({
+      summary: 'Update MCP Server by ID',
+      description:
+        'Partially update any fields of the MCP server. Accepts any fields from Prisma.McpServerUpdateInput',
+    }),
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiBody({ type: UpdateMcpServerDto }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Server name' },
+          url: { type: 'string', description: 'Server URL' },
+          sectorName: { type: 'string', description: 'Sector name' },
+          isActive: { type: 'boolean', description: 'Server active status' },
+          authentication: {
+            type: 'object',
+            description: 'Authentication headers or tokens',
+          },
+        },
+        example: { isActive: true },
+      },
+    }),
     ApiResponse({ status: 200, description: 'MCP Server updated successfully.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
-    ApiResponse({ status: 400, description: 'Validation error.' }),
+    ApiResponse({ status: 400, description: 'Validation error from Prisma.' }),
   );
 };
 export const ApiDeleteMcpServer = () => {
@@ -75,16 +94,26 @@ export const ApiUpdateMcpTool = () => {
   return applyDecorators(
     ApiOperation({
       summary: 'Update MCP Tool',
-      description: 'Partially updates a specific tool for an MCP server',
+      description:
+        'Partially update any fields of the MCP tool. Accepts any fields from Prisma.McpToolUpdateInput',
     }),
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
     ApiParam({ name: 'toolId', description: 'MCP Tool ID' }),
-    ApiBody({ type: UpdateMcpToolDto }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          isActive: { type: 'boolean', description: 'Tool active status' },
+          description: { type: 'string', description: 'Tool description' },
+        },
+        example: { isActive: true },
+      },
+    }),
     ApiResponse({
       status: 200,
       description: 'Tool updated successfully. Returns the updated tool object.',
     }),
     ApiResponse({ status: 404, description: 'MCP Server or Tool not found.' }),
-    ApiResponse({ status: 400, description: 'Validation error.' }),
+    ApiResponse({ status: 400, description: 'Validation error from Prisma.' }),
   );
 };
