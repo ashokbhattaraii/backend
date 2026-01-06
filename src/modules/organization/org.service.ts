@@ -377,7 +377,7 @@ export class OrgService {
     let pendingInvitationItems: pendingInvitationItems[] = [];
     if (pendingInvitations.length > 0) {
       // Collect inviter IDs and fetch their email/full_name from auth.users
-      const inviterIds = pendingInvitations.map((inv) => inv.invitedBy).filter(Boolean);
+      const inviterIds = pendingInvitations.map((inv) => inv.invitedBy);
       const uniqueInviterIds = [...new Set(inviterIds)];
       const usersFromAuth = await this.prisma.$queryRawUnsafe<
         { id: string; email: string; full_name: string | null }[]
