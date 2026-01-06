@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
-import { CreateMcpServerDto } from './dto';
+import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto } from './dto';
 
 export const ApiCreateMcpServer = () => {
   return applyDecorators(
@@ -37,17 +37,10 @@ export const ApiUpdateMcpServer = () => {
   return applyDecorators(
     ApiOperation({ summary: 'Update MCP Server by ID' }),
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiBody({ type: CreateMcpServerDto }),
+    ApiBody({ type: UpdateMcpServerDto }),
     ApiResponse({ status: 200, description: 'MCP Server updated successfully.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
-  );
-};
-export const ApiToggleMcpServer = () => {
-  return applyDecorators(
-    ApiOperation({ summary: 'Toggle MCP Server active/inactive status' }),
-    ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiResponse({ status: 200, description: 'MCP Server status toggled successfully.' }),
-    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+    ApiResponse({ status: 400, description: 'Validation error.' }),
   );
 };
 export const ApiDeleteMcpServer = () => {
@@ -78,18 +71,20 @@ export const ApiSyncServerTools = () => {
   );
 };
 
-export const ApiToggleMcpTool = () => {
+export const ApiUpdateMcpTool = () => {
   return applyDecorators(
     ApiOperation({
-      summary: 'Toggle MCP Tool active/inactive status',
-      description: 'Enables or disables a specific tool for an MCP server',
+      summary: 'Update MCP Tool',
+      description: 'Partially updates a specific tool for an MCP server',
     }),
-    ApiParam({ name: 'serverId', description: 'MCP Server ID' }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
     ApiParam({ name: 'toolId', description: 'MCP Tool ID' }),
+    ApiBody({ type: UpdateMcpToolDto }),
     ApiResponse({
       status: 200,
-      description: 'Tool status toggled successfully. Returns the updated tool object.',
+      description: 'Tool updated successfully. Returns the updated tool object.',
     }),
     ApiResponse({ status: 404, description: 'MCP Server or Tool not found.' }),
+    ApiResponse({ status: 400, description: 'Validation error.' }),
   );
 };

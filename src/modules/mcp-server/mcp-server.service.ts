@@ -264,24 +264,6 @@ export class McpServerService {
     });
   }
 
-  async toggleMcpServer(id: string): Promise<{ id: string; isActive: boolean; message: string }> {
-    const result = await this.prisma.mcpServer.findUnique({
-      where: { id },
-    });
-    if (!result) {
-      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
-    }
-    await this.prisma.mcpServer.update({
-      where: { id },
-      data: { isActive: !result.isActive },
-    });
-    return {
-      id: result.id,
-      isActive: !result.isActive,
-      message: 'MCP Server status toggled successfully',
-    };
-  }
-
   async deleteMcpServer(id: string): Promise<McpServerResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { id },
@@ -296,12 +278,17 @@ export class McpServerService {
   }
 
   /**
-   * Toggle tool active/inactive status
+   * Update tool
    * @param serverId MCP Server ID
    * @param toolId Tool ID
-   * @returns Updated tool with new status
+   * @param data Update data
+   * @returns Updated tool
    */
-  async toggleMcpTool(serverId: string, toolId: string): Promise<McpTool> {
+  async updateMcpTool(
+    serverId: string,
+    toolId: string,
+    data: Prisma.McpToolUpdateInput,
+  ): Promise<McpTool> {
     // Verify server exists
     const server = await this.prisma.mcpServer.findUnique({
       where: { id: serverId },
@@ -325,10 +312,10 @@ export class McpServerService {
       );
     }
 
-    // Toggle the tool status and return directly
+    // Update the tool
     return this.prisma.mcpTool.update({
       where: { id: toolId },
-      data: { isActive: !tool.isActive },
+      data,
     });
   }
 }

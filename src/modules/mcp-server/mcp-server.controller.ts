@@ -8,26 +8,25 @@ import {
   Param,
   Patch,
   Post,
-  Put,
 } from '@nestjs/common';
 import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
+import { Prisma } from '@prisma-client';
 import { MCPClientService } from '../mcp-tool/mcp-client.service';
 import { McpServerService } from './mcp-server.service';
 
-import { CreateMcpServerDto } from './dto';
+import { CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto } from './dto';
 import {
   ApiCreateMcpServer,
   ApiDeleteMcpServer,
   ApiGetMcpServer,
   ApiListMcpServers,
   ApiSyncServerTools,
-  ApiToggleMcpServer,
-  ApiToggleMcpTool,
+  ApiUpdateMcpTool,
   ApiUpdateMcpServer,
 } from './mcp-server.docs';
 @ApiTags('MCP Server')
 @Controller('mcp-servers')
-@ApiExtraModels(CreateMcpServerDto)
+@ApiExtraModels(CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto)
 export class McpServerController {
   constructor(
     private readonly mcpServerService: McpServerService,
@@ -58,16 +57,18 @@ export class McpServerController {
     return this.mcpServerService.getMcpServerBySectorName(sectorName);
   }
 
-  @Put(':id')
-  @ApiUpdateMcpServer()
-  async updateMcpServer(@Param('id') id: string, @Body() dto: Partial<CreateMcpServerDto>) {
-    return this.mcpServerService.updateMcpServer(id, dto);
-  }
-
   @Patch(':id')
-  @ApiToggleMcpServer()
-  async toggleMcpServer(@Param('id') id: string) {
-    return this.mcpServerService.toggleMcpServer(id);
+  @ApiUpdateMcpServer()
+  async updateMcpServer(@Param('id') id: string, @Body() dto: UpdateMcpServerDto) {
+    // Convert DTO to Prisma type
+    const data: Prisma.McpServerUpdateInput = {
+      ...(dto.name !== undefined && { name: dto.name }),
+      ...(dto.url !== undefined && { url: dto.url }),
+      ...(dto.sectorName !== undefined && { sectorName: dto.sectorName }),
+      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      ...(dto.authentication !== undefined && { authentication: dto.authentication }),
+    };
+    return this.mcpServerService.updateMcpServer(id, data);
   }
 
   @Delete(':id')
@@ -88,9 +89,18 @@ export class McpServerController {
     return this.mcpServerService.syncToolsFromServer(id, fullServer.url, authentication);
   }
 
-  @Patch(':serverId/tools/:toolId/toggle')
-  @ApiToggleMcpTool()
-  async toggleMcpTool(@Param('serverId') serverId: string, @Param('toolId') toolId: string) {
-    return this.mcpServerService.toggleMcpTool(serverId, toolId);
+  @Patch(':id/tools/:toolId')
+  @ApiUpdateMcpTool()
+  async updateMcpTool(
+    @Param('id') id: string,
+    @Param('toolId') toolId: string,
+    @Body() dto: UpdateMcpToolDto,
+  ) {
+    // Convert DTO to Prisma type
+    const data: Prisma.McpToolUpdateInput = {
+      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+      ...(dto.description !== undefined && { description: dto.description }),
+    };
+    return this.mcpServerService.updateMcpTool(id, toolId, data);
   }
 }
