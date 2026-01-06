@@ -1,22 +1,31 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { randomBytes } from 'crypto';
+import type {
+  CreateWorkspaceApiKeyInput,
+  CreateWorkspaceApiKeyResult,
+  WorkspaceApiKeyListItem,
+  ValidateWorkspaceApiKeyResult,
+} from './workspace-api-key.interface';
 
 @Injectable()
 export class WorkspaceApiKeyService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
-  async createApiKey(dto: { slug: string; name?: string; createdBy: string }) {
-    const { slug, name, createdBy } = dto;
+  async createApiKey(input: CreateWorkspaceApiKeyInput): Promise<CreateWorkspaceApiKeyResult> {
+    const { slug, name, createdBy } = input;
     // Lookup workspace by slug
+
     const workspace = await this.prisma.workspace.findUnique({
       where: { slug },
     });
+
     if (!workspace) {
-      throw new Error('workspace not found for provided slug');
+      throw new NotFoundException('Workspace not found for provided slug');
     }
     // Generate random key
     const rawKey = 'rk_' + randomBytes(32).toString('hex');
+
     const response = await this.prisma.workspaceApiKey.create({
       data: {
         workspaceId: workspace.id,
@@ -24,51 +33,49 @@ export class WorkspaceApiKeyService {
         keyHash: rawKey,
         prefix: 'rk_',
         createdBy,
+        isActive: true,
       },
     });
+
     const { workspaceId: _workspaceId, ...safeApiKey } = response;
+
     return {
       ...safeApiKey,
       apiKey: rawKey,
     };
   }
 
-  async getApiKeys(tenantId: string) {
-    // Lookup workspace by slug
+  async getApiKeys(tenantId: string): Promise<WorkspaceApiKeyListItem[]> {
     const workspace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
+
     if (!workspace) {
       throw new NotFoundException('Workspace not found for provided slug');
     }
 
     const apiKeys = await this.prisma.workspaceApiKey.findMany({
       where: { workspaceId: workspace.id },
-      select: {
-        id: true,
-        name: true,
-        keyHash: true,
-        createdAt: true,
-        lastUsedAt: true,
-        createdBy: true,
-      },
       orderBy: { createdAt: 'desc' },
     });
 
     // Get user details for each API key
     const apiKeysWithUserInfo = await Promise.all(
       apiKeys.map(async (apiKey) => {
-        const users = await this.prisma.$queryRaw<
-          { email: string }[]
-        >`SELECT email FROM auth.users WHERE id = ${apiKey.createdBy}::uuid LIMIT 1`;
-        const user = users[0];
+        const users = await this.prisma.$queryRaw<{ email: string }[]>`
+          SELECT email
+          FROM auth.users
+          WHERE id = ${apiKey.createdBy}::uuid
+          LIMIT 1
+        `;
+
         return {
           id: apiKey.id,
           name: apiKey.name,
           apiKey: apiKey.keyHash,
           createdAt: apiKey.createdAt,
           lastUsedAt: apiKey.lastUsedAt,
-          createdBy: user?.email || 'Unknown User',
+          createdBy: users[0]?.email ?? 'Unknown User',
         };
       }),
     );
@@ -76,24 +83,19 @@ export class WorkspaceApiKeyService {
     return apiKeysWithUserInfo;
   }
 
-  async validateApiKey(tenantId: string, apiKey: string) {
-    if (!apiKey || !apiKey.startsWith('rk_')) {
+  async validateApiKey(tenantId: string, apiKey: string): Promise<ValidateWorkspaceApiKeyResult> {
+    if (!apiKey?.startsWith('rk_')) {
       throw new ForbiddenException('Invalid API key format');
     }
 
-    if (!tenantId) {
-      throw new ForbiddenException('Tenant ID is required');
-    }
-
-    // Lookup workspace by slug (tenantId)
     const workspace = await this.prisma.workspace.findUnique({
       where: { slug: tenantId },
     });
+
     if (!workspace) {
-      throw new NotFoundException('Organization not found for provided tenant ID');
+      throw new NotFoundException('Workspace not found');
     }
 
-    // Find API key by direct comparison for this organization
     const apiKeyRecord = await this.prisma.workspaceApiKey.findFirst({
       where: {
         workspaceId: workspace.id,

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
-import { WidgetService } from '@prisma-client';
+import { Widget, WidgetService } from '@prisma-client';
 
 interface WidgetCredentials {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,7 +21,7 @@ export class WidgetsService {
     service: WidgetService,
     credentials: WidgetCredentials,
     status: boolean = true,
-  ) {
+  ): Promise<Widget> {
     try {
       const widget = await this.prisma.widget.upsert({
         where: {
@@ -56,7 +56,7 @@ export class WidgetsService {
   /**
    * Get widget by workspace and service
    */
-  async getWidget(workspaceId: string, service: WidgetService) {
+  async getWidget(workspaceId: string, service: WidgetService): Promise<Widget | null> {
     try {
       return await this.prisma.widget.findUnique({
         where: {
@@ -75,7 +75,7 @@ export class WidgetsService {
   /**
    * Get all widgets for a workspace
    */
-  async getWidgetsByWorkspace(workspaceId: string) {
+  async getWidgetsByWorkspace(workspaceId: string): Promise<Widget[]> {
     try {
       return await this.prisma.widget.findMany({
         where: {
@@ -94,7 +94,11 @@ export class WidgetsService {
   /**
    * Update widget status
    */
-  async updateWidgetStatus(workspaceId: string, service: WidgetService, status: boolean) {
+  async updateWidgetStatus(
+    workspaceId: string,
+    service: WidgetService,
+    status: boolean,
+  ): Promise<Widget> {
     try {
       return await this.prisma.widget.update({
         where: {
@@ -120,7 +124,7 @@ export class WidgetsService {
   /**
    * Add target (channel/room/group ID) to widget targets array
    */
-  async addTarget(workspaceId: string, service: WidgetService, targetId: string) {
+  async addTarget(workspaceId: string, service: WidgetService, targetId: string): Promise<Widget> {
     try {
       const widget = await this.getWidget(workspaceId, service);
       if (!widget) {
@@ -157,7 +161,11 @@ export class WidgetsService {
   /**
    * Remove target (channel/room/group ID) from widget targets array
    */
-  async removeTarget(workspaceId: string, service: WidgetService, targetId: string) {
+  async removeTarget(
+    workspaceId: string,
+    service: WidgetService,
+    targetId: string,
+  ): Promise<Widget> {
     try {
       const widget = await this.getWidget(workspaceId, service);
       if (!widget) {
@@ -192,7 +200,7 @@ export class WidgetsService {
   /**
    * Delete widget
    */
-  async deleteWidget(workspaceId: string, service: WidgetService) {
+  async deleteWidget(workspaceId: string, service: WidgetService): Promise<void> {
     try {
       await this.prisma.widget.delete({
         where: {
@@ -213,7 +221,7 @@ export class WidgetsService {
    * Find widget by teamId (for Slack) - searches in credentials
    * This is a service-specific helper for Slack integration
    */
-  async findWidgetByTeamId(teamId: string, service: WidgetService) {
+  async findWidgetByTeamId(teamId: string, service: WidgetService): Promise<Widget | null> {
     try {
       // Get all active widgets for this service and filter by teamId in credentials
       const widgets = await this.prisma.widget.findMany({
@@ -239,7 +247,7 @@ export class WidgetsService {
   /**
    * Get all widgets for a service type
    */
-  async getWidgetsByService(service: WidgetService) {
+  async getWidgetsByService(service: WidgetService): Promise<Widget[]> {
     try {
       return await this.prisma.widget.findMany({
         where: {

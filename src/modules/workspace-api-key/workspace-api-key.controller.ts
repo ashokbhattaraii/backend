@@ -4,8 +4,8 @@ import { CreateApiKeyDto } from './dto';
 import { ApiCreateApiKey, ApiDeleteApiKey, ApiGetApiKeys } from './workspace-api-key.docs';
 import { WorkspaceApiKeyService } from './workspace-api-key.service';
 
-@ApiTags('Organization API Key')
-@Controller('organization-api-key')
+@ApiTags('Workspace API Key')
+@Controller('workspace-api-key')
 export class WorkspaceApiKeyController {
   constructor(private readonly apiKeyService: WorkspaceApiKeyService) {}
 
