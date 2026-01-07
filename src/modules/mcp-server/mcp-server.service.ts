@@ -257,13 +257,40 @@ export class McpServerService {
     });
   }
 
-  async updateMcpServer(id: string, data: Prisma.McpServerUpdateInput): Promise<McpServerResponse> {
+  async updateMcpServer(
+    id: string,
+    data: Prisma.McpServerUpdateInput,
+  ): Promise<McpServerResponse | McpServerWithToolsResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { id },
     });
     if (!mcpServer) {
       throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
     }
+
+    // Check if isActive is being set in the payload
+    if (data.isActive !== undefined) {
+      // Use transaction to update server and all associated tools automically
+      return this.prisma.$transaction(async (tx) => {
+        await tx.mcpTool.updateMany({
+          where: { mcpServerId: id },
+          data: { isActive: data.isActive },
+        });
+
+        const updatedServer = await tx.mcpServer.update({
+          where: { id },
+          data,
+          select: MCP_SERVER_WITH_TOOLS_SELECT,
+        });
+
+        this.logger.log(
+          `MCP Server ${id} ${data.isActive ? 'activated' : 'deactivated'} along with all associated tools`,
+        );
+
+        return updatedServer;
+      });
+    }
+    // Normal update when isActive is not being changed
     return this.prisma.mcpServer.update({
       where: { id },
       data,
