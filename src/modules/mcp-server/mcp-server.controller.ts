@@ -23,7 +23,6 @@ import {
   ApiSyncServerTools,
   ApiUpdateMcpTool,
   ApiUpdateMcpServer,
-  ApiGeToolsByWorkspaceId,
 } from './mcp-server.docs';
 @ApiTags('MCP Server')
 @Controller('mcp-servers')
