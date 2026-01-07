@@ -26,13 +26,12 @@ export class WorkspaceMcpToolService {
       return { workspaceId, mcpToolId: toolId, message: 'Tool disabled for workspace' };
     }
 
-    const updatedMcpTool = await this.prisma.workspaceMcpTool.create({
+    return this.prisma.workspaceMcpTool.create({
       data: {
         ...dto,
         workspaceId,
         mcpToolId: toolId,
       },
     });
-    return updatedMcpTool;
   }
 }
