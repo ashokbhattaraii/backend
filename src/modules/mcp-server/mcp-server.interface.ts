@@ -27,6 +27,7 @@ export const MCP_SERVER_PUBLIC_SELECT = {
   isActive: true,
   createdAt: true,
   updatedAt: true,
+  authentication: true,
 } satisfies Prisma.McpServerSelect;
 
 export const MCP_SERVER_WITH_TOOLS_SELECT = {
