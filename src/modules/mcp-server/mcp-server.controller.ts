@@ -1,3 +1,4 @@
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
 import {
   Body,
   Controller,
@@ -11,27 +12,25 @@ import {
 } from '@nestjs/common';
 import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma-client';
-import { MCPClientService } from '../mcp-tool/mcp-client.service';
 import { McpServerService } from './mcp-server.service';
 
-import { CreateMcpServerDto } from './dto';
+import { UpdateMcpToolDto } from '@modules/mcp-tool/mcp-tool.interface';
+import { CreateMcpServerDto, UpdateMcpServerDto } from './dto';
+import { SyncToolsResponse } from './mcp-server.interface';
 import {
   ApiCreateMcpServer,
   ApiDeleteMcpServer,
   ApiGetMcpServer,
   ApiListMcpServers,
   ApiSyncServerTools,
-  ApiUpdateMcpTool,
   ApiUpdateMcpServer,
+  ApiUpdateMcpTool,
 } from './mcp-server.docs';
 @ApiTags('MCP Server')
 @Controller('mcp-servers')
-@ApiExtraModels(CreateMcpServerDto)
+@ApiExtraModels(CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto)
 export class McpServerController {
-  constructor(
-    private readonly mcpServerService: McpServerService,
-    private readonly mcpClient: MCPClientService,
-  ) {}
+  constructor(private readonly mcpServerService: McpServerService) {}
 
   @Post()
   @ApiCreateMcpServer()
@@ -48,30 +47,30 @@ export class McpServerController {
 
   @Get(':id')
   @ApiGetMcpServer()
-  getMcpServerById(@Param('id') id: string) {
+  getMcpServerById(@Param('id', ParseUuidPipe) id: string) {
     return this.mcpServerService.getMcpServerById(id);
   }
 
-  @Get('sector/:sectorName')
+  @Get('sectors/:sectorName')
   getMcpServerBySectorName(@Param('sectorName') sectorName: string) {
     return this.mcpServerService.getMcpServerBySectorName(sectorName);
   }
 
   @Patch(':id')
   @ApiUpdateMcpServer()
-  updateMcpServer(@Param('id') id: string, @Body() data: Partial<Prisma.McpServerUpdateInput>) {
-    return this.mcpServerService.updateMcpServer(id, data);
+  updateMcpServer(@Param('id', ParseUuidPipe) id: string, @Body() dto: UpdateMcpServerDto) {
+    return this.mcpServerService.updateMcpServer(id, dto as Prisma.McpServerUpdateInput);
   }
 
   @Delete(':id')
   @ApiDeleteMcpServer()
-  async deleteMcpServer(@Param('id') id: string) {
+  async deleteMcpServer(@Param('id', ParseUuidPipe) id: string) {
     return this.mcpServerService.deleteMcpServer(id);
   }
 
   @Post(':id/tools/sync')
   @ApiSyncServerTools()
-  async syncServerTools(@Param('id') id: string) {
+  async syncServerTools(@Param('id', ParseUuidPipe) id: string): Promise<SyncToolsResponse> {
     const fullServer = await this.mcpServerService.getMcpServerWithAuthById(id);
     if (!fullServer) {
       throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
@@ -84,10 +83,10 @@ export class McpServerController {
   @Patch(':id/tools/:toolId')
   @ApiUpdateMcpTool()
   updateMcpTool(
-    @Param('id') id: string,
-    @Param('toolId') toolId: string,
-    @Body() data: Partial<Prisma.McpToolUpdateInput>,
+    @Param('id', ParseUuidPipe) id: string,
+    @Param('toolId', ParseUuidPipe) toolId: string,
+    @Body() dto: UpdateMcpToolDto,
   ) {
-    return this.mcpServerService.updateMcpTool(id, toolId, data);
+    return this.mcpServerService.updateMcpTool(id, toolId, dto as Prisma.McpToolUpdateInput);
   }
 }

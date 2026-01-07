@@ -17,6 +17,13 @@ export type McpToolWithWorkspaceState = McpServer & {
     enabled: boolean;
   }[];
 };
+export interface SyncToolsResponse {
+  synced: number;
+  created: number;
+  updated: number;
+  errors: number;
+  tools: McpTool[];
+}
 
 export const MCP_SERVER_PUBLIC_SELECT = {
   id: true,
@@ -26,6 +33,7 @@ export const MCP_SERVER_PUBLIC_SELECT = {
   isActive: true,
   createdAt: true,
   updatedAt: true,
+  authentication: true,
 } satisfies Prisma.McpServerSelect;
 
 export const MCP_SERVER_WITH_TOOLS_SELECT = {

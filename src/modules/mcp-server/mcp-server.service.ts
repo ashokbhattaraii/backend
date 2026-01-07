@@ -9,6 +9,7 @@ import {
   McpServerValidationResult,
   McpServerWithToolsResponse,
   McpToolWithWorkspaceState,
+  SyncToolsResponse,
 } from './mcp-server.interface';
 
 @Injectable()
@@ -147,7 +148,7 @@ export class McpServerService {
     serverId: string,
     serverUrl: string,
     authentication: Record<string, string>,
-  ): Promise<{ synced: number; errors: number; tools: McpTool[] }> {
+  ): Promise<SyncToolsResponse> {
     try {
       // Fetch tools from MCP server
       const tools = await this.mcpClient.listMCPTools({
@@ -157,10 +158,12 @@ export class McpServerService {
 
       if (tools.length === 0) {
         this.logger.log(`No tools found on MCP server: ${serverId}`);
-        return { synced: 0, errors: 0, tools: [] };
+        return { synced: 0, created: 0, updated: 0, errors: 0, tools: [] };
       }
 
       let synced = 0;
+      let created = 0;
+      let updated = 0;
       let errors = 0;
       const syncedTools: McpTool[] = [];
 
@@ -184,6 +187,7 @@ export class McpServerService {
                 updatedAt: new Date(),
               },
             });
+            updated++;
           } else {
             savedTool = await this.prisma.mcpTool.create({
               data: {
@@ -193,6 +197,7 @@ export class McpServerService {
                 isActive: true,
               },
             });
+            created++;
           }
           syncedTools.push(savedTool);
           synced++;
@@ -204,9 +209,11 @@ export class McpServerService {
         }
       }
 
-      this.logger.log(`Tools synced for server ${serverId}: ${synced} synced, ${errors} errors`);
+      this.logger.log(
+        `Tools synced for server ${serverId}: ${synced} synced (${created} created, ${updated} updated), ${errors} errors`,
+      );
 
-      return { synced, errors, tools: syncedTools };
+      return { synced, created, updated, errors, tools: syncedTools };
     } catch (error) {
       this.logger.error(
         `Failed to sync tools from MCP server ${serverId}: ${error instanceof Error ? error.message : 'unknown error'}`,
@@ -289,13 +296,59 @@ export class McpServerService {
     });
   }
 
-  async updateMcpServer(id: string, data: Prisma.McpServerUpdateInput): Promise<McpServerResponse> {
+  async updateMcpServer(
+    id: string,
+    data: Prisma.McpServerUpdateInput,
+  ): Promise<McpServerResponse | McpServerWithToolsResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { id },
     });
     if (!mcpServer) {
       throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
     }
+
+    // Validate authentication and URL if it's being updated
+    if (data.authentication !== undefined || data.url !== undefined) {
+      // Use new values if provided, otherwise use existing values
+      const urlToValidate = (data.url as string) || mcpServer.url;
+      const authToValidate =
+        (data.authentication as Record<string, string>) ||
+        (mcpServer.authentication as Record<string, string>) ||
+        {};
+
+      // Validate MCP server with new/updated credentials
+      const validation = await this.validateMcpServer(urlToValidate, authToValidate);
+      if (!validation.valid) {
+        throw new HttpException(
+          `MCP Server validation failed: ${validation.error}. Please check the URL and authentication credentials.`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    }
+
+    // Check if isActive is being set in the payload
+    if (data.isActive !== undefined) {
+      // Use transaction to update server and all associated tools automically
+      return this.prisma.$transaction(async (tx) => {
+        await tx.mcpTool.updateMany({
+          where: { mcpServerId: id },
+          data: { isActive: data.isActive },
+        });
+
+        const updatedServer = await tx.mcpServer.update({
+          where: { id },
+          data,
+          select: MCP_SERVER_WITH_TOOLS_SELECT,
+        });
+
+        this.logger.log(
+          `MCP Server ${id} ${data.isActive ? 'activated' : 'deactivated'} along with all associated tools`,
+        );
+
+        return updatedServer;
+      });
+    }
+    // Normal update when isActive is not being changed
     return this.prisma.mcpServer.update({
       where: { id },
       data,
