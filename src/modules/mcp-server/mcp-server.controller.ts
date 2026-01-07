@@ -1,61 +1,92 @@
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpException,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Prisma } from '@prisma-client';
 import { McpServerService } from './mcp-server.service';
 
+import { UpdateMcpToolDto } from '@modules/mcp-tool/mcp-tool.interface';
+import { CreateMcpServerDto, UpdateMcpServerDto } from './dto';
+import { SyncToolsResponse } from './mcp-server.interface';
 import {
   ApiCreateMcpServer,
   ApiDeleteMcpServer,
   ApiGetMcpServer,
   ApiListMcpServers,
-  ApiToggleMcpServer,
+  ApiSyncServerTools,
   ApiUpdateMcpServer,
+  ApiUpdateMcpTool,
 } from './mcp-server.docs';
-import { CreateMcpServerDto } from './dto';
 @ApiTags('MCP Server')
 @Controller('mcp-servers')
-@ApiExtraModels(CreateMcpServerDto)
+@ApiExtraModels(CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto)
 export class McpServerController {
   constructor(private readonly mcpServerService: McpServerService) {}
 
   @Post()
   @ApiCreateMcpServer()
-  async createMcpServer(@Body() dto: CreateMcpServerDto) {
+  createMcpServer(@Body() dto: CreateMcpServerDto) {
     const { name, url, authentication, sectorName } = dto;
     return this.mcpServerService.createMcpServer(name, url, authentication ?? {}, sectorName);
   }
 
   @Get()
   @ApiListMcpServers()
-  async listMcpServers() {
+  listMcpServers() {
     return this.mcpServerService.listMcpServers();
   }
 
   @Get(':id')
   @ApiGetMcpServer()
-  async getMcpServerById(@Param('id') id: string) {
+  getMcpServerById(@Param('id', ParseUuidPipe) id: string) {
     return this.mcpServerService.getMcpServerById(id);
   }
 
-  @Get('sector/:sectorName')
-  async getMcpServerBySectorName(@Param('sectorName') sectorName: string) {
+  @Get('sectors/:sectorName')
+  getMcpServerBySectorName(@Param('sectorName') sectorName: string) {
     return this.mcpServerService.getMcpServerBySectorName(sectorName);
   }
 
-  @Put(':id')
-  @ApiUpdateMcpServer()
-  async updateMcpServer(@Param('id') id: string, @Body() dto: Partial<CreateMcpServerDto>) {
-    return this.mcpServerService.updateMcpServer(id, dto);
-  }
-
   @Patch(':id')
-  @ApiToggleMcpServer()
-  async toggleMcpServer(@Param('id') id: string) {
-    return this.mcpServerService.toggleMcpServer(id);
+  @ApiUpdateMcpServer()
+  updateMcpServer(@Param('id', ParseUuidPipe) id: string, @Body() dto: UpdateMcpServerDto) {
+    return this.mcpServerService.updateMcpServer(id, dto as Prisma.McpServerUpdateInput);
   }
 
   @Delete(':id')
   @ApiDeleteMcpServer()
-  async deleteMcpServer(@Param('id') id: string) {
+  async deleteMcpServer(@Param('id', ParseUuidPipe) id: string) {
     return this.mcpServerService.deleteMcpServer(id);
+  }
+
+  @Post(':id/tools/sync')
+  @ApiSyncServerTools()
+  async syncServerTools(@Param('id', ParseUuidPipe) id: string): Promise<SyncToolsResponse> {
+    const fullServer = await this.mcpServerService.getMcpServerWithAuthById(id);
+    if (!fullServer) {
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+
+    const authentication = (fullServer.authentication as Record<string, string>) || {};
+    return this.mcpServerService.syncToolsFromServer(id, fullServer.url, authentication);
+  }
+
+  @Patch(':id/tools/:toolId')
+  @ApiUpdateMcpTool()
+  updateMcpTool(
+    @Param('id', ParseUuidPipe) id: string,
+    @Param('toolId', ParseUuidPipe) toolId: string,
+    @Body() dto: UpdateMcpToolDto,
+  ) {
+    return this.mcpServerService.updateMcpTool(id, toolId, dto as Prisma.McpToolUpdateInput);
   }
 }

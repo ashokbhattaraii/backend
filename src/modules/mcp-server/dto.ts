@@ -1,5 +1,5 @@
-import { IsString, IsOptional, IsObject } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsOptional, IsObject, IsUrl, IsBoolean } from 'class-validator';
+import { ApiProperty, PartialType } from '@nestjs/swagger';
 
 export class CreateMcpServerDto {
   @ApiProperty({ example: 'Banking MCP' })
@@ -8,6 +8,7 @@ export class CreateMcpServerDto {
 
   @ApiProperty({ example: 'http://localhost:8000/mcp' })
   @IsString()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   url: string;
 
   @ApiProperty({ example: 'banking', required: false })
@@ -22,4 +23,11 @@ export class CreateMcpServerDto {
   @IsOptional()
   @IsObject()
   authentication?: Record<string, string>;
+
+  @ApiProperty({ example: true, required: false, description: 'Server active status' })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
+
+export class UpdateMcpServerDto extends PartialType(CreateMcpServerDto) {}

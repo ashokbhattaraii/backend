@@ -33,20 +33,42 @@ export const ApiGetMcpServerBySector = () => {
     ApiResponse({ status: 404, description: 'MCP Server not found for the given sector.' }),
   );
 };
-export const ApiUpdateMcpServer = () => {
+export const ApiGeToolsByWorkspaceId = () => {
   return applyDecorators(
-    ApiOperation({ summary: 'Update MCP Server by ID' }),
-    ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiBody({ type: CreateMcpServerDto }),
-    ApiResponse({ status: 200, description: 'MCP Server updated successfully.' }),
-    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+    ApiOperation({ summary: 'Get MCP Server with Tools by Workspace ID and Sector Name' }),
+    ApiParam({ name: 'workspaceId', description: 'Workspace ID' }),
+    ApiResponse({ status: 200, description: 'MCP Server and its tools details.' }),
+    ApiResponse({
+      status: 404,
+      description: 'MCP Server not found for the given workspace and sector.',
+    }),
   );
 };
-export const ApiToggleMcpServer = () => {
+export const ApiUpdateMcpServer = () => {
   return applyDecorators(
-    ApiOperation({ summary: 'Toggle MCP Server active/inactive status' }),
+    ApiOperation({
+      summary: 'Update MCP Server by ID',
+      description: 'Partially update MCP server fields.',
+    }),
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
-    ApiResponse({ status: 200, description: 'MCP Server status toggled successfully.' }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Server name' },
+          url: { type: 'string', description: 'Server URL' },
+          sectorName: { type: 'string', description: 'Sector name' },
+          isActive: { type: 'boolean', description: 'Server active status' },
+          authentication: {
+            type: 'object',
+            description: 'Authentication headers or tokens',
+          },
+        },
+        example: { isActive: true },
+      },
+    }),
+    ApiResponse({ status: 200, description: 'MCP Server updated successfully.' }),
+    ApiResponse({ status: 400, description: 'Bad request or validation failed.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
   );
 };
@@ -55,5 +77,54 @@ export const ApiDeleteMcpServer = () => {
     ApiOperation({ summary: 'Delete MCP Server by ID' }),
     ApiResponse({ status: 200, description: 'MCP Server deleted successfully.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+  );
+};
+
+export const ApiSyncServerTools = () => {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Sync tools from MCP server to database',
+      description:
+        'Fetches all available tools from the MCP server and saves/updates them in the database',
+    }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiResponse({
+      status: 200,
+      description:
+        'Tools synced successfully. Returns sync statistics (created, updated, errors) and synced tools.',
+    }),
+    ApiResponse({ status: 404, description: 'MCP Server not found.' }),
+    ApiResponse({
+      status: 500,
+      description: 'Failed to connect to MCP server or sync tools.',
+    }),
+  );
+};
+
+export const ApiUpdateMcpTool = () => {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Update MCP Tool',
+      description: 'Partially update MCP tool fields.',
+    }),
+    ApiParam({ name: 'id', description: 'MCP Server ID' }),
+    ApiParam({ name: 'toolId', description: 'MCP Tool ID' }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Tool name' },
+          description: { type: 'string', description: 'Tool description' },
+          isActive: { type: 'boolean', description: 'Tool active status' },
+        },
+        example: { name: 'tool-name', description: 'Tool description', isActive: true },
+      },
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Tool updated successfully. Returns the updated tool object.',
+    }),
+    ApiResponse({ status: 400, description: 'Bad request or validation failed.' }),
+    ApiResponse({ status: 404, description: 'MCP Server or Tool not found.' }),
   );
 };
