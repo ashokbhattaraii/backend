@@ -268,6 +268,25 @@ export class McpServerService {
       throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
     }
 
+    // Validate authentication and URL if it's being updated
+    if (data.authentication !== undefined || data.url !== undefined) {
+      // Use new values if provided, otherwise use existing values
+      const urlToValidate = (data.url as string) || mcpServer.url;
+      const authToValidate =
+        (data.authentication as Record<string, string>) ||
+        (mcpServer.authentication as Record<string, string>) ||
+        {};
+
+      // Validate MCP server with new/updated credentials
+      const validation = await this.validateMcpServer(urlToValidate, authToValidate);
+      if (!validation.valid) {
+        throw new HttpException(
+          `MCP Server validation failed: ${validation.error}. Please check the URL and authentication credentials.`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    }
+
     // Check if isActive is being set in the payload
     if (data.isActive !== undefined) {
       // Use transaction to update server and all associated tools automically
