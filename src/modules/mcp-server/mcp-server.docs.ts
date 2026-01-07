@@ -37,8 +37,7 @@ export const ApiUpdateMcpServer = () => {
   return applyDecorators(
     ApiOperation({
       summary: 'Update MCP Server by ID',
-      description:
-        'Partially update any fields of the MCP server. Accepts any fields from Prisma.McpServerUpdateInput',
+      description: 'Partially update MCP server fields.',
     }),
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
     ApiBody({
@@ -58,8 +57,8 @@ export const ApiUpdateMcpServer = () => {
       },
     }),
     ApiResponse({ status: 200, description: 'MCP Server updated successfully.' }),
+    ApiResponse({ status: 400, description: 'Bad request or validation failed.' }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
-    ApiResponse({ status: 400, description: 'Validation error from Prisma.' }),
   );
 };
 export const ApiDeleteMcpServer = () => {
@@ -94,8 +93,7 @@ export const ApiUpdateMcpTool = () => {
   return applyDecorators(
     ApiOperation({
       summary: 'Update MCP Tool',
-      description:
-        'Partially update any fields of the MCP tool. Accepts any fields from Prisma.McpToolUpdateInput',
+      description: 'Partially update MCP tool fields.',
     }),
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
     ApiParam({ name: 'toolId', description: 'MCP Tool ID' }),
@@ -103,17 +101,18 @@ export const ApiUpdateMcpTool = () => {
       schema: {
         type: 'object',
         properties: {
-          isActive: { type: 'boolean', description: 'Tool active status' },
+          name: { type: 'string', description: 'Tool name' },
           description: { type: 'string', description: 'Tool description' },
+          isActive: { type: 'boolean', description: 'Tool active status' },
         },
-        example: { isActive: true },
+        example: { name: 'tool-name', description: 'Tool description', isActive: true },
       },
     }),
     ApiResponse({
       status: 200,
       description: 'Tool updated successfully. Returns the updated tool object.',
     }),
+    ApiResponse({ status: 400, description: 'Bad request or validation failed.' }),
     ApiResponse({ status: 404, description: 'MCP Server or Tool not found.' }),
-    ApiResponse({ status: 400, description: 'Validation error from Prisma.' }),
   );
 };

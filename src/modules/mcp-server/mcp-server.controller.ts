@@ -1,3 +1,4 @@
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
 import {
   Body,
   Controller,
@@ -11,28 +12,24 @@ import {
 } from '@nestjs/common';
 import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma-client';
-import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
-import { MCPClientService } from '@modules/mcp-tool/mcp-client.service';
 import { McpServerService } from './mcp-server.service';
 
-import { CreateMcpServerDto } from './dto';
+import { UpdateMcpToolDto } from '@modules/mcp-tool/mcp-tool.interface';
+import { CreateMcpServerDto, UpdateMcpServerDto } from './dto';
 import {
   ApiCreateMcpServer,
   ApiDeleteMcpServer,
   ApiGetMcpServer,
   ApiListMcpServers,
   ApiSyncServerTools,
-  ApiUpdateMcpTool,
   ApiUpdateMcpServer,
+  ApiUpdateMcpTool,
 } from './mcp-server.docs';
 @ApiTags('MCP Server')
 @Controller('mcp-servers')
-@ApiExtraModels(CreateMcpServerDto)
+@ApiExtraModels(CreateMcpServerDto, UpdateMcpServerDto, UpdateMcpToolDto)
 export class McpServerController {
-  constructor(
-    private readonly mcpServerService: McpServerService,
-    private readonly mcpClient: MCPClientService,
-  ) {}
+  constructor(private readonly mcpServerService: McpServerService) {}
 
   @Post()
   @ApiCreateMcpServer()
@@ -60,11 +57,8 @@ export class McpServerController {
 
   @Patch(':id')
   @ApiUpdateMcpServer()
-  updateMcpServer(
-    @Param('id', ParseUuidPipe) id: string,
-    @Body() data: Partial<Prisma.McpServerUpdateInput>,
-  ) {
-    return this.mcpServerService.updateMcpServer(id, data);
+  updateMcpServer(@Param('id', ParseUuidPipe) id: string, @Body() dto: UpdateMcpServerDto) {
+    return this.mcpServerService.updateMcpServer(id, dto as Prisma.McpServerUpdateInput);
   }
 
   @Delete(':id')
@@ -90,8 +84,8 @@ export class McpServerController {
   updateMcpTool(
     @Param('id', ParseUuidPipe) id: string,
     @Param('toolId', ParseUuidPipe) toolId: string,
-    @Body() data: Partial<Prisma.McpToolUpdateInput>,
+    @Body() dto: UpdateMcpToolDto,
   ) {
-    return this.mcpServerService.updateMcpTool(id, toolId, data);
+    return this.mcpServerService.updateMcpTool(id, toolId, dto as Prisma.McpToolUpdateInput);
   }
 }
