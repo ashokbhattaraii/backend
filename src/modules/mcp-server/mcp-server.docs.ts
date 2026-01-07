@@ -79,7 +79,8 @@ export const ApiSyncServerTools = () => {
     ApiParam({ name: 'id', description: 'MCP Server ID' }),
     ApiResponse({
       status: 200,
-      description: 'Tools synced successfully. Returns count of synced and failed tools.',
+      description:
+        'Tools synced successfully. Returns sync statistics (created, updated, errors) and synced tools.',
     }),
     ApiResponse({ status: 404, description: 'MCP Server not found.' }),
     ApiResponse({

@@ -16,6 +16,7 @@ import { McpServerService } from './mcp-server.service';
 
 import { UpdateMcpToolDto } from '@modules/mcp-tool/mcp-tool.interface';
 import { CreateMcpServerDto, UpdateMcpServerDto } from './dto';
+import { SyncToolsResponse } from './mcp-server.interface';
 import {
   ApiCreateMcpServer,
   ApiDeleteMcpServer,
@@ -69,7 +70,7 @@ export class McpServerController {
 
   @Post(':id/tools/sync')
   @ApiSyncServerTools()
-  async syncServerTools(@Param('id', ParseUuidPipe) id: string) {
+  async syncServerTools(@Param('id', ParseUuidPipe) id: string): Promise<SyncToolsResponse> {
     const fullServer = await this.mcpServerService.getMcpServerWithAuthById(id);
     if (!fullServer) {
       throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);

@@ -8,6 +8,7 @@ import {
   McpServerResponse,
   McpServerValidationResult,
   McpServerWithToolsResponse,
+  SyncToolsResponse,
 } from './mcp-server.interface';
 
 @Injectable()
@@ -149,7 +150,7 @@ export class McpServerService {
     serverId: string,
     serverUrl: string,
     authentication: Record<string, string>,
-  ): Promise<{ synced: number; errors: number; tools: McpTool[] }> {
+  ): Promise<SyncToolsResponse> {
     try {
       // Fetch tools from MCP server
       const tools = await this.mcpClient.listMCPTools({
@@ -159,10 +160,12 @@ export class McpServerService {
 
       if (tools.length === 0) {
         this.logger.log(`No tools found on MCP server: ${serverId}`);
-        return { synced: 0, errors: 0, tools: [] };
+        return { synced: 0, created: 0, updated: 0, errors: 0, tools: [] };
       }
 
       let synced = 0;
+      let created = 0;
+      let updated = 0;
       let errors = 0;
       const syncedTools: McpTool[] = [];
 
@@ -186,6 +189,7 @@ export class McpServerService {
                 updatedAt: new Date(),
               },
             });
+            updated++;
           } else {
             savedTool = await this.prisma.mcpTool.create({
               data: {
@@ -195,6 +199,7 @@ export class McpServerService {
                 isActive: true,
               },
             });
+            created++;
           }
           syncedTools.push(savedTool);
           synced++;
@@ -206,9 +211,11 @@ export class McpServerService {
         }
       }
 
-      this.logger.log(`Tools synced for server ${serverId}: ${synced} synced, ${errors} errors`);
+      this.logger.log(
+        `Tools synced for server ${serverId}: ${synced} synced (${created} created, ${updated} updated), ${errors} errors`,
+      );
 
-      return { synced, errors, tools: syncedTools };
+      return { synced, created, updated, errors, tools: syncedTools };
     } catch (error) {
       this.logger.error(
         `Failed to sync tools from MCP server ${serverId}: ${error instanceof Error ? error.message : 'unknown error'}`,

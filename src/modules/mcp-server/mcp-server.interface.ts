@@ -11,6 +11,14 @@ export interface McpServerValidationResult {
   error?: string;
 }
 
+export interface SyncToolsResponse {
+  synced: number;
+  created: number;
+  updated: number;
+  errors: number;
+  tools: McpTool[];
+}
+
 export const MCP_SERVER_PUBLIC_SELECT = {
   id: true,
   name: true,
