@@ -11,6 +11,13 @@ export interface McpServerValidationResult {
   error?: string;
 }
 
+export type McpToolWithWorkspaceState = McpServer & {
+  mcpTools: {
+    workspaceTools: { id: string }[];
+    enabled: boolean;
+  }[];
+};
+
 export const MCP_SERVER_PUBLIC_SELECT = {
   id: true,
   name: true,

@@ -8,6 +8,7 @@ import {
   McpServerResponse,
   McpServerValidationResult,
   McpServerWithToolsResponse,
+  McpToolWithWorkspaceState,
 } from './mcp-server.interface';
 
 @Injectable()
@@ -80,13 +81,10 @@ export class McpServerService {
     sectorName: string,
   ): Promise<McpServerWithToolsResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
-      where: { sectorName },
+      where: { url },
     });
     if (mcpServer) {
-      throw new HttpException(
-        'MCP Server with this sector name already exists',
-        HttpStatus.BAD_REQUEST,
-      );
+      throw new HttpException('MCP Server with this URL already exists', HttpStatus.BAD_REQUEST);
     }
 
     // Validate MCP server BEFORE creating in DB
@@ -237,11 +235,52 @@ export class McpServerService {
     return mcpServer;
   }
 
-  async getMcpServerBySectorName(sectorName: string): Promise<McpServerWithToolsResponse | null> {
-    return this.prisma.mcpServer.findUnique({
+  async getMcpServerBySectorName(sectorName: string): Promise<McpServerWithToolsResponse[] | null> {
+    return this.prisma.mcpServer.findMany({
       where: { sectorName },
       select: MCP_SERVER_WITH_TOOLS_SELECT,
     });
+  }
+
+  async getMcpServerByWorkspaceId(
+    workspaceId: string,
+  ): Promise<McpToolWithWorkspaceState[] | null> {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+    });
+    if (!workspace) {
+      throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
+    }
+
+    if (!workspace.sector) {
+      throw new HttpException('Workspace does not have a sector assigned', HttpStatus.BAD_REQUEST);
+    }
+    const servers = await this.prisma.mcpServer.findMany({
+      where: { sectorName: workspace.sector ?? '', isActive: true },
+      include: {
+        mcpTools: {
+          where: { isActive: true },
+          include: {
+            workspaceTools: {
+              where: {
+                workspaceId,
+              },
+              select: {
+                id: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return servers.map((server) => ({
+      ...server,
+      mcpTools: server.mcpTools.map((tool) => ({
+        ...tool,
+        enabled: tool.workspaceTools.length === 0,
+      })),
+    }));
   }
 
   async getMcpServerWithAuthById(id: string): Promise<McpServer | null> {

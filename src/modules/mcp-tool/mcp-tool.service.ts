@@ -4,6 +4,7 @@ import { McpServerService } from '../mcp-server/mcp-server.service';
 import { MCPClientService } from './mcp-client.service';
 import { MCPServerConfig } from './mcp-client.interface';
 import { MCPToolInfo, MCPToolFilterOptions } from './mcp-tool.interface';
+import { McpServerWithToolsResponse } from '@modules/mcp-server/mcp-server.interface';
 
 @Injectable()
 export class McpToolService {
@@ -110,16 +111,12 @@ export class McpToolService {
    * @param sectorName Sector name
    * @param filterOptions Optional filter options to enable/disable specific tools
    */
-  async getToolsBySectorName(
-    sectorName: string,
-    filterOptions?: MCPToolFilterOptions,
-  ): Promise<MCPToolInfo[]> {
+  async getToolsBySectorName(sectorName: string): Promise<McpServerWithToolsResponse[]> {
     const server = await this.mcpServerService.getMcpServerBySectorName(sectorName);
 
     if (!server) {
       throw new NotFoundException(`MCP Server not found for sector: ${sectorName}`);
     }
-
-    return this.getToolsByServerId(server.id, filterOptions);
+    return server;
   }
 }

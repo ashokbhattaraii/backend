@@ -278,8 +278,8 @@ model Widget {
 model McpServer{
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(255)
-  url         String   @db.VarChar(500)
-  sectorName  String  @db.VarChar(100) @unique
+  url         String   @db.VarChar(500) @unique
+  sectorName  String  @db.VarChar(100) 
   authentication Json? @db.JsonB
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now()) @db.Timestamptz

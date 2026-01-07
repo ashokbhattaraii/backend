@@ -23,6 +23,8 @@ import {
 import { WorkspaceService } from '@modules/workspace/workspace.service';
 import * as WorkspaceDocs from './workspace.docs';
 import { WorkspaceMcpToolService } from '@modules/workspace-mcp-tools/workspace-mcptool-service';
+import { ApiGeToolsByWorkspaceId } from '@modules/mcp-server/mcp-server.docs';
+import { McpServerService } from '@modules/mcp-server/mcp-server.service';
 
 @ApiTags('Workspace')
 @Controller('workspaces')
@@ -31,6 +33,7 @@ export class WorkspaceController {
   constructor(
     private readonly workspaceService: WorkspaceService,
     private readonly workspaceMcpToolService: WorkspaceMcpToolService,
+    private readonly mcpServerService: McpServerService,
   ) {}
 
   private static readonly IMAGE_SIZE_LABEL = '10MB';
@@ -238,6 +241,12 @@ export class WorkspaceController {
     return this.workspaceService.setSystemPrompt(req.workspace.id, dto.systemPrompt);
   }
 
+  @Get(':workspaceId/tools')
+  @ApiGeToolsByWorkspaceId()
+  getMcpServersWithToolsByWorkspaceId(@Param('workspaceId') workspaceId: string) {
+    return this.mcpServerService.getMcpServerByWorkspaceId(workspaceId);
+  }
+
   @Patch(':workspaceId/tools/:toolId')
   @WorkspaceDocs.ApiWorkspaceToolsToggle()
   toggleToolForWorkspace(
@@ -245,7 +254,6 @@ export class WorkspaceController {
     @Param('toolId') toolId: string,
     @Body() dto: { enabled: boolean },
   ) {
-    console.log(workspaceId, toolId, 'payload');
     return this.workspaceMcpToolService.toggleToolForWorkspace(workspaceId, toolId, dto);
   }
 }
