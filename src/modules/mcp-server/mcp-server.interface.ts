@@ -38,5 +38,9 @@ export const MCP_SERVER_PUBLIC_SELECT = {
 
 export const MCP_SERVER_WITH_TOOLS_SELECT = {
   ...MCP_SERVER_PUBLIC_SELECT,
-  mcpTools: true,
+  mcpTools: {
+    orderBy: {
+      createdAt: 'asc',
+    },
+  },
 } satisfies Prisma.McpServerSelect;
