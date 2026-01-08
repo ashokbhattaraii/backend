@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import * as crypto from 'crypto';
 
 // use fs to read key: fs.readFileSync("private_key.pem", "utf8");
 export const decryptPayload = (privateKey: string, encryptedText: string) => {

@@ -1,15 +1,5 @@
 import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpException,
-  HttpStatus,
-  Param,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma-client';
 import { McpServerService } from './mcp-server.service';
@@ -70,14 +60,8 @@ export class McpServerController {
 
   @Post(':id/tools/sync')
   @ApiSyncServerTools()
-  async syncServerTools(@Param('id', ParseUuidPipe) id: string): Promise<SyncToolsResponse> {
-    const fullServer = await this.mcpServerService.getMcpServerWithAuthById(id);
-    if (!fullServer) {
-      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
-    }
-
-    const authentication = (fullServer.authentication as Record<string, string>) || {};
-    return this.mcpServerService.syncToolsFromServer(id, fullServer.url, authentication);
+  syncServerTools(@Param('id', ParseUuidPipe) id: string): Promise<SyncToolsResponse> {
+    return this.mcpServerService.syncServerTools(id);
   }
 
   @Patch(':id/tools/:toolId')
