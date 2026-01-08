@@ -87,10 +87,14 @@ export class McpServerService {
       // Use fetchMCPTools with decrypted authentication
       // fetchMCPTools returns { tools: [], sessionId: null } on error
       // So if sessionId is null, it means connection failed
-      const { tools } = await this.mcpClient.fetchMCPTools({
+      const { tools, success } = await this.mcpClient.fetchMCPTools({
         serverUrl: url,
         headers: decryptedAuth,
       });
+
+      if (!success) {
+        return { valid: false, error: 'Failed to connect to MCP server or initialize session' };
+      }
 
       // Server is valid if we got a sessionId (connection successful)
       // Even if no tools are returned, the server is working
