@@ -91,6 +91,7 @@ export class MCPClientService {
   async fetchMCPTools(config: MCPServerConfig): Promise<{
     tools: MCPTool[];
     sessionId: string | null;
+    success: boolean;
   }> {
     const { serverUrl, headers } = config;
     const mcpEndpoint = `${serverUrl}`;
@@ -161,13 +162,14 @@ export class MCPClientService {
       return {
         tools: toolsData.result?.tools || [],
         sessionId,
+        success: true,
       };
     } catch (error) {
       this.logger.error(
         `Error fetching MCP tools from ${serverUrl}: ${error instanceof Error ? error.message : 'unknown error'}`,
         error instanceof Error ? error.stack : undefined,
       );
-      return { tools: [], sessionId: null };
+      return { tools: [], sessionId: null, success: false };
     }
   }
 
