@@ -1,7 +1,8 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { McpServer, McpTool, Prisma } from '@prisma-client';
+import { McpTool, Prisma } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
-import { MCPClientService } from '../mcp-tool/mcp-client.service';
+import { decryptPayload } from '../../utils/decrypt';
+import { MCPClientService } from '@modules/mcp-tool/mcp-client.service';
 import {
   MCP_SERVER_PUBLIC_SELECT,
   MCP_SERVER_WITH_TOOLS_SELECT,
@@ -20,6 +21,44 @@ export class McpServerService {
     private readonly prisma: PrismaService,
     private readonly mcpClient: MCPClientService,
   ) {}
+
+  /**
+   * Decrypt authentication values if they are encrypted
+   * If decryption fails or PRIVATE_KEY is not set, returns original authentication
+   * @param authentication Authentication object (may contain encrypted values)
+   * @returns Decrypted authentication object
+   */
+  private decryptAuthentication(authentication: Record<string, string>): Record<string, string> {
+    if (!authentication || Object.keys(authentication).length === 0) {
+      return authentication;
+    }
+
+    try {
+      const privateKey = process.env.PRIVATE_KEY;
+      if (!privateKey) {
+        // If no private key, assume authentication is not encrypted
+        return authentication;
+      }
+
+      const decryptedAuth: Record<string, string> = {};
+      for (const [key, value] of Object.entries(authentication)) {
+        try {
+          decryptedAuth[key] = decryptPayload(privateKey, value);
+        } catch {
+          // If decryption fails for this value, keep original (might not be encrypted)
+          decryptedAuth[key] = value;
+        }
+      }
+
+      return decryptedAuth;
+    } catch (error) {
+      // If decryption fails completely, return original authentication
+      this.logger.warn(
+        `Failed to decrypt authentication: ${error instanceof Error ? error.message : 'unknown error'}. Using original values.`,
+      );
+      return authentication;
+    }
+  }
 
   /**
    * Validate MCP server by attempting to list tools
@@ -42,12 +81,15 @@ export class McpServerService {
         return { valid: false, error: 'Invalid URL format' };
       }
 
-      // Use fetchMCPTools directly to check sessionId
+      // Decrypt authentication values before using them
+      const decryptedAuth = this.decryptAuthentication(authentication);
+
+      // Use fetchMCPTools with decrypted authentication
       // fetchMCPTools returns { tools: [], sessionId: null } on error
       // So if sessionId is null, it means connection failed
       const { tools, sessionId } = await this.mcpClient.fetchMCPTools({
         serverUrl: url,
-        headers: authentication,
+        headers: decryptedAuth,
       });
 
       // If sessionId is null, it means there was an error (fetchMCPTools caught it)
@@ -141,6 +183,27 @@ export class McpServerService {
   }
 
   /**
+   * Sync tools from MCP server to database (by server ID)
+   * Fetches server details, decrypts authentication, and syncs tools
+   */
+  async syncServerTools(serverId: string): Promise<SyncToolsResponse> {
+    const server = await this.prisma.mcpServer.findUnique({
+      where: { id: serverId },
+    });
+
+    if (!server) {
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+
+    // Decrypt authentication before using it
+    const authentication = this.decryptAuthentication(
+      (server.authentication as Record<string, string>) || {},
+    );
+
+    return this.syncToolsFromServer(serverId, server.url, authentication);
+  }
+
+  /**
    * Sync tools from MCP server to database
    * Fetches tools from the MCP server and saves them to the McpTool table
    */
@@ -150,10 +213,13 @@ export class McpServerService {
     authentication: Record<string, string>,
   ): Promise<SyncToolsResponse> {
     try {
+      // Decrypt authentication before using it
+      const decryptedAuth = this.decryptAuthentication(authentication);
+
       // Fetch tools from MCP server
       const tools = await this.mcpClient.listMCPTools({
         serverUrl,
-        headers: authentication,
+        headers: decryptedAuth,
       });
 
       if (tools.length === 0) {
@@ -290,12 +356,6 @@ export class McpServerService {
     }));
   }
 
-  async getMcpServerWithAuthById(id: string): Promise<McpServer | null> {
-    return this.prisma.mcpServer.findUnique({
-      where: { id },
-    });
-  }
-
   async updateMcpServer(
     id: string,
     data: Prisma.McpServerUpdateInput,
@@ -311,10 +371,13 @@ export class McpServerService {
     if (data.authentication !== undefined || data.url !== undefined) {
       // Use new values if provided, otherwise use existing values
       const urlToValidate = (data.url as string) || mcpServer.url;
-      const authToValidate =
+      const authToValidateRaw =
         (data.authentication as Record<string, string>) ||
         (mcpServer.authentication as Record<string, string>) ||
         {};
+
+      // Decrypt authentication before validation (might be encrypted from DB)
+      const authToValidate = this.decryptAuthentication(authToValidateRaw);
 
       // Validate MCP server with new/updated credentials
       const validation = await this.validateMcpServer(urlToValidate, authToValidate);
