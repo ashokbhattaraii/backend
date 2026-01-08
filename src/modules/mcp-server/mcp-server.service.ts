@@ -303,6 +303,7 @@ export class McpServerService {
     return this.prisma.mcpServer.findMany({
       where: { sectorName },
       select: MCP_SERVER_WITH_TOOLS_SELECT,
+      orderBy: { createdAt: 'asc' },
     });
   }
 
