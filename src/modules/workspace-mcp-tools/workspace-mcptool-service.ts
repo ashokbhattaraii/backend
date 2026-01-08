@@ -22,17 +22,19 @@ export class WorkspaceMcpToolService {
     if (!workSpace) {
       throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
     }
-    const existing = await this.prisma.workspaceMcpTool.findUnique({
+    const disabledRecord = await this.prisma.workspaceMcpTool.findUnique({
       where: { workspaceId_mcpToolId: { workspaceId, mcpToolId: toolId } },
     });
 
-    if (existing && !dto.enabled) {
-      throw new HttpException('Tool already disabled for workspace', HttpStatus.BAD_REQUEST);
+    const isCurrentlyEnabled = !disabledRecord;
+
+    if (dto.enabled === isCurrentlyEnabled) {
+      throw new HttpException(
+        `Tool is already ${dto.enabled ? 'enabled' : 'disabled'} for this workspace`,
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
-    if (!existing && dto.enabled) {
-      throw new HttpException('Tool already enabled for workspace', HttpStatus.BAD_REQUEST);
-    }
     if (dto.enabled) {
       await this.prisma.workspaceMcpTool.delete({
         where: { workspaceId_mcpToolId: { workspaceId, mcpToolId: toolId } },
