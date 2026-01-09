@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { WorkspaceMcpTool } from '@prisma-client';
+import { JsonValue } from '@prisma/client/runtime/client';
 import { PrismaService } from '@prisma/prisma.service';
 
 @Injectable()
@@ -30,6 +31,8 @@ export class WorkspaceMcpToolService {
       where: { workspaceId_mcpToolId: { workspaceId, mcpToolId: toolId } },
     });
 
+    // console.log(await this._getDisabledToolsForWorkspace(workspaceId));
+
     const isCurrentlyEnabled = !disabledRecord;
 
     if (dto.enabled === isCurrentlyEnabled) {
@@ -45,7 +48,6 @@ export class WorkspaceMcpToolService {
       });
       return { workspaceId, mcpToolId: toolId, message: 'Tool disabled for workspace' };
     }
-
     return this.prisma.workspaceMcpTool.create({
       data: {
         ...dto,
@@ -55,14 +57,59 @@ export class WorkspaceMcpToolService {
     });
   }
 
-  async _getDisabledToolsForWorkspace(workspaceId: string): Promise<string[]> {
+  async _getDisabledToolsForWorkspace(workspaceId: string): Promise<
+    {
+      name: string;
+      url: string;
+      headers: JsonValue;
+      disabledTools: string[];
+    }[]
+  > {
     await this.getWorkspaceOrThrow(workspaceId);
-    const disabledTools = await this.prisma.workspaceMcpTool.findMany({
+    const disabledRecords = await this.prisma.workspaceMcpTool.findMany({
       where: { workspaceId },
       select: {
-        mcpTool: { select: { name: true } },
+        mcpTool: {
+          select: {
+            name: true,
+            mcpServer: {
+              select: {
+                url: true,
+                authentication: true,
+              },
+            },
+          },
+        },
       },
     });
-    return disabledTools.map((tool) => tool.mcpTool.name);
+    // console.log(disabledRecords, 'disabled records');
+    // Group disabled tools by MCP server
+    const serverMap: Record<
+      string,
+      {
+        name: string;
+        url: string;
+        headers: JsonValue;
+        disabledTools: string[];
+      }
+    > = {};
+
+    for (const record of disabledRecords) {
+      const { mcpTool } = record;
+      if (!mcpTool || !mcpTool.mcpServer) continue;
+      const { name, mcpServer } = mcpTool;
+      const key = mcpServer.url;
+      if (!serverMap[key]) {
+        serverMap[key] = {
+          name,
+          url: mcpServer.url,
+          headers: mcpServer.authentication,
+          disabledTools: [],
+        };
+      }
+      serverMap[key].disabledTools.push(name);
+    }
+
+    return Object.values(serverMap);
   }
 }
