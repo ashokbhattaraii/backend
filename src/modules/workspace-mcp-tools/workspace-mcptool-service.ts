@@ -6,6 +6,16 @@ import { PrismaService } from '@prisma/prisma.service';
 export class WorkspaceMcpToolService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async getWorkspaceOrThrow(workspaceId: string) {
+    const workSpace = await this.prisma.workspace.findUnique({
+      where: { id: workspaceId },
+    });
+    if (!workSpace) {
+      throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
+    }
+    return workSpace;
+  }
+
   async toggleToolForWorkspace(
     workspaceId: string,
     toolId: string,
@@ -15,13 +25,7 @@ export class WorkspaceMcpToolService {
     | { workspaceId: string; mcpToolId: string; message: string }
     | { message: string }
   > {
-    const workSpace = await this.prisma.workspace.findUnique({
-      where: { id: workspaceId },
-    });
-
-    if (!workSpace) {
-      throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
-    }
+    await this.getWorkspaceOrThrow(workspaceId);
     const disabledRecord = await this.prisma.workspaceMcpTool.findUnique({
       where: { workspaceId_mcpToolId: { workspaceId, mcpToolId: toolId } },
     });
@@ -50,16 +54,15 @@ export class WorkspaceMcpToolService {
       },
     });
   }
-  async getDisabledToolsForWorkspace(
-    workspaceId: string,
-  ): Promise<{ mcpTool: { name: string; id: string } }[]> {
+
+  async getDisabledToolsForWorkspace(workspaceId: string): Promise<string[]> {
+    await this.getWorkspaceOrThrow(workspaceId);
     const disabledTools = await this.prisma.workspaceMcpTool.findMany({
       where: { workspaceId },
       select: {
-        mcpTool: { select: { name: true, id: true } },
+        mcpTool: { select: { name: true } },
       },
     });
-    // console.log(disabledTools, 'disabled tools');
-    return disabledTools;
+    return disabledTools.map((tool) => tool.mcpTool.name);
   }
 }
