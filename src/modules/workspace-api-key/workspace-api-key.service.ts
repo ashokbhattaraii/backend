@@ -1,12 +1,13 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { randomBytes } from 'crypto';
+import { generateApiKey } from 'src/utils/api-key.util';
 import type {
   CreateWorkspaceApiKeyInput,
   CreateWorkspaceApiKeyResult,
   WorkspaceApiKeyListItem,
   ValidateWorkspaceApiKeyResult,
 } from './workspace-api-key.interface';
+import { API_KEY_PREFIX } from '@common/constants/api-key';
 
 @Injectable()
 export class WorkspaceApiKeyService {
@@ -24,14 +25,14 @@ export class WorkspaceApiKeyService {
       throw new NotFoundException('Workspace not found for provided slug');
     }
     // Generate random key
-    const rawKey = 'rk_' + randomBytes(32).toString('hex');
+    const rawKey = generateApiKey();
 
     const response = await this.prisma.workspaceApiKey.create({
       data: {
         workspaceId: workspace.id,
         name: name || 'default',
         keyHash: rawKey,
-        prefix: 'rk_',
+        prefix: API_KEY_PREFIX,
         createdBy,
         isActive: true,
       },
@@ -84,7 +85,7 @@ export class WorkspaceApiKeyService {
   }
 
   async validateApiKey(tenantId: string, apiKey: string): Promise<ValidateWorkspaceApiKeyResult> {
-    if (!apiKey?.startsWith('rk_')) {
+    if (!apiKey?.startsWith(API_KEY_PREFIX)) {
       throw new ForbiddenException('Invalid API key format');
     }
 

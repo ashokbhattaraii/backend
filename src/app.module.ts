@@ -17,6 +17,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { WidgetsModule } from './modules/widgets/widgets.module';
 import { McpServerModule } from '@modules/mcp-server/mcp-server.module';
 import { McpToolModule } from '@modules/mcp-tool/mcp-tool.module';
+import { AdminSettingsModule } from '@modules/admin/settings/settings.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { McpToolModule } from '@modules/mcp-tool/mcp-tool.module';
     EventEmitterModule.forRoot(),
     AdminDocumentModule,
     AdminEmbeddingModule,
+    AdminSettingsModule,
     CoreModule,
     DocumentModule,
     EmailModule,

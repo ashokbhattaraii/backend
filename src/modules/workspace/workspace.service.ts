@@ -1,6 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { randomBytes } from 'crypto';
 import { UserRole } from '@prisma-client';
 import { removeWorkspaceUploadDir } from '@common/utils/upload-path.util';
 import { PrismaService } from '@prisma/prisma.service';
@@ -11,6 +10,8 @@ import { dirname, join } from 'path';
 import { unlink } from 'fs/promises';
 import { cleanupEmptyDirectory } from 'src/common/utils/multipart-upload.util';
 import { OPENAI_CHAT_MODELS, OPENAI_EMBEDDING_MODELS, PROVIDERS } from '@common/constants/models';
+import { API_KEY_PREFIX } from '@common/constants/api-key';
+import { generateApiKey } from 'src/utils/api-key.util';
 
 @Injectable()
 export class WorkspaceService {
@@ -98,22 +99,27 @@ export class WorkspaceService {
       },
     });
 
+    const adminSettings = await this.prisma.settings.findFirst({
+      orderBy: { createdAt: 'asc' },
+    });
+
     // Create default WorkspaceSettings
     await this.prisma.workspaceSettings.create({
       data: {
         workspaceId: workspace.id,
         orgId: userOrgMembership.orgId, // Link to organization
+        systemPrompt: adminSettings?.workspacePrompt ? adminSettings.workspacePrompt : undefined,
       },
     });
 
-    const rawKey = 'rk_' + randomBytes(32).toString('hex');
+    const rawKey = generateApiKey();
 
     await this.prisma.workspaceApiKey.create({
       data: {
         workspaceId: workspace.id,
         name: 'Default Key',
         keyHash: rawKey,
-        prefix: 'rk_',
+        prefix: API_KEY_PREFIX,
         createdBy: ownerId,
       },
     });
