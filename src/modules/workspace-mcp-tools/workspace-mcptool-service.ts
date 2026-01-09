@@ -1,13 +1,13 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { WorkspaceMcpTool } from '@prisma-client';
-import { JsonValue } from '@prisma/client/runtime/client';
+import { Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
+import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interfce';
 
 @Injectable()
 export class WorkspaceMcpToolService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async getWorkspaceOrThrow(workspaceId: string) {
+  private async getWorkspaceOrThrow(workspaceId: string): Promise<Workspace> {
     const workSpace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
     });
@@ -21,17 +21,11 @@ export class WorkspaceMcpToolService {
     workspaceId: string,
     toolId: string,
     dto: { enabled: boolean },
-  ): Promise<
-    | WorkspaceMcpTool
-    | { workspaceId: string; mcpToolId: string; message: string }
-    | { message: string }
-  > {
+  ): Promise<ToggleResponse> {
     await this.getWorkspaceOrThrow(workspaceId);
     const disabledRecord = await this.prisma.workspaceMcpTool.findUnique({
       where: { workspaceId_mcpToolId: { workspaceId, mcpToolId: toolId } },
     });
-
-    // console.log(await this._getDisabledToolsForWorkspace(workspaceId));
 
     const isCurrentlyEnabled = !disabledRecord;
 
@@ -57,59 +51,36 @@ export class WorkspaceMcpToolService {
     });
   }
 
-  async _getDisabledToolsForWorkspace(workspaceId: string): Promise<
-    {
-      name: string;
-      url: string;
-      headers: JsonValue;
-      disabledTools: string[];
-    }[]
-  > {
-    await this.getWorkspaceOrThrow(workspaceId);
-    const disabledRecords = await this.prisma.workspaceMcpTool.findMany({
-      where: { workspaceId },
-      select: {
-        mcpTool: {
-          select: {
-            name: true,
-            mcpServer: {
-              select: {
-                url: true,
-                authentication: true,
-              },
+  async _getDisabledToolsForWorkspace(workspaceId: string): Promise<DisabledToolsResponse[]> {
+    const workspace = await this.getWorkspaceOrThrow(workspaceId);
+    const disabledTools = await this.prisma.mcpServer.findMany({
+      where: {
+        sectorName: workspace.sector ?? '',
+        isActive: true,
+      },
+      include: {
+        mcpTools: {
+          where: { isActive: true },
+          include: {
+            workspaceTools: {
+              where: { workspaceId },
             },
           },
         },
       },
     });
-    // console.log(disabledRecords, 'disabled records');
-    // Group disabled tools by MCP server
-    const serverMap: Record<
-      string,
-      {
-        name: string;
-        url: string;
-        headers: JsonValue;
-        disabledTools: string[];
-      }
-    > = {};
 
-    for (const record of disabledRecords) {
-      const { mcpTool } = record;
-      if (!mcpTool || !mcpTool.mcpServer) continue;
-      const { name, mcpServer } = mcpTool;
-      const key = mcpServer.url;
-      if (!serverMap[key]) {
-        serverMap[key] = {
-          name,
-          url: mcpServer.url,
-          headers: mcpServer.authentication,
-          disabledTools: [],
-        };
-      }
-      serverMap[key].disabledTools.push(name);
-    }
+    return disabledTools.map((server) => {
+      const disabledToolNames = server.mcpTools
+        .filter((tool) => tool.workspaceTools.length > 0)
+        .map((tool) => tool.name);
 
-    return Object.values(serverMap);
+      return {
+        name: server.name,
+        url: server.url,
+        headers: server.authentication,
+        disabledTools: disabledToolNames,
+      };
+    });
   }
 }
