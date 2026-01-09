@@ -247,12 +247,6 @@ export class WorkspaceController {
     return this.mcpServerService.getMcpServerByWorkspaceId(workspaceId);
   }
 
-  @Get(':workspaceId/disabled-tools')
-  // @WorkspaceDocs.ApiGetDisabledToolsForWorkspace()
-  getDisabledToolsForWorkspace(@Param('workspaceId') workspaceId: string) {
-    return this.workspaceMcpToolService.getDisabledToolsForWorkspace(workspaceId);
-  }
-
   @Patch(':workspaceId/tools/:toolId')
   @WorkspaceDocs.ApiWorkspaceToolsToggle()
   toggleToolForWorkspace(

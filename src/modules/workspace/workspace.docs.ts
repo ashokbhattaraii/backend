@@ -224,22 +224,6 @@ export const ApiSetSystemPrompt = () =>
     }),
   );
 
-export const ApiGetDisabledToolsForWorkspace = () =>
-  applyDecorators(
-    ApiOperation({ summary: 'Get disabled MCP tools for the workspace' }),
-    ApiParam({ name: 'workspaceId', description: 'Workspace ID' }),
-    ApiResponse({
-      status: 200,
-      description: 'List of disabled MCP tools for the workspace.',
-      schema: {
-        type: 'array',
-        items: {
-          type: 'string',
-          example: 'ToolName1',
-        },
-      },
-    }),
-  );
 export const ApiWorkspaceToolsToggle = () =>
   applyDecorators(
     ApiOperation({ summary: 'Enable or disable MCP tools for the workspace' }),

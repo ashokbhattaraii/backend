@@ -55,7 +55,7 @@ export class WorkspaceMcpToolService {
     });
   }
 
-  async getDisabledToolsForWorkspace(workspaceId: string): Promise<string[]> {
+  async _getDisabledToolsForWorkspace(workspaceId: string): Promise<string[]> {
     await this.getWorkspaceOrThrow(workspaceId);
     const disabledTools = await this.prisma.workspaceMcpTool.findMany({
       where: { workspaceId },
