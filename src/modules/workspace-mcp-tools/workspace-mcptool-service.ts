@@ -50,4 +50,16 @@ export class WorkspaceMcpToolService {
       },
     });
   }
+  async getDisabledToolsForWorkspace(
+    workspaceId: string,
+  ): Promise<{ mcpTool: { name: string; id: string } }[]> {
+    const disabledTools = await this.prisma.workspaceMcpTool.findMany({
+      where: { workspaceId },
+      select: {
+        mcpTool: { select: { name: true, id: true } },
+      },
+    });
+    // console.log(disabledTools, 'disabled tools');
+    return disabledTools;
+  }
 }
