@@ -106,8 +106,6 @@ export class WorkspaceMcpToolService {
       },
     });
 
-    console.dir({ wsServers: servers }, { depth: null });
-
     return servers.map((server) => {
       const disabledToolNames = server.mcpTools
         .filter((tool) => {
@@ -140,8 +138,6 @@ export class WorkspaceMcpToolService {
         mcpTools: true,
       },
     });
-
-    console.dir({ appServers: servers }, { depth: null });
 
     return servers.map((server) => {
       const disabledToolNames = server.mcpTools

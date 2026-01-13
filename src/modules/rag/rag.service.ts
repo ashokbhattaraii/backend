@@ -308,7 +308,6 @@ export class RAGService {
         const disabledToolsResponse =
           await this.workspaceMcpToolService._getDisabledToolsForWorkspace(workspaceId);
         hasMcpTools = disabledToolsResponse.length > 0;
-        console.dir({ disabledToolsResponse }, { depth: null });
       } catch (error) {
         this.logger.warn('Failed to check MCP tools availability:', error);
       }
@@ -369,7 +368,6 @@ Respond with only 'TOOLS' or 'CONTEXT'.
           false,
         );
 
-        console.dir({ result }, { depth: null });
         const processingTime = Date.now() - startTime;
         const toolSources = result.toolsUsed
           ? result.toolsUsed.map((toolName, index) => ({
