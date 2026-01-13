@@ -11,6 +11,8 @@ import {
   ApiResponse,
   ApiExtraModels,
 } from '@nestjs/swagger';
+import { WebDocumentService } from '@modules/web-documents/web-document.service';
+import { ApiEmbedWebDocs } from './embedding.docs';
 
 @ApiTags('Embedding')
 @ApiExtraModels(EmbedPdfDto, UnembedDocumentDto)
@@ -19,6 +21,7 @@ export class EmbeddingController {
   constructor(
     private readonly embeddingService: EmbeddingService,
     private readonly documentService: DocumentService,
+    private readonly webDocumentService: WebDocumentService,
   ) {}
 
   @Post()
@@ -165,5 +168,23 @@ export class EmbeddingController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  @Post('embed-webdoc')
+  @ApiEmbedWebDocs()
+  async embedUrl(@Req() req: { workspace?: { id?: string }; body: { documentId: string } }) {
+    const workspaceId = req.workspace?.id;
+    const { documentId } = req.body;
+    if (!workspaceId) {
+      throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
+    }
+    const document = await this.webDocumentService.getWebDocumentById(documentId);
+
+    await this.embeddingService.embedWebContentAndStore(
+      workspaceId,
+      document?.url || '',
+      document?.content || '',
+      documentId,
+    );
   }
 }

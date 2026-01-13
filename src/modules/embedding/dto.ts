@@ -18,3 +18,21 @@ export class UnembedDocumentDto {
   @IsString()
   documentId: string;
 }
+
+export class EmbedUrlDto {
+  @ApiProperty({
+    example: 'https://example.com/document',
+    description: 'URL of the document to embed',
+  })
+  @IsString()
+  url: string;
+}
+
+export class UnembedUrlDto {
+  @ApiProperty({
+    example: 'https://example.com/document',
+    description: 'URL of the document to unembed',
+  })
+  @IsString()
+  url: string;
+}
