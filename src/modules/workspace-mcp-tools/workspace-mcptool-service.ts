@@ -1,11 +1,48 @@
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interfce';
+import { decryptPayload } from '@utils/decrypt';
 
 @Injectable()
 export class WorkspaceMcpToolService {
+  private readonly logger = new Logger(WorkspaceMcpToolService.name);
+
   constructor(private readonly prisma: PrismaService) {}
+
+  private decryptAuthentication(
+    authentication: Record<string, string> | null,
+  ): Record<string, string> | null {
+    if (!authentication || Object.keys(authentication).length === 0) {
+      return null;
+    }
+    try {
+      const privateKey = process.env.PRIVATE_KEY;
+      if (!privateKey) {
+        // If no private key, assume authentication is not encrypted
+        return authentication;
+      }
+      const decryptedAuth: Record<string, string> = {};
+      for (const [key, value] of Object.entries(authentication)) {
+        try {
+          decryptedAuth[key] = decryptPayload(privateKey, value);
+        } catch (decryptError: unknown) {
+          // If decryption fails for this value, keep original (might not be encrypted)
+          this.logger.debug(
+            `Failed to decrypt key '${key}': ${decryptError instanceof Error ? decryptError.message : 'unknown'}. Using original value.`,
+          );
+          decryptedAuth[key] = value;
+        }
+      }
+      return decryptedAuth;
+    } catch (error: unknown) {
+      // If decryption fails completely, return original authentication
+      this.logger.warn(
+        `Failed to decrypt authentication: ${error instanceof Error ? error.message : 'unknown error'}. Using original values.`,
+      );
+      return authentication;
+    }
+  }
 
   private async getWorkspaceOrThrow(workspaceId: string): Promise<Workspace> {
     const workSpace = await this.prisma.workspace.findUnique({
@@ -75,10 +112,44 @@ export class WorkspaceMcpToolService {
         .filter((tool) => tool.workspaceTools.length > 0)
         .map((tool) => tool.name);
 
+      // Decrypt authentication
+      const headers = this.decryptAuthentication(
+        server.authentication as Record<string, string> | null,
+      );
+
       return {
         name: server.name,
         url: server.url,
-        headers: server.authentication,
+        headers,
+        disabledTools: disabledToolNames,
+      };
+    });
+  }
+
+  async _getAllServersFromApplication(): Promise<DisabledToolsResponse[]> {
+    const disabledTools = await this.prisma.mcpServer.findMany({
+      where: {
+        isActive: true,
+      },
+      include: {
+        mcpTools: {
+          where: { isActive: true },
+        },
+      },
+    });
+
+    return disabledTools.map((server) => {
+      const disabledToolNames = server.mcpTools.map((tool) => tool.name);
+
+      // Decrypt authentication
+      const headers = this.decryptAuthentication(
+        server.authentication as Record<string, string> | null,
+      );
+
+      return {
+        name: server.name,
+        url: server.url,
+        headers,
         disabledTools: disabledToolNames,
       };
     });

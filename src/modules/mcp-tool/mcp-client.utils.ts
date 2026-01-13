@@ -10,8 +10,8 @@ import {
 } from './mcp-client.interface';
 
 @Injectable()
-export class MCPClientService {
-  private readonly logger = new Logger(MCPClientService.name);
+export class MCPClientUtils {
+  private readonly logger = new Logger(MCPClientUtils.name);
   private requestIdCounter = 0;
 
   /**

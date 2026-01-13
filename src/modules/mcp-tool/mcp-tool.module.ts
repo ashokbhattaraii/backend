@@ -1,13 +1,11 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '@prisma/prisma.module';
 import { McpServerModule } from '../mcp-server/mcp-server.module';
-import { MCPClientService } from './mcp-client.service';
-import { McpToolService } from './mcp-tool.service';
+import { MCPClientUtils } from './mcp-client.utils';
 
 @Module({
   imports: [PrismaModule, McpServerModule],
-  controllers: [],
-  providers: [McpToolService, MCPClientService],
-  exports: [McpToolService, MCPClientService],
+  providers: [MCPClientUtils],
+  exports: [MCPClientUtils],
 })
 export class McpToolModule {}

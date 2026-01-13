@@ -2,7 +2,7 @@ import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { McpTool, Prisma } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { decryptPayload } from '../../utils/decrypt';
-import { MCPClientService } from '@modules/mcp-tool/mcp-client.service';
+import { MCPClientUtils } from '@modules/mcp-tool/mcp-client.utils';
 import {
   MCP_SERVER_PUBLIC_SELECT,
   MCP_SERVER_WITH_TOOLS_SELECT,
@@ -19,7 +19,7 @@ export class McpServerService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly mcpClient: MCPClientService,
+    private readonly mcpClient: MCPClientUtils,
   ) {}
 
   /**
