@@ -369,6 +369,7 @@ Respond with only 'TOOLS' or 'CONTEXT'.
           false,
         );
 
+        console.dir({ result }, { depth: null });
         const processingTime = Date.now() - startTime;
         const toolSources = result.toolsUsed
           ? result.toolsUsed.map((toolName, index) => ({
@@ -593,7 +594,6 @@ Respond with only 'TOOLS' or 'CONTEXT'.
             `${systemPrompt}\n\nContext:\n${context}\n\nQuestion: ${query}\n\nAnswer based on the context provided.`,
           ),
         ];
-
         const response = await model.invoke(messages);
         return { answer: String(response.content).trim() };
       }
@@ -615,7 +615,6 @@ Respond with only 'TOOLS' or 'CONTEXT'.
             headers: server.headers ? (server.headers as Record<string, string>) : undefined,
             disabledTools: server.disabledTools,
           };
-          console.log({ config });
           try {
             const { tools, sessionId, success } = await this.mcpClientUtils.fetchMCPTools(config);
 
@@ -687,7 +686,7 @@ Respond with only 'TOOLS' or 'CONTEXT'.
       const toolsList = mcpTools.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join('\n');
       const messages: BaseMessage[] = [
         new HumanMessage(
-          `${systemPrompt}\n\nAvailable tools:\n${toolsList}\n\nQuestion: ${query}\n\nUse the appropriate tools to answer this question.`,
+          `${systemPrompt}\n\nAvailable tools:\n${toolsList}\n\nQuestion: ${query}\n\nIMPORTANT: Use the appropriate tools to answer this question. Do NOT include any source URLs or citations in your response.`,
         ),
       ];
 
@@ -711,17 +710,12 @@ Respond with only 'TOOLS' or 'CONTEXT'.
             const toolResult = (await tool.invoke(
               toolCall.args as Record<string, unknown>,
             )) as string;
-            this.logger.debug(`Tool result:`, toolResult);
-
-            // Remove source information from tool result (e.g., "(Source: url)")
-            const cleanedResult = String(toolResult)
-              .replace(/\s*\(Source:.*?\)\s*/gi, '')
-              .trim();
+            this.logger.debug('Tool result:', toolResult);
 
             messages.push(
               new ToolMessage({
                 tool_call_id: toolCall.id!,
-                content: cleanedResult,
+                content: toolResult,
               }),
             );
           }

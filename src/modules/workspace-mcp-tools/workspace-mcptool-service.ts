@@ -90,14 +90,13 @@ export class WorkspaceMcpToolService {
 
   async _getDisabledToolsForWorkspace(workspaceId: string): Promise<DisabledToolsResponse[]> {
     const workspace = await this.getWorkspaceOrThrow(workspaceId);
-    const disabledTools = await this.prisma.mcpServer.findMany({
+    const servers = await this.prisma.mcpServer.findMany({
       where: {
         sectorName: workspace.sector ?? '',
         isActive: true,
       },
       include: {
         mcpTools: {
-          where: { isActive: false },
           include: {
             workspaceTools: {
               where: { workspaceId },
@@ -107,11 +106,15 @@ export class WorkspaceMcpToolService {
       },
     });
 
-    console.dir({ disabledTools }, { depth: null });
+    console.dir({ wsServers: servers }, { depth: null });
 
-    return disabledTools.map((server) => {
+    return servers.map((server) => {
       const disabledToolNames = server.mcpTools
-        .filter((tool) => tool.workspaceTools.length > 0)
+        .filter((tool) => {
+          const isGloballyDisabled = !tool.isActive;
+          const isWorkspaceDisabled = tool.workspaceTools.some((wt) => !wt.enabled);
+          return isGloballyDisabled || isWorkspaceDisabled;
+        })
         .map((tool) => tool.name);
 
       // Decrypt authentication
@@ -129,21 +132,21 @@ export class WorkspaceMcpToolService {
   }
 
   async _getAllServersFromApplication(): Promise<DisabledToolsResponse[]> {
-    const disabledTools = await this.prisma.mcpServer.findMany({
+    const servers = await this.prisma.mcpServer.findMany({
       where: {
         isActive: true,
       },
       include: {
-        mcpTools: {
-          where: { isActive: false },
-        },
+        mcpTools: true,
       },
     });
 
-    console.dir({ disabledTools }, { depth: null });
+    console.dir({ appServers: servers }, { depth: null });
 
-    return disabledTools.map((server) => {
-      const disabledToolNames = server.mcpTools.map((tool) => tool.name);
+    return servers.map((server) => {
+      const disabledToolNames = server.mcpTools
+        .filter((tool) => !tool.isActive)
+        .map((tool) => tool.name);
 
       // Decrypt authentication
       const headers = this.decryptAuthentication(
