@@ -97,7 +97,7 @@ export class WorkspaceMcpToolService {
       },
       include: {
         mcpTools: {
-          where: { isActive: true },
+          where: { isActive: false },
           include: {
             workspaceTools: {
               where: { workspaceId },
@@ -106,6 +106,8 @@ export class WorkspaceMcpToolService {
         },
       },
     });
+
+    console.dir({ disabledTools }, { depth: null });
 
     return disabledTools.map((server) => {
       const disabledToolNames = server.mcpTools
@@ -133,10 +135,12 @@ export class WorkspaceMcpToolService {
       },
       include: {
         mcpTools: {
-          where: { isActive: true },
+          where: { isActive: false },
         },
       },
     });
+
+    console.dir({ disabledTools }, { depth: null });
 
     return disabledTools.map((server) => {
       const disabledToolNames = server.mcpTools.map((tool) => tool.name);

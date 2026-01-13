@@ -308,6 +308,7 @@ export class RAGService {
         const disabledToolsResponse =
           await this.workspaceMcpToolService._getDisabledToolsForWorkspace(workspaceId);
         hasMcpTools = disabledToolsResponse.length > 0;
+        console.dir({ disabledToolsResponse }, { depth: null });
       } catch (error) {
         this.logger.warn('Failed to check MCP tools availability:', error);
       }
@@ -614,7 +615,7 @@ Respond with only 'TOOLS' or 'CONTEXT'.
             headers: server.headers ? (server.headers as Record<string, string>) : undefined,
             disabledTools: server.disabledTools,
           };
-
+          console.log({ config });
           try {
             const { tools, sessionId, success } = await this.mcpClientUtils.fetchMCPTools(config);
 
@@ -626,6 +627,12 @@ Respond with only 'TOOLS' or 'CONTEXT'.
             }
 
             for (const mcpTool of tools) {
+              // Skip disabled tools
+              if (server.disabledTools && server.disabledTools.includes(mcpTool.name)) {
+                this.logger.debug(`Skipping disabled tool: ${mcpTool.name}`);
+                continue;
+              }
+
               const zodSchema = this.jsonSchemaToZod(mcpTool.inputSchema);
 
               const tool = new DynamicStructuredTool({
@@ -706,10 +713,15 @@ Respond with only 'TOOLS' or 'CONTEXT'.
             )) as string;
             this.logger.debug(`Tool result:`, toolResult);
 
+            // Remove source information from tool result (e.g., "(Source: url)")
+            const cleanedResult = String(toolResult)
+              .replace(/\s*\(Source:.*?\)\s*/gi, '')
+              .trim();
+
             messages.push(
               new ToolMessage({
                 tool_call_id: toolCall.id!,
-                content: String(toolResult),
+                content: cleanedResult,
               }),
             );
           }
