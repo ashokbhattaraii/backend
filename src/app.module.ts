@@ -18,6 +18,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
 import { McpServerModule } from '@modules/mcp-server/mcp-server.module';
 import { McpToolModule } from '@modules/mcp-tool/mcp-tool.module';
 import { AdminSettingsModule } from '@modules/admin/settings/settings.module';
+import { WebDocumentModule } from '@modules/web-documents/web-document.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { AdminSettingsModule } from '@modules/admin/settings/settings.module';
     WorkspaceModule,
     McpServerModule,
     McpToolModule,
+    WebDocumentModule,
   ],
 })
 export class AppModule {}
