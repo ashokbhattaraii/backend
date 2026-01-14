@@ -62,7 +62,7 @@ COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
 # Note: DATABASE_URL is not needed for prisma generate, but prisma.config.ts requires it
-RUN pnpm install --frozen-lockfile --prod && \
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
     pnpm add prisma@^7.0.1 --save-dev && \
     DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate && \
     pnpm store prune
