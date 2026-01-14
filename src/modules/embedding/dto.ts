@@ -1,5 +1,6 @@
-import { IsString } from 'class-validator';
+import { IsString, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { UUID } from 'node:crypto';
 
 export class EmbedPdfDto {
   @ApiProperty({
@@ -17,4 +18,22 @@ export class UnembedDocumentDto {
   })
   @IsString()
   documentId: string;
+}
+
+export class UnembedWebDocsDto {
+  @ApiProperty({
+    example: '550e8400-e29b-41d4-a716-44665544xxxx',
+    description: 'UUID of the document to unembed',
+  })
+  @IsUUID()
+  documentId: UUID;
+}
+
+export class EmbedWebDocsDto {
+  @ApiProperty({
+    example: '550e8400-e29b-41d4-a716-44665544xxxx',
+    description: 'UUID of the document to embed',
+  })
+  @IsUUID()
+  documentId: UUID;
 }

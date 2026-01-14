@@ -3,6 +3,7 @@ import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse } from 'axios';
 import { PrismaService } from '@prisma/prisma.service';
 import { SearchResultDto as SearchResult, RAGResponseDto as RAGResponse } from './dto';
+import { UUID } from 'node:crypto';
 import { ChatOpenAI } from '@langchain/openai';
 import { HumanMessage, ToolMessage, BaseMessage } from '@langchain/core/messages';
 import { DynamicStructuredTool } from '@langchain/core/tools';
@@ -791,7 +792,7 @@ Respond with only 'TOOLS' or 'CONTEXT'.
     }
   }
 
-  async deleteDocumentVectors(workspaceId: string, documentId: string): Promise<number> {
+  async deleteDocumentVectors(workspaceId: string, documentId: string | UUID): Promise<number> {
     try {
       const result = await this.qdrant.delete(workspaceId, {
         filter: {
