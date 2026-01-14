@@ -15,8 +15,9 @@
       "@core/*": ["./src/core/*"],
       "@modules/*": ["./src/modules/*"],
       "@prisma/*": ["./src/prisma/*"],
+      "@prisma-client": ["./prisma/generated/prisma/client"],
       "@services/*": ["./src/services/*"],
-      "@prisma-client": ["./prisma/generated/prisma/client"]
+      "@utils/*": ["./src/utils/*"],
     },
     "incremental": true,
     "skipLibCheck": true,

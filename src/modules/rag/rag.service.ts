@@ -1,10 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse } from 'axios';
-import OpenAI from 'openai';
 import { PrismaService } from '@prisma/prisma.service';
 import { SearchResultDto as SearchResult, RAGResponseDto as RAGResponse } from './dto';
 import { UUID } from 'node:crypto';
+import { ChatOpenAI } from '@langchain/openai';
+import { HumanMessage, ToolMessage, BaseMessage } from '@langchain/core/messages';
+import { DynamicStructuredTool } from '@langchain/core/tools';
+import { z } from 'zod';
+import { WorkspaceMcpToolService } from '../workspace-mcp-tools/workspace-mcptool-service';
+import { MCPClientUtils } from '../mcp-tool/mcp-client.utils';
+import { MCPServerConfig } from '../mcp-tool/mcp-client.interface';
+import { decryptPayload } from '@utils/decrypt';
 
 interface OllamaModel {
   name: string;
@@ -18,6 +25,7 @@ interface OllamaModelsResponse {
 
 @Injectable()
 export class RAGService {
+  private readonly privateKey = process.env.PRIVATE_KEY || '';
   private readonly logger = new Logger(RAGService.name);
   private readonly qdrant = new QdrantClient({
     url: process.env.QDRANT_URL,
@@ -25,13 +33,60 @@ export class RAGService {
     checkCompatibility: false,
   });
   private readonly llmURL = process.env.OLLAMA_URL;
-  private readonly openai: OpenAI;
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly workspaceMcpToolService: WorkspaceMcpToolService,
+    private readonly mcpClientUtils: MCPClientUtils,
+  ) {}
 
-  constructor(private readonly prisma: PrismaService) {
-    this.openai = new OpenAI({
-      baseURL: `${this.llmURL}/v1`,
-      apiKey: 'ollama',
-    });
+  private jsonSchemaToZod(schema: Record<string, unknown> | undefined): z.ZodTypeAny {
+    if (!schema || !schema.properties) {
+      return z.object({});
+    }
+
+    const shape: Record<string, z.ZodTypeAny> = {};
+    const properties = schema.properties as Record<string, Record<string, unknown>>;
+    const required = (schema.required as string[]) || [];
+
+    for (const [key, value] of Object.entries(properties)) {
+      const prop = value;
+      let zodType: z.ZodTypeAny;
+
+      switch (prop.type) {
+        case 'string':
+          zodType = z.string();
+          break;
+        case 'number':
+          zodType = z.number();
+          break;
+        case 'integer':
+          zodType = z.number().int();
+          break;
+        case 'boolean':
+          zodType = z.boolean();
+          break;
+        case 'array':
+          zodType = z.array(z.any());
+          break;
+        case 'object':
+          zodType = z.record(z.string(), z.any());
+          break;
+        default:
+          zodType = z.any();
+      }
+
+      if (prop.description && typeof prop.description === 'string') {
+        zodType = zodType.describe(prop.description);
+      }
+
+      if (!required.includes(key)) {
+        zodType = zodType.optional();
+      }
+
+      shape[key] = zodType;
+    }
+
+    return z.object(shape);
   }
 
   private async getOrgSpecificSettings(workspaceId: string): Promise<{
@@ -39,6 +94,8 @@ export class RAGService {
     chatModel: string;
     temperature: number;
     systemPrompt: string;
+    llmProvider: string;
+    apiKey: string;
   }> {
     try {
       const workspaceSettings = await this.prisma.workspaceSettings.findFirst({
@@ -51,7 +108,10 @@ export class RAGService {
       const systemPrompt =
         workspaceSettings?.systemPrompt ||
         'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful';
+      const llmProvider = workspaceSettings?.provider as string;
+      const wsApiKey: string | null = workspaceSettings?.apiKey || null;
 
+      const apiKey: string = wsApiKey ? decryptPayload(this.privateKey, wsApiKey) : 'ollama';
       this.logger.debug(
         `Using models for org ${workspaceId}: embedding=${embeddingModel}, chat=${chatModel}`,
       );
@@ -61,6 +121,8 @@ export class RAGService {
         chatModel,
         temperature,
         systemPrompt,
+        llmProvider,
+        apiKey,
       };
     } catch (error) {
       this.logger.warn(`Failed to fetch org settings for ${workspaceId}, using defaults:`, error);
@@ -70,6 +132,8 @@ export class RAGService {
         systemPrompt:
           'You are a helpful AI assistant that answers questions based on the provided context. Follow these guidelines:\n1. Use only the information provided in the context below\n2. If you cannot find relevant information in the context, say so clearly\n3. Be concise but comprehensive in your answers\n4. Cite specific parts of the context when possible\n5. If the context is insufficient, explain what additional information would be helpful',
         temperature: 0.7,
+        llmProvider: 'ollama',
+        apiKey: 'ollama',
       };
     }
   }
@@ -185,76 +249,6 @@ export class RAGService {
     }
   }
 
-  async queryWithRAG(
-    workspaceId: string,
-    query: string,
-    options: {
-      maxSources?: number;
-      scoreThreshold?: number;
-      includeMetadata?: boolean;
-    } = {},
-  ): Promise<RAGResponse> {
-    const startTime = Date.now();
-    const { maxSources = 5, includeMetadata = true } = options;
-
-    try {
-      // 1. Get workspace-specific models
-      const { chatModel, systemPrompt, temperature } =
-        await this.getOrgSpecificSettings(workspaceId);
-
-      // 2. Retrieve relevant documents
-      const sources = await this.semanticSearch(workspaceId, query, maxSources);
-
-      if (sources.length === 0) {
-        return {
-          answer:
-            "I couldn't find any relevant information in the knowledge base to answer your question.",
-          sources: [],
-          confidence: 0,
-          processingTime: Date.now() - startTime,
-        };
-      }
-      // 3. Prepare context from retrieved documents
-      const context = sources
-        .map((source, index) => `[${index + 1}] ${source.payload.chunk}`)
-        .join('\n\n');
-      // 4. Generate response using Ollama with org-specific chat model
-      const answer = await this.generateAnswer(
-        query,
-        context,
-        chatModel,
-        systemPrompt,
-        temperature,
-      );
-      // 5. Calculate confidence based on scores
-      const avgScore = sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
-      const confidence = Math.min(avgScore * 100, 100);
-      const processingTime = Date.now() - startTime;
-      this.logger.log(
-        `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
-      );
-      return {
-        answer,
-        sources:
-          includeMetadata && +avgScore > 0.4
-            ? sources.map((s) => ({
-                ...s,
-                payload: {
-                  documentId: s.payload.documentId,
-                  chunk: s.payload.chunk,
-                  fileName: s.payload.fileName,
-                },
-              }))
-            : [],
-        confidence: +avgScore < 0.4 ? 0 : Math.round(confidence),
-        processingTime,
-      };
-    } catch (error) {
-      this.logger.error('Failed to process RAG query:', error);
-      throw error;
-    }
-  }
-
   async sectorSearch(industry: string, query: string, limit: number = 5): Promise<SearchResult[]> {
     const startTime = Date.now();
 
@@ -293,6 +287,169 @@ export class RAGService {
     }
   }
 
+  async queryWithRAG(
+    workspaceId: string,
+    query: string,
+    options: {
+      maxSources?: number;
+      scoreThreshold?: number;
+      includeMetadata?: boolean;
+    } = {},
+  ): Promise<RAGResponse> {
+    const startTime = Date.now();
+    const { maxSources = 5, includeMetadata = true } = options;
+    try {
+      // 1. Get workspace-specific models
+      const { chatModel, systemPrompt, temperature, llmProvider, apiKey } =
+        await this.getOrgSpecificSettings(workspaceId);
+
+      // 2. Check if workspace has MCP tools
+      let hasMcpTools = false;
+      try {
+        const disabledToolsResponse =
+          await this.workspaceMcpToolService._getDisabledToolsForWorkspace(workspaceId);
+        hasMcpTools = disabledToolsResponse.length > 0;
+      } catch (error) {
+        this.logger.warn('Failed to check MCP tools availability:', error);
+      }
+
+      // 3. Intelligent routing: Decide whether to use tools or context
+      let useTools = false;
+      if (hasMcpTools) {
+        const provider =
+          llmProvider === 'ollama'
+            ? {
+                configuration: {
+                  baseURL: `${this.llmURL}/v1`,
+                },
+              }
+            : {};
+
+        const model = new ChatOpenAI({
+          apiKey,
+          model: chatModel,
+          temperature,
+          maxTokens: 500,
+          ...provider,
+        });
+
+        const routingPrompt = `Analyze this user query and determine if it requires external tools or can be answered from a knowledge base.
+
+User query: "${query}"
+
+Respond with only 'TOOLS' or 'CONTEXT'.
+
+- Use TOOLS if: query asks for current/real-time information, needs to perform actions, calculations, or requires data not typically in documents
+- Use CONTEXT if: query asks about information that would be in documents, manuals, or knowledge base`;
+
+        try {
+          const routingResponse = await model.invoke([new HumanMessage(routingPrompt)]);
+          const decision = String(routingResponse.content).trim().toUpperCase();
+          useTools = decision.includes('TOOLS');
+          this.logger.debug(`Routing decision: ${useTools ? 'TOOLS' : 'CONTEXT'}`);
+        } catch (error) {
+          this.logger.warn('Routing failed, defaulting to context-based response:', error);
+          useTools = false;
+        }
+      }
+
+      // 4. Execute based on routing decision
+      if (useTools) {
+        // Use tools without document search
+        this.logger.debug('Using MCP tools to answer query');
+        const result = await this.generateAnswer(
+          query,
+          '', // No context
+          chatModel,
+          systemPrompt,
+          temperature,
+          llmProvider,
+          apiKey,
+          workspaceId,
+          false,
+        );
+
+        const processingTime = Date.now() - startTime;
+        const toolSources = result.toolsUsed
+          ? result.toolsUsed.map((toolName, index) => ({
+              id: `tool-${index}`,
+              score: 1,
+              payload: {
+                documentId: 'mcp-tool',
+                chunk: `Tool: ${toolName}`,
+                fileName: 'MCP Tool',
+              },
+            }))
+          : [];
+
+        return {
+          answer: result.answer,
+          sources: includeMetadata ? toolSources : [],
+          confidence: result.toolsUsed ? 100 : 0,
+          processingTime,
+        };
+      } else {
+        // Use document context without tools
+        this.logger.debug('Using document context to answer query');
+        const sources = await this.semanticSearch(workspaceId, query, maxSources);
+
+        if (sources.length === 0) {
+          return {
+            answer:
+              "I couldn't find any relevant information in the knowledge base to answer your question.",
+            sources: [],
+            confidence: 0,
+            processingTime: Date.now() - startTime,
+          };
+        }
+
+        const context = sources
+          .map((source, index) => `[${index + 1}] ${source.payload.chunk}`)
+          .join('\n\n');
+
+        const result = await this.generateAnswer(
+          query,
+          context,
+          chatModel,
+          systemPrompt,
+          temperature,
+          llmProvider,
+          apiKey,
+          undefined, // No workspace/tools
+          false,
+        );
+
+        const avgScore = sources.reduce((sum, s) => sum + s.score, 0) / sources.length;
+        const confidence = Math.min(avgScore * 100, 100);
+        const processingTime = Date.now() - startTime;
+
+        this.logger.log(
+          `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
+        );
+
+        return {
+          answer: result.answer,
+          sources:
+            includeMetadata && +avgScore > 0.4
+              ? sources.map((s) => ({
+                  ...s,
+                  payload: {
+                    documentId: s.payload.documentId,
+                    chunk: s.payload.chunk,
+                    fileName: s.payload.fileName,
+                  },
+                }))
+              : [],
+          confidence: +avgScore < 0.4 ? 0 : Math.round(confidence),
+          processingTime,
+        };
+      }
+    } catch (error) {
+      this.logger.error('Failed to process RAG query:', error);
+      throw error;
+    }
+  }
+
   async sectorRag(
     industry: string,
     query: string,
@@ -316,7 +473,7 @@ export class RAGService {
       5. If asked to identify yourself, say: I am Bhunte from Rumsan Chatty.
       6. Do not include confirmation questions or phrases such as “Does that sound helpful?” in your responses.`;
 
-      const chatModel = 'llama3.1:latest';
+      const chatModel = process.env.OPENAI_CHAT_MODEL || 'llama3.1:latest';
       const temperature = 0.7;
 
       // 2. Retrieve relevant documents
@@ -337,13 +494,17 @@ export class RAGService {
         .map((source, index) => `[${index + 1}] ${source.payload.chunk}`)
         .join('\n\n');
 
-      // 4. Generate response using Ollama with org-specific chat model
-      const answer = await this.generateAnswer(
+      // 4. Generate response using OpenAI with MCP tool calling enabled for all application servers
+      const result = await this.generateAnswer(
         query,
         context,
         chatModel,
         systemPrompt,
         temperature,
+        'openai',
+        process.env.OPENAI_API_KEY!,
+        undefined, // no specific workspaceId
+        true, // useAllServers flag to load all MCP servers from application
       );
 
       // 4. Calculate confidence based on scores
@@ -356,11 +517,26 @@ export class RAGService {
         `RAG query completed in ${processingTime}ms with confidence ${confidence.toFixed(2)}%`,
       );
 
+      // Add tool information to sources if tools were used
+      let finalSources = sources;
+      if (result.toolsUsed && result.toolsUsed.length > 0) {
+        const toolSources = result.toolsUsed.map((toolName, index) => ({
+          id: `tool-${index}`,
+          score: 1,
+          payload: {
+            documentId: 'mcp-tool',
+            chunk: `Tool: ${toolName}`,
+            fileName: 'MCP Tool',
+          },
+        }));
+        finalSources = [...sources, ...toolSources];
+      }
+
       return {
-        answer,
+        answer: result.answer,
         sources: includeMetadata
-          ? sources
-          : sources.map((s) => ({
+          ? finalSources
+          : finalSources.map((s) => ({
               ...s,
               payload: {
                 documentId: s.payload.documentId,
@@ -374,6 +550,189 @@ export class RAGService {
     } catch (error) {
       this.logger.error('Failed to process RAG query:', error);
       throw error;
+    }
+  }
+
+  private async generateAnswer(
+    query: string,
+    context: string,
+    chatModel: string,
+    systemPrompt: string,
+    temperature: number = 0.7,
+    llmProvider: string,
+    apiKey: string,
+    workspaceId?: string,
+    useAllServers: boolean = false,
+  ): Promise<{ answer: string; toolsUsed?: string[] }> {
+    try {
+      const provider =
+        llmProvider === 'ollama'
+          ? {
+              configuration: {
+                baseURL: `${this.llmURL}/v1`,
+              },
+            }
+          : {};
+
+      // Create model
+      const model = new ChatOpenAI({
+        apiKey,
+        model: chatModel,
+        temperature,
+        maxTokens: 2000,
+        ...provider,
+      });
+
+      // Determine if we should use tools based on workspaceId or useAllServers
+      const shouldUseMcpTools = workspaceId || useAllServers;
+
+      if (!shouldUseMcpTools) {
+        // Context-only mode: No tools
+        const messages: BaseMessage[] = [
+          new HumanMessage(
+            `${systemPrompt}\n\nContext:\n${context}\n\nQuestion: ${query}\n\nAnswer based on the context provided.`,
+          ),
+        ];
+        const response = await model.invoke(messages);
+        return { answer: String(response.content).trim() };
+      }
+
+      // Tools mode: Load and use MCP tools
+      const mcpTools: DynamicStructuredTool[] = [];
+      try {
+        const disabledToolsResponse = useAllServers
+          ? await this.workspaceMcpToolService._getAllServersFromApplication()
+          : await this.workspaceMcpToolService._getDisabledToolsForWorkspace(workspaceId!);
+
+        const serverContext = useAllServers ? 'application' : `workspace ${workspaceId}`;
+        this.logger.debug(`Found ${disabledToolsResponse.length} MCP servers for ${serverContext}`);
+
+        // Create LangChain tools from MCP servers
+        for (const server of disabledToolsResponse) {
+          const config: MCPServerConfig = {
+            serverUrl: server.url,
+            headers: server.headers ? (server.headers as Record<string, string>) : undefined,
+            disabledTools: server.disabledTools,
+          };
+          try {
+            const { tools, sessionId, success } = await this.mcpClientUtils.fetchMCPTools(config);
+
+            if (!success) {
+              this.logger.warn(
+                `Failed to connect to MCP server ${server.url} (check authentication/permissions), skipping`,
+              );
+              continue;
+            }
+
+            for (const mcpTool of tools) {
+              // Skip disabled tools
+              if (server.disabledTools && server.disabledTools.includes(mcpTool.name)) {
+                this.logger.debug(`Skipping disabled tool: ${mcpTool.name}`);
+                continue;
+              }
+
+              const zodSchema = this.jsonSchemaToZod(mcpTool.inputSchema);
+
+              const tool = new DynamicStructuredTool({
+                name: mcpTool.name,
+                description: mcpTool.description || 'No description provided',
+                schema: zodSchema,
+                func: async (args: Record<string, unknown>) => {
+                  try {
+                    const result = await this.mcpClientUtils.callMCPTool(
+                      config,
+                      mcpTool.name,
+                      args,
+                      sessionId || null,
+                    );
+                    return result;
+                  } catch (error) {
+                    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+                    return `Error calling tool ${mcpTool.name}: ${errorMessage}`;
+                  }
+                },
+              });
+              mcpTools.push(tool);
+            }
+          } catch (error) {
+            this.logger.warn(`Failed to fetch tools from server ${server.url}, skipping:`, error);
+          }
+        }
+
+        this.logger.debug(`Created ${mcpTools.length} MCP tools`);
+      } catch (error) {
+        const context = useAllServers ? 'application' : `workspace ${workspaceId}`;
+        this.logger.warn(
+          `Failed to load MCP tools for ${context}, continuing without tools:`,
+          error,
+        );
+      }
+
+      if (mcpTools.length === 0) {
+        // No tools available, fall back to context mode
+        const messages: BaseMessage[] = [
+          new HumanMessage(
+            `${systemPrompt}\n\nContext:\n${context}\n\nQuestion: ${query}\n\nAnswer based on the context provided.`,
+          ),
+        ];
+
+        const response = await model.invoke(messages);
+        return { answer: String(response.content).trim() };
+      }
+
+      // Use tools
+      const modelWithTools = model.bindTools(mcpTools);
+      const toolsList = mcpTools.map((t, i) => `${i + 1}. ${t.name}: ${t.description}`).join('\n');
+      const messages: BaseMessage[] = [
+        new HumanMessage(
+          `${systemPrompt}\n\nAvailable tools:\n${toolsList}\n\nQuestion: ${query}\n\nIMPORTANT: Use the appropriate tools to answer this question. Do NOT include any source URLs or citations in your response.`,
+        ),
+      ];
+
+      const response = await modelWithTools.invoke(messages);
+      messages.push(response);
+      const toolsUsed: string[] = [];
+
+      // Handle tool calls if present
+      if (response.tool_calls && response.tool_calls.length > 0) {
+        this.logger.debug(`Executing ${response.tool_calls.length} tool call(s)...`);
+
+        for (const toolCall of response.tool_calls) {
+          this.logger.debug(
+            `Calling tool: ${toolCall.name} with args:`,
+            JSON.stringify(toolCall.args),
+          );
+
+          const tool = mcpTools.find((t) => t.name === toolCall.name);
+          if (tool) {
+            toolsUsed.push(toolCall.name);
+            const toolResult = (await tool.invoke(
+              toolCall.args as Record<string, unknown>,
+            )) as string;
+            this.logger.debug('Tool result:', toolResult);
+
+            messages.push(
+              new ToolMessage({
+                tool_call_id: toolCall.id!,
+                content: toolResult,
+              }),
+            );
+          }
+        }
+
+        // Get final response after tool execution
+        const finalResponse = await modelWithTools.invoke(messages);
+        return {
+          answer: String(finalResponse.content).trim(),
+          toolsUsed: toolsUsed.length > 0 ? toolsUsed : undefined,
+        };
+      }
+
+      return { answer: String(response.content).trim() };
+    } catch (error) {
+      this.logger.error('Failed to generate answer:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      throw new Error(`Answer generation failed: ${errorMessage}`);
     }
   }
 
@@ -402,45 +761,6 @@ export class RAGService {
       this.logger.error('Failed to generate embedding:', error);
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`Embedding generation failed: ${errorMessage}`);
-    }
-  }
-
-  private async generateAnswer(
-    query: string,
-    context: string,
-    chatModel: string,
-    systemPrompt: string,
-    temperature: number = 0.7,
-  ): Promise<string> {
-    try {
-      const completion = await this.openai.chat.completions.create({
-        model: chatModel,
-        messages: [
-          {
-            role: 'system',
-            content: systemPrompt,
-          },
-          {
-            role: 'user',
-            content: `Context:\n${context}\n\nQuestion: ${query}\n\nPlease provide a clear and accurate answer based on the above context.`,
-          },
-        ],
-        temperature,
-        top_p: 0.9,
-        max_tokens: 2000,
-        stream: false,
-      });
-
-      const answer = completion.choices[0]?.message?.content;
-      if (!answer) {
-        throw new Error('No response generated from OpenAI chat model');
-      }
-
-      return answer.trim();
-    } catch (error) {
-      this.logger.error('Failed to generate answer:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      throw new Error(`Answer generation failed: ${errorMessage}`);
     }
   }
 

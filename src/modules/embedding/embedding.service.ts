@@ -16,13 +16,12 @@ interface OllamaEmbeddingResponse {
 export class EmbeddingService {
   private readonly logger = new Logger(EmbeddingService.name);
   private readonly qdrant = new QdrantClient({
-    url: process.env.QDRANT_URL || 'http://localhost:6333',
+    url: process.env.QDRANT_URL,
     apiKey: process.env.QDRANT_API_KEY,
     checkCompatibility: false,
   });
-  private readonly ollamaUrl = process.env.OLLAMA_URL || 'http://localhost:11434';
+  private readonly ollamaUrl = process.env.OLLAMA_URL;
   private readonly defaultEmbeddingModel = process.env.EMBEDDING_MODEL || 'nomic-embed-text:latest';
-
   constructor(private readonly prisma: PrismaService) {}
 
   /**

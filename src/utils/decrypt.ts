@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 
-// use fs to read key: fs.readFileSync("private_key.pem", "utf8");
-export const decryptPayload = (privateKey: string, encryptedText: string) => {
+export const decryptPayload = (privateKey: string, encryptedText: string): string => {
+  if (!privateKey) throw new Error('Private Key missing');
   const buffer = Buffer.from(encryptedText, 'base64');
   const decrypted = crypto.privateDecrypt(
     {
