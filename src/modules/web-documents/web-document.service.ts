@@ -2,6 +2,7 @@ import { RAGService } from '@modules/rag/rag.service';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Prisma, Webdocument, Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
+import { UUID } from 'node:crypto';
 
 @Injectable()
 export class WebDocumentService {
@@ -23,9 +24,10 @@ export class WebDocumentService {
   }
 
   async createWebDocument(url: string, content: string, workspaceId: string): Promise<Webdocument> {
-    await this.getWorkspaceOrThrow(workspaceId);
     try {
-      return this.prisma.webdocument.create({
+      await this.getWorkspaceOrThrow(workspaceId);
+
+      return await this.prisma.webdocument.create({
         data: {
           url,
           content,
@@ -33,50 +35,75 @@ export class WebDocumentService {
         },
       });
     } catch (error) {
-      this.logger.error(`Error in ceating web document:${error}`);
-      throw error;
+      this.logger.error(`Error in creating web document:${error}`);
+
+      throw new HttpException(
+        `Failed to create web document: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
-  async getWebDocumentById(id: string): Promise<Webdocument | null> {
-    return this.prisma.webdocument.findUnique({
-      where: { id },
-    });
+  async getWebDocumentById(id: UUID, workspaceId: UUID): Promise<Webdocument | null> {
+    try {
+      return await this.prisma.webdocument.findFirst({
+        where: { id, workspaceId },
+      });
+    } catch (error) {
+      this.logger.error(`Error in getting web document by id:${error}`);
+      throw new HttpException(
+        `Failed to get web document by id: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 
   async listWebDocuments(workspaceId: string): Promise<Webdocument[]> {
-    await this.getWorkspaceOrThrow(workspaceId);
-    return this.prisma.webdocument.findMany({
-      where: { workspaceId },
-    });
+    try {
+      await this.getWorkspaceOrThrow(workspaceId);
+      return await this.prisma.webdocument.findMany({
+        where: { workspaceId },
+      });
+    } catch (error) {
+      this.logger.error(`Error in listing web documents:${error}`);
+      throw new HttpException(
+        `Failed to list web documents: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 
   async updateWebDocument(
-    id: string,
-    workspaceId: string,
+    id: UUID,
+    workspaceId: UUID,
     data: Prisma.WebdocumentUpdateInput,
   ): Promise<Webdocument> {
-    await this.getWorkspaceOrThrow(workspaceId);
     try {
+      await this.getWorkspaceOrThrow(workspaceId);
+
       const webDoc = await this.prisma.webdocument.findUnique({
         where: { id },
       });
       if (!webDoc) {
         throw new HttpException('Web Document not found', HttpStatus.NOT_FOUND);
       }
-      return this.prisma.webdocument.update({
+      return await this.prisma.webdocument.update({
         where: { id },
         data,
       });
     } catch (error) {
       this.logger.error(`Error in updating web document:${error}`);
-      throw error;
+      throw new HttpException(
+        `Failed to update web document: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 
-  async deleteWebDocument(id: string, workspaceId: string) {
-    await this.getWorkspaceOrThrow(workspaceId);
+  async deleteWebDocument(id: UUID, workspaceId: UUID) {
     try {
+      await this.getWorkspaceOrThrow(workspaceId);
+
       const webDoc = await this.prisma.webdocument.findUnique({
         where: { id },
       });
@@ -87,9 +114,11 @@ export class WebDocumentService {
       const deletedVectorCount = await this.ragService.deleteDocumentVectors(workspaceId, id);
       this.logger.log(`Deleted ${deletedVectorCount} vectors for document ${id}`);
 
-      return this.prisma.webdocument.deleteMany({
+      await this.prisma.webdocument.deleteMany({
         where: { id, workspaceId },
       });
+
+      return { message: 'Web document deleted.' };
     } catch (error) {
       this.logger.error(`Failed to delete web document ${id}:`, error);
 

@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { EmbedPdfDto, UnembedUrlDto } from './dto';
+import { EmbedPdfDto, UnembedWebDocsDto } from './dto';
 
 export const ApiEmbedWebDocs = () =>
   applyDecorators(
@@ -42,6 +42,6 @@ export const ApiUnembedWebDocs = () =>
       example: 'workspace-123',
     }),
     ApiBody({
-      type: UnembedUrlDto,
+      type: UnembedWebDocsDto,
     }),
   );

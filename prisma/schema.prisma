@@ -35,7 +35,7 @@ model Workspace {
   invitations    Invitation[]
   widgets        Widget[]
   mcpTools       WorkspaceMcpTool[]
-  webdocuments   Webdocument[]
+  webDocuments   WebDocument[]
 
   @@map("workspaces")
 }
@@ -335,23 +335,24 @@ model WorkspaceMcpTool {
 }
 
 // ---------------------
-// Webdocument
+// Web Documents
 // ---------------------
-model Webdocument {
+model WebDocument {
   id          String         @id @default(uuid()) @db.Uuid
   workspaceId String         @db.Uuid
   url         String
   content     String         @db.Text
   isActive    Boolean        @default(true)
+  status      DocumentStatus @default(PENDING)
   createdAt   DateTime       @default(now()) @db.Timestamptz
   updatedAt   DateTime       @updatedAt @db.Timestamptz
-  status      DocumentStatus @default(PENDING)
+  
   workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  @@unique([workspaceId, url]) // ensures multiple versions per workspace
+  @@unique([workspaceId, url])
   @@index([workspaceId])
   @@index([url])
-  @@map("webdocuments")
+  @@map("web_documents")
 }
 
 // ---------------------

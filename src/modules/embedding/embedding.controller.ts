@@ -1,7 +1,7 @@
 import { Controller, Post, Body, Req, HttpException, HttpStatus } from '@nestjs/common';
 import { EmbeddingService } from './embedding.service';
 import { DocumentService } from '@modules/document/document.service';
-import { EmbedPdfDto, UnembedDocumentDto } from './dto';
+import { EmbedPdfDto, EmbedWebDocsDto, UnembedDocumentDto, UnembedWebDocsDto } from './dto';
 import { DocumentStatus } from '@prisma-client';
 import {
   ApiTags,
@@ -12,7 +12,8 @@ import {
   ApiExtraModels,
 } from '@nestjs/swagger';
 import { WebDocumentService } from '@modules/web-documents/web-document.service';
-import { ApiEmbedWebDocs } from './embedding.docs';
+import { ApiEmbedWebDocs, ApiUnembedWebDocs } from './embedding.docs';
+import { UUID } from 'node:crypto';
 
 @ApiTags('Embedding')
 @ApiExtraModels(EmbedPdfDto, UnembedDocumentDto)
@@ -170,21 +171,92 @@ export class EmbeddingController {
     }
   }
 
-  @Post('embed-webdoc')
+  @Post('web-docs')
   @ApiEmbedWebDocs()
-  async embedUrl(@Req() req: { workspace?: { id?: string }; body: { documentId: string } }) {
-    const workspaceId = req.workspace?.id;
-    const { documentId } = req.body;
-    if (!workspaceId) {
-      throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
-    }
-    const document = await this.webDocumentService.getWebDocumentById(documentId);
+  async embedWebDocs(@Req() req: { workspace?: { id?: UUID } }, @Body() body: EmbedWebDocsDto) {
+    try {
+      const workspaceId = req.workspace?.id;
+      const { documentId } = body;
+      if (!workspaceId) {
+        throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
+      }
 
-    await this.embeddingService.embedWebContentAndStore(
-      workspaceId,
-      document?.url || '',
-      document?.content || '',
-      documentId,
-    );
+      const document = await this.webDocumentService.getWebDocumentById(documentId, workspaceId);
+
+      if (!document) {
+        throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
+      }
+
+      await this.embeddingService.embedWebContentAndStore(
+        workspaceId,
+        document?.url || '',
+        document?.content || '',
+        documentId,
+      );
+
+      await this.webDocumentService.updateWebDocument(documentId, workspaceId, {
+        status: DocumentStatus.PROCESSED,
+      });
+
+      return {
+        status: 'completed',
+        message: 'Document successfully embedded and stored',
+      };
+    } catch (error) {
+      // If it's already an HttpException from the service, re-throw it
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      // Handle any unexpected errors
+      throw new HttpException(
+        'An unexpected error occurred during the embedding process',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Post('/web-docs/unembed')
+  @ApiUnembedWebDocs()
+  async unembedWebDocs(@Req() req: { workspace?: { id?: UUID } }, @Body() body: UnembedWebDocsDto) {
+    try {
+      const workspaceId = req.workspace?.id;
+      const { documentId } = body;
+
+      if (!workspaceId) {
+        throw new HttpException('Organization not found in request.', HttpStatus.BAD_REQUEST);
+      }
+
+      // Check if document exists
+      const document = await this.webDocumentService.getWebDocumentById(documentId, workspaceId);
+
+      if (!document) {
+        throw new HttpException('Document not found.', HttpStatus.NOT_FOUND);
+      }
+
+      // Remove embeddings from Qdrant
+      await this.embeddingService.removeDocumentEmbeddings(workspaceId, documentId);
+
+      // Update document status to PENDING
+      await this.webDocumentService.updateWebDocument(documentId, workspaceId, {
+        status: DocumentStatus.PENDING,
+      });
+
+      return {
+        status: 'completed',
+        message: 'The document has been removed from the knowledge base.',
+      };
+    } catch (error) {
+      // If it's already an HttpException from the service, re-throw it
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      // Handle any unexpected errors
+      throw new HttpException(
+        'An unexpected error occurred during the unembed process',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 }

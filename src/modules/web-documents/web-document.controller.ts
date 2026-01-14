@@ -1,14 +1,17 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
-  HttpException,
-  HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Req,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { UUID } from 'node:crypto';
+import { CreateWebDocumentDto, UpdateWebDocumentDto } from './dto';
 import {
   ApiCreateWebDocument,
   ApiDeleteWebDocument,
@@ -17,8 +20,6 @@ import {
   ApiUpdateWebDocument,
 } from './web-document.docs';
 import { WebDocumentService } from './web-document.service';
-import { WebDocumentDto } from './dto';
-import { Webdocument } from '@prisma-client';
 
 @ApiTags('Web Documents')
 @Controller('web-docs')
@@ -27,58 +28,44 @@ export class WebDocumentController {
 
   @Post()
   @ApiCreateWebDocument()
-  async create(@Req() req: { body: WebDocumentDto; workspace: { id: string } }) {
-    const workspaceId = req.workspace.id;
-    const { url, content } = req.body;
-    if (!workspaceId) {
-      throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
-    }
-    return this.webDocumentService.createWebDocument(url, content, workspaceId);
+  create(@Req() req: { workspace: { id: UUID } }, @Body() body: CreateWebDocumentDto) {
+    return this.webDocumentService.createWebDocument(body.url, body.content, req.workspace.id);
   }
 
   @Get()
   @ApiListWebDocuments()
-  async findAll(@Req() req: { workspace: { id: string } }) {
-    const workspaceId = req.workspace.id;
-    if (!workspaceId) {
-      throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
-    }
-    return this.webDocumentService.listWebDocuments(workspaceId);
+  findAll(@Req() req: { workspace: { id: UUID } }) {
+    return this.webDocumentService.listWebDocuments(req.workspace.id);
   }
 
   @Get(':id')
   @ApiGetWebDocument()
-  async findOne(@Req() req: { params: { id: string }; workspace: { id: string } }) {
-    const workspaceId = req.workspace.id;
-
-    const { id } = req.params;
-    if (!workspaceId) {
-      throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
-    }
-    return this.webDocumentService.getWebDocumentById(id);
+  findOne(
+    @Param('id', ParseUUIDPipe)
+    documentId: UUID,
+    @Req() req: { workspace: { id: UUID } },
+  ) {
+    return this.webDocumentService.getWebDocumentById(documentId, req.workspace.id);
   }
 
   @Patch(':id')
   @ApiUpdateWebDocument()
-  async updateWebDocument(
-    @Req() req: { params: { id: string }; workspace: { id: string }; body: Partial<Webdocument> },
+  updateWebDocument(
+    @Param('id', ParseUUIDPipe)
+    documentId: UUID,
+    @Req() req: { workspace: { id: UUID } },
+    @Body() body: UpdateWebDocumentDto,
   ) {
-    const workspaceId = req.workspace.id;
-    const { id } = req.params;
-    if (!workspaceId) {
-      throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
-    }
-    return this.webDocumentService.updateWebDocument(id, workspaceId, req.body);
+    return this.webDocumentService.updateWebDocument(documentId, req.workspace.id, body);
   }
 
   @Delete(':id')
   @ApiDeleteWebDocument()
-  async remove(@Req() req: { params: { id: string }; workspace: { id: string } }) {
-    const workspaceId = req.workspace.id;
-    const { id } = req.params;
-    if (!workspaceId) {
-      throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
-    }
-    return this.webDocumentService.deleteWebDocument(id, workspaceId);
+  remove(
+    @Param('id', ParseUUIDPipe)
+    documentId: UUID,
+    @Req() req: { workspace: { id: UUID } },
+  ) {
+    return this.webDocumentService.deleteWebDocument(documentId, req.workspace.id);
   }
 }

@@ -1,10 +1,10 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
-import { WebDocumentDto } from './dto';
+import { CreateWebDocumentDto } from './dto';
 export const ApiCreateWebDocument = () =>
   applyDecorators(
     ApiOperation({ summary: 'Create a new Web Document' }),
-    ApiBody({ type: WebDocumentDto }),
+    ApiBody({ type: CreateWebDocumentDto }),
     ApiHeader({
       name: 'x-tenant-id',
       description: 'Workspace Slug Only',

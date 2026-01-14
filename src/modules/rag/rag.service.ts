@@ -4,6 +4,7 @@ import axios, { AxiosResponse } from 'axios';
 import OpenAI from 'openai';
 import { PrismaService } from '@prisma/prisma.service';
 import { SearchResultDto as SearchResult, RAGResponseDto as RAGResponse } from './dto';
+import { UUID } from 'node:crypto';
 
 interface OllamaModel {
   name: string;
@@ -471,7 +472,7 @@ export class RAGService {
     }
   }
 
-  async deleteDocumentVectors(workspaceId: string, documentId: string): Promise<number> {
+  async deleteDocumentVectors(workspaceId: string, documentId: string | UUID): Promise<number> {
     try {
       const result = await this.qdrant.delete(workspaceId, {
         filter: {

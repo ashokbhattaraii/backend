@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsUrl } from 'class-validator';
+import { IsString, IsUrl, IsUUID } from 'class-validator';
+import { UUID } from 'node:crypto';
 
-export class WebDocumentDto {
+export class CreateWebDocumentDto {
   @ApiProperty({ example: 'Web URL' })
   @IsString()
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
@@ -10,4 +11,12 @@ export class WebDocumentDto {
   @ApiProperty({ example: 'Document Content' })
   @IsString()
   content: string;
+}
+
+export class UpdateWebDocumentDto extends CreateWebDocumentDto {}
+
+export class DeleteWebDocumentDto {
+  @ApiProperty({ example: 'UUID of the document to delete' })
+  @IsUUID()
+  documentId: UUID;
 }

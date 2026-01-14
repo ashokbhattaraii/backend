@@ -6,6 +6,7 @@ import * as pdfParse from 'pdf-parse';
 import { PrismaService } from '@prisma/prisma.service';
 import { chunkText } from '../../utils/chunking';
 import { createHash } from 'crypto';
+import { UUID } from 'node:crypto';
 
 interface OllamaEmbeddingResponse {
   embedding: number[];
@@ -256,7 +257,7 @@ export class EmbeddingService {
    * @param workspaceId Workspace ID
    * @param documentId Document ID to remove embeddings for
    */
-  async removeDocumentEmbeddings(workspaceId: string, documentId: string): Promise<void> {
+  async removeDocumentEmbeddings(workspaceId: string, documentId: string | UUID): Promise<void> {
     try {
       this.logger.log(
         `Starting removal of embeddings for document ${documentId} in org ${workspaceId}`,
@@ -321,7 +322,7 @@ Embed Url and Store
     workspaceId: string,
     url: string,
     content: string,
-    documentId: string,
+    documentId: UUID,
     meta?: Record<string, unknown>,
   ): Promise<void> {
     try {
