@@ -1,6 +1,6 @@
 import { RAGService } from '@modules/rag/rag.service';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { Prisma, Webdocument, Workspace } from '@prisma-client';
+import { Prisma, WebDocument, Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { UUID } from 'node:crypto';
 
@@ -23,11 +23,11 @@ export class WebDocumentService {
     return workSpace;
   }
 
-  async createWebDocument(url: string, content: string, workspaceId: string): Promise<Webdocument> {
+  async createWebDocument(url: string, content: string, workspaceId: string): Promise<WebDocument> {
     try {
       await this.getWorkspaceOrThrow(workspaceId);
 
-      return await this.prisma.webdocument.create({
+      return await this.prisma.webDocument.create({
         data: {
           url,
           content,
@@ -44,9 +44,9 @@ export class WebDocumentService {
     }
   }
 
-  async getWebDocumentById(id: UUID, workspaceId: UUID): Promise<Webdocument | null> {
+  async getWebDocumentById(id: UUID, workspaceId: UUID): Promise<WebDocument | null> {
     try {
-      return await this.prisma.webdocument.findFirst({
+      return await this.prisma.webDocument.findFirst({
         where: { id, workspaceId },
       });
     } catch (error) {
@@ -58,10 +58,10 @@ export class WebDocumentService {
     }
   }
 
-  async listWebDocuments(workspaceId: string): Promise<Webdocument[]> {
+  async listWebDocuments(workspaceId: string): Promise<WebDocument[]> {
     try {
       await this.getWorkspaceOrThrow(workspaceId);
-      return await this.prisma.webdocument.findMany({
+      return await this.prisma.webDocument.findMany({
         where: { workspaceId },
       });
     } catch (error) {
@@ -76,18 +76,18 @@ export class WebDocumentService {
   async updateWebDocument(
     id: UUID,
     workspaceId: UUID,
-    data: Prisma.WebdocumentUpdateInput,
-  ): Promise<Webdocument> {
+    data: Prisma.WebDocumentUpdateInput,
+  ): Promise<WebDocument> {
     try {
       await this.getWorkspaceOrThrow(workspaceId);
 
-      const webDoc = await this.prisma.webdocument.findUnique({
+      const webDoc = await this.prisma.webDocument.findUnique({
         where: { id },
       });
       if (!webDoc) {
         throw new HttpException('Web Document not found', HttpStatus.NOT_FOUND);
       }
-      return await this.prisma.webdocument.update({
+      return await this.prisma.webDocument.update({
         where: { id },
         data,
       });
@@ -103,8 +103,7 @@ export class WebDocumentService {
   async deleteWebDocument(id: UUID, workspaceId: UUID) {
     try {
       await this.getWorkspaceOrThrow(workspaceId);
-
-      const webDoc = await this.prisma.webdocument.findUnique({
+      const webDoc = await this.prisma.webDocument.findUnique({
         where: { id },
       });
 
@@ -114,7 +113,7 @@ export class WebDocumentService {
       const deletedVectorCount = await this.ragService.deleteDocumentVectors(workspaceId, id);
       this.logger.log(`Deleted ${deletedVectorCount} vectors for document ${id}`);
 
-      await this.prisma.webdocument.deleteMany({
+      await this.prisma.webDocument.deleteMany({
         where: { id, workspaceId },
       });
 
