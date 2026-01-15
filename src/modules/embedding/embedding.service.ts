@@ -414,8 +414,8 @@ Embed Url and Store
             id: uniqueId,
             vector,
             payload: meta
-              ? { documentId, url, content: chunks[idx], ...meta }
-              : { documentId, url, content: chunks[idx] },
+              ? { documentId, url, chunk: chunks[idx], ...meta }
+              : { documentId, url, chunk: chunks[idx] },
           };
         });
 
