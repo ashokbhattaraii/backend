@@ -53,11 +53,31 @@ pnpm install
 
 ### 3. Environment Configuration
 
-Create a `.env` file in the root directory:
+a. Create your own private key
+
+```sh
+openssl genrsa -out private_key.pem 2048
+```
+
+b. Create public key from that private key
+
+```sh
+openssl rsa -in private_key.pem -pubout -out public_key.pem
+```
+
+c. Convert private key to base64 string
+
+```sh
+base64 -i private_key.pem
+```
+
+d. Create a `.env` file in the root directory:
 
 ```bash
 cp env.example .env
 ```
+
+e. Update the PRIVATE_KEY ENV var with base64 private key.
 
 ### 4. Supabase Setup
 
