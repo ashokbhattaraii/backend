@@ -25,7 +25,7 @@ model Workspace {
   updatedAt   DateTime @default(now()) @db.Timestamptz
 
   // Relations
-  organization   Organization?       @relation(fields: [orgId], references: [id])
+  organization   Organization?        @relation(fields: [orgId], references: [id])
   settings       WorkspaceSettings?
   users          UserWorkspaceRole[]
   documents      Document[]
@@ -34,7 +34,8 @@ model Workspace {
   apiKeys        WorkspaceApiKey[]
   invitations    Invitation[]
   widgets        Widget[]
-  mcpTools       WorkspaceMcpTool[]
+  mcpServers     WorkspaceMcpServer[] // Selected servers from marketplace
+  mcpTools       WorkspaceMcpTool[] // Tool toggles
   webDocuments   WebDocument[]
 
   @@map("workspaces")
@@ -78,7 +79,7 @@ model WorkspaceSettings {
   llmModel          String  @default("llama3.1:latest") @db.VarChar(100)
   maxTokensPerQuery Int     @default(4000)
   temperature       Float   @default(0.7) @db.Real
-  provider          String  @default("ollama") @db.VarChar(50)
+  provider          String  @default("rumsan_ai") @db.VarChar(50)
   apiKey            String?
 
   createdAt DateTime @default(now()) @db.Timestamptz
@@ -274,18 +275,23 @@ model Widget {
 }
 
 // ---------------------
-// Mcp server
+// Mcp server (Marketplace)
 // ---------------------
 model McpServer {
-  id             String    @id @default(uuid()) @db.Uuid
-  name           String    @db.VarChar(255)
-  url            String    @unique @db.VarChar(500)
-  sectorName     String    @db.VarChar(100)
-  authentication Json?     @db.JsonB
-  isActive       Boolean   @default(true)
-  createdAt      DateTime  @default(now()) @db.Timestamptz
-  updatedAt      DateTime  @updatedAt @db.Timestamptz
-  mcpTools       McpTool[]
+  id             String        @id @default(uuid()) @db.Uuid
+  name           String        @db.VarChar(255)
+  description    String?       @db.Text
+  url            String        @unique @db.VarChar(500)
+  type           McpServerType @default(INTERNAL)
+  sectorName     String        @db.VarChar(100)
+  authentication Json?         @db.JsonB
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now()) @db.Timestamptz
+  updatedAt      DateTime      @updatedAt @db.Timestamptz
+
+  // Relations
+  mcpTools         McpTool[]
+  workspaceServers WorkspaceMcpServer[]
 
   @@index([sectorName])
   @@map("mcp_servers")
@@ -313,9 +319,30 @@ model McpTool {
 }
 
 // ---------------------
-// Workspace MCP Tool
+// Workspace MCP Server (Marketplace Selection)
 // ---------------------
+model WorkspaceMcpServer {
+  id             String   @id @default(uuid()) @db.Uuid
+  workspaceId    String   @db.Uuid
+  mcpServerId    String   @db.Uuid
+  authentication Json?    @db.JsonB
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  updatedAt      DateTime @updatedAt @db.Timestamptz
 
+  // Relations
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  mcpServer McpServer @relation(fields: [mcpServerId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, mcpServerId])
+  @@index([workspaceId, isActive])
+  @@index([mcpServerId])
+  @@map("workspace_mcp_servers")
+}
+
+// ---------------------
+// Workspace MCP Tool (Tool Toggle)
+// ---------------------
 model WorkspaceMcpTool {
   id          String   @id @default(uuid()) @db.Uuid
   workspaceId String   @db.Uuid
@@ -346,8 +373,8 @@ model WebDocument {
   status      DocumentStatus @default(PENDING)
   createdAt   DateTime       @default(now()) @db.Timestamptz
   updatedAt   DateTime       @updatedAt @db.Timestamptz
-  
-  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
   @@unique([workspaceId, url])
   @@index([workspaceId])
@@ -411,4 +438,9 @@ enum WidgetService {
   discord
   teams
   telegram
+}
+
+enum McpServerType {
+  INTERNAL
+  EXTERNAL
 }
