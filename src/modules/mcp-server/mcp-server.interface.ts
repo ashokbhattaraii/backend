@@ -29,6 +29,7 @@ export const MCP_SERVER_PUBLIC_SELECT = {
   id: true,
   name: true,
   url: true,
+  type: true,
   sectorName: true,
   isActive: true,
   createdAt: true,
