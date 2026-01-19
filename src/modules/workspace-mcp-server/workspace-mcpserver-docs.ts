@@ -91,6 +91,18 @@ export const ApiGetWorkspaceMcpserver = () =>
     ApiResponse({ status: 200, description: 'Workspace MCP server details.' }),
     ApiResponse({ status: 404, description: 'Workspace MCP server not found.' }),
   );
+export const ApiListWorkspaceMcpserver = () =>
+  applyDecorators(
+    ApiOperation({ summary: 'List all Workspace MCP server configurations in a Workspace' }),
+    ApiHeader({
+      name: 'x-tenant-id',
+      description: 'Workspace Slug Only',
+      required: true,
+      example: 'workspace-123',
+    }),
+    ApiResponse({ status: 200, description: 'List of Workspace MCP servers.' }),
+    ApiResponse({ status: 404, description: 'No Workspace MCP servers found.' }),
+  );
 
 export const ApiDeleteWorkspaceMcpserver = () =>
   applyDecorators(

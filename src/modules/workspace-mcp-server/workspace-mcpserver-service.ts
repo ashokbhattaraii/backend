@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { Workspace } from '@prisma-client';
+import { Workspace, WorkspaceMcpServer } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 
 @Injectable()
@@ -20,7 +20,7 @@ export class WorkspaceMcpServerService {
     workspaceId: string,
     mcpServerId: string,
     authentication: Record<string, string>,
-  ) {
+  ): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
     return this.prisma.workspaceMcpServer.create({
       data: {
@@ -31,7 +31,29 @@ export class WorkspaceMcpServerService {
     });
   }
 
-  async toggleWorkspaceMcpserver(id: string, workspaceId: string, dto: { isActive: boolean }) {
+  async listWorkspaceMcpservers(workspaceId: string): Promise<WorkspaceMcpServer[]> {
+    await this.getWorkspaceOrThrow(workspaceId);
+    return this.prisma.workspaceMcpServer.findMany({
+      where: { workspaceId },
+    });
+  }
+
+  async getWorkspaceMcpserverById(id: string, workspaceId: string): Promise<WorkspaceMcpServer> {
+    await this.getWorkspaceOrThrow(workspaceId);
+    const mcpserver = await this.prisma.workspaceMcpServer.findUnique({
+      where: { workspaceId, id },
+    });
+    if (!mcpserver) {
+      throw new HttpException('Workspace MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+    return mcpserver;
+  }
+
+  async toggleWorkspaceMcpserver(
+    id: string,
+    workspaceId: string,
+    dto: { isActive: boolean },
+  ): Promise<{ id: string; workspaceId: string; message: string }> {
     await this.getWorkspaceOrThrow(workspaceId);
     const disabledRecord = await this.prisma.workspaceMcpServer.findUnique({
       where: { id, isActive: false },
@@ -45,19 +67,25 @@ export class WorkspaceMcpServerService {
         HttpStatus.BAD_REQUEST,
       );
     }
-    return this.prisma.workspaceMcpServer.update({
+    await this.prisma.workspaceMcpServer.update({
       where: { id },
       data: {
         isActive: dto.isActive,
       },
     });
+
+    return {
+      id,
+      workspaceId,
+      message: `MCP Server ${dto.isActive ? 'enabled' : 'disabled'} for workspace`,
+    };
   }
 
   async updateWorkspaceMcpserver(
     id: string,
     workspaceId: string,
     authentication: Record<string, string>,
-  ) {
+  ): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
     return this.prisma.workspaceMcpServer.update({
       where: { id },
@@ -67,12 +95,12 @@ export class WorkspaceMcpServerService {
     });
   }
 
-  async deleteWorkspaceMcpserver(workspaceId: string, mcpServerId: string) {
+  async deleteWorkspaceMcpserver(id: string, workspaceId: string): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
-    return this.prisma.workspaceMcpServer.deleteMany({
+    return this.prisma.workspaceMcpServer.delete({
       where: {
         workspaceId,
-        mcpServerId,
+        id,
       },
     });
   }
