@@ -11,8 +11,6 @@ import {
   ApiToggleWorkspaceMcpserver,
   ApiUpdateWorkspaceMcpserver,
 } from './workspace-mcpserver-docs';
-import { McpServer } from '@prisma-client';
-import { McpServerService } from '@modules/mcp-server/mcp-server.service';
 import {
   CreateWorkspaceMcpServerDto,
   ToggleWorkspaceMcpServerDto,
@@ -22,10 +20,7 @@ import {
 @ApiTags('Workspace MCP Server')
 @Controller('workspaces/:workspaceId/mcp-servers')
 export class WorkspaceMcpServerController {
-  constructor(
-    private readonly workspaceMcpserverservice: WorkspaceMcpServerService,
-    private readonly mcpServerService: McpServerService,
-  ) {}
+  constructor(private readonly workspaceMcpserverservice: WorkspaceMcpServerService) {}
 
   @Post()
   @ApiCreateWorkspaceMcpserver()
