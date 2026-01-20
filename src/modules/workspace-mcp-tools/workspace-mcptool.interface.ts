@@ -16,3 +16,7 @@ export interface DisabledToolsResponse {
   headers: JsonValue;
   disabledTools: string[];
 }
+
+export interface UpdateWorkspaceMcpToolDto {
+  enabled: boolean;
+}
