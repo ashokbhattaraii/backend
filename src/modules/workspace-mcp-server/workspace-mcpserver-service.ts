@@ -36,26 +36,44 @@ export class WorkspaceMcpServerService {
       throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
     }
 
+    // EXTERNAL servers require authentication
     if (mcpServer.type === 'EXTERNAL') {
+      if (!authentication || Object.keys(authentication).length === 0) {
+        throw new HttpException(
+          'Authentication credentials are required for EXTERNAL servers',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      // Validate external server connectivity with workspace credentials
       const validation = await this.mcpServerService.validateMcpServer(
         mcpServer.url,
-        authentication || {},
+        authentication,
       );
       if (!validation.valid) {
         throw new HttpException(
-          `MCP Server validation failed: ${validation.error}. Please check the URL and ensure the server is accessible and working.`,
+          `MCP Server validation failed: ${validation.error}. Please check your credentials.`,
           HttpStatus.BAD_REQUEST,
         );
       }
     }
 
-    return this.prisma.workspaceMcpServer.create({
-      data: {
-        workspaceId,
-        mcpServerId,
-        authentication: authentication || undefined,
-      },
-    });
+    try {
+      return await this.prisma.workspaceMcpServer.create({
+        data: {
+          workspaceId,
+          mcpServerId,
+          // Store credentials only for EXTERNAL; INTERNAL uses platform-managed auth
+          authentication: mcpServer.type === 'EXTERNAL' ? authentication : undefined,
+          isActive: true,
+        },
+      });
+    } catch (error: unknown) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 'P2002') {
+        throw new HttpException('Server is already added to this workspace', HttpStatus.CONFLICT);
+      }
+      throw error;
+    }
   }
 
   async listWorkspaceMcpservers(workspaceId: string): Promise<WorkspaceMcpServer[]> {
@@ -166,6 +184,14 @@ export class WorkspaceMcpServerService {
 
     const server = await this.prisma.workspaceMcpServer.findUnique({
       where: { id },
+      include: {
+        mcpServer: {
+          select: {
+            type: true,
+            url: true,
+          },
+        },
+      },
     });
 
     if (!server) {
@@ -174,6 +200,26 @@ export class WorkspaceMcpServerService {
 
     if (server.workspaceId !== workspaceId) {
       throw new HttpException('Access denied', HttpStatus.FORBIDDEN);
+    }
+
+    // Only allow updating credentials for EXTERNAL servers
+    if (server.mcpServer.type !== 'EXTERNAL') {
+      throw new HttpException(
+        'Cannot update credentials for INTERNAL servers',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // Validate credentials before updating
+    const validation = await this.mcpServerService.validateMcpServer(
+      server.mcpServer.url,
+      authentication,
+    );
+    if (!validation.valid) {
+      throw new HttpException(
+        `MCP Server validation failed: ${validation.error}. Please check your credentials.`,
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     return this.prisma.workspaceMcpServer.update({
