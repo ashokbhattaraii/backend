@@ -1,6 +1,3 @@
-import { Body, Controller, Delete, Get, Headers, HttpException } from '@nestjs/common';
-import { HttpStatus, Param, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
 import { ContextualRoles } from '@common/decorators/role.decorator';
 import { ContextualRolesGuard } from '@common/guards/contextual-roles.guard';
 import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
@@ -12,6 +9,8 @@ import {
 } from '@common/utils/multipart-upload.util';
 import { getWorkspaceImagesDirPath } from '@common/utils/upload-path.util';
 import { FastifyMultipartOptions } from '@fastify/multipart';
+import { McpServerService } from '@modules/mcp-server/mcp-server.service';
+import { WorkspaceMcpToolService } from '@modules/workspace-mcp-tools/workspace-mcptool-service';
 import {
   AddUserDto,
   CreateWorkspaceDto,
@@ -21,10 +20,23 @@ import {
   UpdateWorkspaceSettingsDto,
 } from '@modules/workspace/dto';
 import { WorkspaceService } from '@modules/workspace/workspace.service';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpException,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import * as WorkspaceDocs from './workspace.docs';
-import { WorkspaceMcpToolService } from '@modules/workspace-mcp-tools/workspace-mcptool-service';
-import { ApiGeToolsByWorkspaceId } from '@modules/mcp-server/mcp-server.docs';
-import { McpServerService } from '@modules/mcp-server/mcp-server.service';
 
 @ApiTags('Workspace')
 @Controller('workspaces')
@@ -239,21 +251,5 @@ export class WorkspaceController {
     @Body() dto: SetSystemPromptDto,
   ) {
     return this.workspaceService.setSystemPrompt(req.workspace.id, dto.systemPrompt);
-  }
-
-  @Get(':workspaceId/tools')
-  @ApiGeToolsByWorkspaceId()
-  getMcpServersWithToolsByWorkspaceId(@Param('workspaceId') workspaceId: string) {
-    return this.mcpServerService.getMcpServerByWorkspaceId(workspaceId);
-  }
-
-  @Patch(':workspaceId/tools/:toolId')
-  @WorkspaceDocs.ApiWorkspaceToolsToggle()
-  toggleToolForWorkspace(
-    @Param('workspaceId') workspaceId: string,
-    @Param('toolId') toolId: string,
-    @Body() dto: { enabled: boolean },
-  ) {
-    return this.workspaceMcpToolService.toggleToolForWorkspace(workspaceId, toolId, dto);
   }
 }
