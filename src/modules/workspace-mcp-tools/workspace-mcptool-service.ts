@@ -1,7 +1,7 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
-import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interfce';
+import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interface';
 import { decryptPayload } from '@utils/decrypt';
 
 @Injectable()

@@ -1,10 +1,15 @@
+import { McpServerService } from '@modules/mcp-server/mcp-server.service';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { Workspace, WorkspaceMcpServer } from '@prisma-client';
+import { McpServer, Workspace, WorkspaceMcpServer } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
+import { UUID } from 'node:crypto';
 
 @Injectable()
 export class WorkspaceMcpServerService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly mcpServerService: McpServerService,
+  ) {}
 
   private async getWorkspaceOrThrow(workspaceId: string): Promise<Workspace> {
     const workSpace = await this.prisma.workspace.findUnique({
@@ -22,6 +27,28 @@ export class WorkspaceMcpServerService {
     authentication?: Record<string, string>,
   ): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
+
+    const mcpServer = await this.prisma.mcpServer.findUnique({
+      where: { id: mcpServerId },
+    });
+
+    if (!mcpServer) {
+      throw new HttpException('MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+
+    if (mcpServer.type === 'EXTERNAL') {
+      const validation = await this.mcpServerService.validateMcpServer(
+        mcpServer.url,
+        authentication || {},
+      );
+      if (!validation.valid) {
+        throw new HttpException(
+          `MCP Server validation failed: ${validation.error}. Please check the URL and ensure the server is accessible and working.`,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    }
+
     return this.prisma.workspaceMcpServer.create({
       data: {
         workspaceId,
@@ -33,8 +60,46 @@ export class WorkspaceMcpServerService {
 
   async listWorkspaceMcpservers(workspaceId: string): Promise<WorkspaceMcpServer[]> {
     await this.getWorkspaceOrThrow(workspaceId);
-    return this.prisma.workspaceMcpServer.findMany({
+    const servers = await this.prisma.workspaceMcpServer.findMany({
       where: { workspaceId },
+      include: {
+        mcpServer: {
+          include: {
+            mcpTools: {
+              include: { workspaceTools: { where: { workspaceId }, select: { id: true } } },
+            },
+          },
+        },
+      },
+    });
+
+    return servers.map((server) => {
+      const mcpServer = { ...server.mcpServer, enabled: server.isActive };
+      const toolsWithState = mcpServer.mcpTools.map((tool) => {
+        const isEnabled = tool.workspaceTools.length === 0;
+        return {
+          ...tool,
+          enabled: isEnabled,
+          workspaceTools: undefined,
+        };
+      });
+      return {
+        ...server,
+        mcpServer: {
+          ...mcpServer,
+          mcpTools: toolsWithState,
+        },
+      };
+    });
+  }
+
+  async listAvailableServers(workspaceId: UUID): Promise<McpServer[]> {
+    await this.getWorkspaceOrThrow(workspaceId);
+    return await this.prisma.mcpServer.findMany({
+      where: {
+        workspaceServers: { none: { workspaceId } },
+        isActive: true,
+      },
     });
   }
 

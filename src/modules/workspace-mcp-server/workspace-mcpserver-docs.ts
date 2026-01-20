@@ -1,5 +1,10 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  CreateWorkspaceMcpServerDto,
+  ToggleWorkspaceMcpServerDto,
+  UpdateWorkspaceMcpServerDto,
+} from './dto';
 
 export const ApiCreateWorkspaceMcpserver = () =>
   applyDecorators(
@@ -11,18 +16,7 @@ export const ApiCreateWorkspaceMcpserver = () =>
       example: 'workspace-123',
     }),
     ApiBody({
-      schema: {
-        type: 'object',
-        properties: {
-          mcpServerId: { type: 'string', description: 'MCP Server ID' },
-          authentication: {
-            type: 'object',
-            description: 'Authentication details as key-value pairs',
-            additionalProperties: { type: 'string' },
-          },
-        },
-        required: ['mcpServerId', 'authentication'],
-      },
+      type: CreateWorkspaceMcpServerDto,
     }),
     ApiResponse({ status: 201, description: 'Workspace MCP server created successfully.' }),
     ApiResponse({ status: 404, description: 'Workspace not found.' }),
@@ -37,15 +31,7 @@ export const ApiToggleWorkspaceMcpserver = () =>
       required: true,
       example: 'workspace-123',
     }),
-    ApiBody({
-      schema: {
-        type: 'object',
-        properties: {
-          isActive: { type: 'boolean', description: 'Set to true to enable, false to disable' },
-        },
-        required: ['isActive'],
-      },
-    }),
+    ApiBody({ type: ToggleWorkspaceMcpServerDto }),
     ApiResponse({ status: 200, description: 'Workspace MCP server status updated successfully.' }),
     ApiResponse({ status: 400, description: 'Invalid request or status already set.' }),
     ApiResponse({ status: 404, description: 'Workspace not found.' }),
@@ -62,19 +48,7 @@ export const ApiUpdateWorkspaceMcpserver = () =>
       required: true,
       example: 'workspace-123',
     }),
-    ApiBody({
-      schema: {
-        type: 'object',
-        properties: {
-          authentication: {
-            type: 'object',
-            description: 'Updated authentication details as key-value pairs',
-            additionalProperties: { type: 'string' },
-          },
-        },
-        required: ['authentication'],
-      },
-    }),
+    ApiBody({ type: UpdateWorkspaceMcpServerDto }),
     ApiResponse({ status: 200, description: 'Workspace MCP server updated successfully.' }),
     ApiResponse({ status: 404, description: 'Workspace not found.' }),
   );
@@ -91,6 +65,7 @@ export const ApiGetWorkspaceMcpserver = () =>
     ApiResponse({ status: 200, description: 'Workspace MCP server details.' }),
     ApiResponse({ status: 404, description: 'Workspace MCP server not found.' }),
   );
+
 export const ApiListWorkspaceMcpserver = () =>
   applyDecorators(
     ApiOperation({ summary: 'List all Workspace MCP server configurations in a Workspace' }),

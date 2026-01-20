@@ -11,17 +11,27 @@ import {
   ApiToggleWorkspaceMcpserver,
   ApiUpdateWorkspaceMcpserver,
 } from './workspace-mcpserver-docs';
+import { McpServer } from '@prisma-client';
+import { McpServerService } from '@modules/mcp-server/mcp-server.service';
+import {
+  CreateWorkspaceMcpServerDto,
+  ToggleWorkspaceMcpServerDto,
+  UpdateWorkspaceMcpServerDto,
+} from './dto';
 
 @ApiTags('Workspace MCP Server')
 @Controller('workspaces/:workspaceId/mcp-servers')
 export class WorkspaceMcpServerController {
-  constructor(private readonly workspaceMcpserverservice: WorkspaceMcpServerService) {}
+  constructor(
+    private readonly workspaceMcpserverservice: WorkspaceMcpServerService,
+    private readonly mcpServerService: McpServerService,
+  ) {}
 
   @Post()
   @ApiCreateWorkspaceMcpserver()
   async createWorkspaceMcpserver(
     @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
-    @Body() body: { mcpServerId: string; authentication?: Record<string, string> },
+    @Body() body: CreateWorkspaceMcpServerDto,
   ) {
     return this.workspaceMcpserverservice.createWorkspaceMcpserver(
       workspaceId,
@@ -34,6 +44,12 @@ export class WorkspaceMcpServerController {
   @ApiListWorkspaceMcpserver()
   async listWorkspaceMcpservers(@Param('workspaceId', ParseUuidPipe) workspaceId: UUID) {
     return this.workspaceMcpserverservice.listWorkspaceMcpservers(workspaceId);
+  }
+
+  @Get('available')
+  @ApiListWorkspaceMcpserver()
+  async listAvailableServers(@Param('workspaceId', ParseUuidPipe) workspaceId: UUID) {
+    return this.workspaceMcpserverservice.listAvailableServers(workspaceId);
   }
 
   @Get(':id')
@@ -50,7 +66,7 @@ export class WorkspaceMcpServerController {
   async toggleWorkspaceMcpserver(
     @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
     @Param('id', ParseUuidPipe) id: UUID,
-    @Body() dto: { isActive: boolean },
+    @Body() dto: ToggleWorkspaceMcpServerDto,
   ) {
     return this.workspaceMcpserverservice.toggleWorkspaceMcpserver(id, workspaceId, dto);
   }
@@ -60,9 +76,13 @@ export class WorkspaceMcpServerController {
   async updateWorkspaceMcpserver(
     @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
     @Param('id', ParseUuidPipe) id: UUID,
-    @Body() authentication: Record<string, string>,
+    @Body() dto: UpdateWorkspaceMcpServerDto,
   ) {
-    return this.workspaceMcpserverservice.updateWorkspaceMcpserver(id, workspaceId, authentication);
+    return this.workspaceMcpserverservice.updateWorkspaceMcpserver(
+      id,
+      workspaceId,
+      dto.authentication,
+    );
   }
 
   @Delete(':id')
