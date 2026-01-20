@@ -1,5 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
+import { UUID } from 'node:crypto';
 import { WorkspaceMcpServerService } from './workspace-mcpserver-service';
 import {
   ApiCreateWorkspaceMcpserver,
@@ -10,18 +12,19 @@ import {
   ApiUpdateWorkspaceMcpserver,
 } from './workspace-mcpserver-docs';
 
-@ApiTags('Workspace MCP server')
-@Controller('workspace-mcpserver')
+@ApiTags('Workspace MCP Server')
+@Controller('workspaces/:workspaceId/mcp-servers')
 export class WorkspaceMcpServerController {
   constructor(private readonly workspaceMcpserverservice: WorkspaceMcpServerService) {}
+
   @Post()
   @ApiCreateWorkspaceMcpserver()
   async createWorkspaceMcpserver(
-    @Req() req: { workspace: { id: string } },
-    @Body() body: { mcpServerId: string; authentication: Record<string, string> },
+    @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
+    @Body() body: { mcpServerId: string; authentication?: Record<string, string> },
   ) {
     return this.workspaceMcpserverservice.createWorkspaceMcpserver(
-      req.workspace.id,
+      workspaceId,
       body.mcpServerId,
       body.authentication,
     );
@@ -29,46 +32,45 @@ export class WorkspaceMcpServerController {
 
   @Get()
   @ApiListWorkspaceMcpserver()
-  async listWorkspaceMcpservers(@Req() req: { workspace: { id: string } }) {
-    return this.workspaceMcpserverservice.listWorkspaceMcpservers(req.workspace.id);
+  async listWorkspaceMcpservers(@Param('workspaceId', ParseUuidPipe) workspaceId: UUID) {
+    return this.workspaceMcpserverservice.listWorkspaceMcpservers(workspaceId);
   }
 
   @Get(':id')
   @ApiGetWorkspaceMcpserver()
-  async getWorkspaceMcpserver(@Param('id') id: string, @Req() req: { workspace: { id: string } }) {
-    return this.workspaceMcpserverservice.getWorkspaceMcpserverById(id, req.workspace.id);
+  async getWorkspaceMcpserver(
+    @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
+    @Param('id', ParseUuidPipe) id: UUID,
+  ) {
+    return this.workspaceMcpserverservice.getWorkspaceMcpserverById(id, workspaceId);
   }
 
   @Patch(':id/toggle')
   @ApiToggleWorkspaceMcpserver()
   async toggleWorkspaceMcpserver(
-    @Param('id') id: string,
-    @Req() req: { workspace: { id: string } },
+    @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
+    @Param('id', ParseUuidPipe) id: UUID,
     @Body() dto: { isActive: boolean },
   ) {
-    return this.workspaceMcpserverservice.toggleWorkspaceMcpserver(id, req.workspace.id, dto);
+    return this.workspaceMcpserverservice.toggleWorkspaceMcpserver(id, workspaceId, dto);
   }
 
   @Patch(':id')
   @ApiUpdateWorkspaceMcpserver()
   async updateWorkspaceMcpserver(
-    @Param('id') id: string,
-    @Req() req: { workspace: { id: string } },
+    @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
+    @Param('id', ParseUuidPipe) id: UUID,
     @Body() authentication: Record<string, string>,
   ) {
-    return this.workspaceMcpserverservice.updateWorkspaceMcpserver(
-      id,
-      req.workspace.id,
-      authentication,
-    );
+    return this.workspaceMcpserverservice.updateWorkspaceMcpserver(id, workspaceId, authentication);
   }
 
   @Delete(':id')
   @ApiDeleteWorkspaceMcpserver()
   async deleteWorkspaceMcpserver(
-    @Param('id') id: string,
-    @Req() req: { workspace: { id: string } },
+    @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
+    @Param('id', ParseUuidPipe) id: UUID,
   ) {
-    return this.workspaceMcpserverservice.deleteWorkspaceMcpserver(id, req.workspace.id);
+    return this.workspaceMcpserverservice.deleteWorkspaceMcpserver(id, workspaceId);
   }
 }

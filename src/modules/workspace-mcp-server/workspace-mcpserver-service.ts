@@ -19,14 +19,14 @@ export class WorkspaceMcpServerService {
   async createWorkspaceMcpserver(
     workspaceId: string,
     mcpServerId: string,
-    authentication: Record<string, string>,
+    authentication?: Record<string, string>,
   ): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
     return this.prisma.workspaceMcpServer.create({
       data: {
         workspaceId,
         mcpServerId,
-        authentication,
+        authentication: authentication || undefined,
       },
     });
   }
@@ -41,10 +41,13 @@ export class WorkspaceMcpServerService {
   async getWorkspaceMcpserverById(id: string, workspaceId: string): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
     const mcpserver = await this.prisma.workspaceMcpServer.findUnique({
-      where: { workspaceId, id },
+      where: { id },
     });
     if (!mcpserver) {
       throw new HttpException('Workspace MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+    if (mcpserver.workspaceId !== workspaceId) {
+      throw new HttpException('Access denied', HttpStatus.FORBIDDEN);
     }
     return mcpserver;
   }
@@ -55,18 +58,26 @@ export class WorkspaceMcpServerService {
     dto: { isActive: boolean },
   ): Promise<{ id: string; workspaceId: string; message: string }> {
     await this.getWorkspaceOrThrow(workspaceId);
-    const disabledRecord = await this.prisma.workspaceMcpServer.findUnique({
-      where: { id, isActive: false },
+
+    const server = await this.prisma.workspaceMcpServer.findUnique({
+      where: { id },
     });
 
-    const isCurrentlyEnabled = !disabledRecord;
+    if (!server) {
+      throw new HttpException('Workspace MCP Server not found', HttpStatus.NOT_FOUND);
+    }
 
-    if (dto.isActive === isCurrentlyEnabled) {
+    if (server.workspaceId !== workspaceId) {
+      throw new HttpException('Access denied', HttpStatus.FORBIDDEN);
+    }
+
+    if (server.isActive === dto.isActive) {
       throw new HttpException(
         `MCP Server is already ${dto.isActive ? 'enabled' : 'disabled'} for this workspace`,
         HttpStatus.BAD_REQUEST,
       );
     }
+
     await this.prisma.workspaceMcpServer.update({
       where: { id },
       data: {
@@ -87,6 +98,19 @@ export class WorkspaceMcpServerService {
     authentication: Record<string, string>,
   ): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
+
+    const server = await this.prisma.workspaceMcpServer.findUnique({
+      where: { id },
+    });
+
+    if (!server) {
+      throw new HttpException('Workspace MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+
+    if (server.workspaceId !== workspaceId) {
+      throw new HttpException('Access denied', HttpStatus.FORBIDDEN);
+    }
+
     return this.prisma.workspaceMcpServer.update({
       where: { id },
       data: {
@@ -97,11 +121,21 @@ export class WorkspaceMcpServerService {
 
   async deleteWorkspaceMcpserver(id: string, workspaceId: string): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
+
+    const server = await this.prisma.workspaceMcpServer.findUnique({
+      where: { id },
+    });
+
+    if (!server) {
+      throw new HttpException('Workspace MCP Server not found', HttpStatus.NOT_FOUND);
+    }
+
+    if (server.workspaceId !== workspaceId) {
+      throw new HttpException('Access denied', HttpStatus.FORBIDDEN);
+    }
+
     return this.prisma.workspaceMcpServer.delete({
-      where: {
-        workspaceId,
-        id,
-      },
+      where: { id },
     });
   }
 }
