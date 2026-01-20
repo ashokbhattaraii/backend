@@ -1,8 +1,9 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
-import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interfce';
+import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interface';
 import { decryptPayload } from '@utils/decrypt';
+import { UpdateWorkspaceMcpToolDto } from './workspace-mcptool.interface';
 
 @Injectable()
 export class WorkspaceMcpToolService {
@@ -57,7 +58,7 @@ export class WorkspaceMcpToolService {
   async toggleToolForWorkspace(
     workspaceId: string,
     toolId: string,
-    dto: { enabled: boolean },
+    dto: UpdateWorkspaceMcpToolDto,
   ): Promise<ToggleResponse> {
     await this.getWorkspaceOrThrow(workspaceId);
     const disabledRecord = await this.prisma.workspaceMcpTool.findUnique({
