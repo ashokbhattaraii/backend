@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/commo
 import { ApiTags } from '@nestjs/swagger';
 import { ParseUuidPipe } from '@common/pipes/parse-uuid.pipe';
 import { UUID } from 'node:crypto';
+import { McpServer } from '@prisma-client';
 import { WorkspaceMcpServerService } from './workspace-mcpserver-service';
 import {
   ApiCreateWorkspaceMcpserver,
@@ -43,7 +44,9 @@ export class WorkspaceMcpServerController {
 
   @Get('available')
   @ApiListWorkspaceMcpserver()
-  async listAvailableServers(@Param('workspaceId', ParseUuidPipe) workspaceId: UUID) {
+  async listAvailableServers(
+    @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
+  ): Promise<McpServer[]> {
     return this.workspaceMcpserverservice.listAvailableServers(workspaceId);
   }
 
