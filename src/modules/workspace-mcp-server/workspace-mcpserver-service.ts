@@ -125,6 +125,9 @@ export class WorkspaceMcpServerService {
         workspaceServers: { none: { workspaceId } },
         isActive: true,
       },
+      include: {
+        mcpTools: true,
+      },
     });
   }
 
