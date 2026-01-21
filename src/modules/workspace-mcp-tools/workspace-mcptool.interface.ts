@@ -17,6 +17,6 @@ export interface DisabledToolsResponse {
   disabledTools: string[];
 }
 
-export interface UpdateWorkspaceMcpToolDto {
+export interface ToggleWorkspaceMcpTool {
   enabled: boolean;
 }

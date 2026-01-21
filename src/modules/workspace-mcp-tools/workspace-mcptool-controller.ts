@@ -4,7 +4,7 @@ import { WorkspaceMcpToolService } from './workspace-mcptool-service';
 import * as WorkspaceDocs from '../workspace/workspace.docs';
 import { ApiGetToolsByWorkspaceId } from './workspace-mcptool-docs';
 import { McpServerService } from '@modules/mcp-server/mcp-server.service';
-import { UpdateWorkspaceMcpToolDto } from './workspace-mcptool.interface';
+import { ToggleWorkspaceMcpToolDto } from './dto';
 
 @ApiTags('Workspace MCP Tools')
 @Controller('workspaces/:workspaceId/tools')
@@ -25,7 +25,7 @@ export class WorkspaceMcpToolsController {
   toggleToolForWorkspace(
     @Param('workspaceId') workspaceId: string,
     @Param('toolId') toolId: string,
-    @Body() dto: UpdateWorkspaceMcpToolDto,
+    @Body() dto: ToggleWorkspaceMcpToolDto,
   ) {
     return this.workspaceMcpToolService.toggleToolForWorkspace(workspaceId, toolId, dto);
   }

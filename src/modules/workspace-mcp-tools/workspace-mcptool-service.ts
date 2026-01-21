@@ -3,7 +3,7 @@ import { Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interface';
 import { decryptPayload } from '@utils/decrypt';
-import { UpdateWorkspaceMcpToolDto } from './workspace-mcptool.interface';
+import { ToggleWorkspaceMcpTool } from './workspace-mcptool.interface';
 
 @Injectable()
 export class WorkspaceMcpToolService {
@@ -58,7 +58,7 @@ export class WorkspaceMcpToolService {
   async toggleToolForWorkspace(
     workspaceId: string,
     toolId: string,
-    dto: UpdateWorkspaceMcpToolDto,
+    dto: ToggleWorkspaceMcpTool,
   ): Promise<ToggleResponse> {
     await this.getWorkspaceOrThrow(workspaceId);
     const disabledRecord = await this.prisma.workspaceMcpTool.findUnique({
