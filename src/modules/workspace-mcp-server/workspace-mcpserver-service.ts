@@ -3,6 +3,12 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { McpServer, Workspace, WorkspaceMcpServer } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { UUID } from 'node:crypto';
+import {
+  ToggleResponse,
+  ToggleWorkspaceMcpServerPayload,
+  UpdateWorkspaceMcpServerPayload,
+  WorkspaceMcpServerPayload,
+} from './workspace-mcpserver.interface';
 
 @Injectable()
 export class WorkspaceMcpServerService {
@@ -11,7 +17,7 @@ export class WorkspaceMcpServerService {
     private readonly mcpServerService: McpServerService,
   ) {}
 
-  private async getWorkspaceOrThrow(workspaceId: string): Promise<Workspace> {
+  private async getWorkspaceOrThrow(workspaceId: UUID): Promise<Workspace> {
     const workSpace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
     });
@@ -22,10 +28,10 @@ export class WorkspaceMcpServerService {
   }
 
   async createWorkspaceMcpserver(
-    workspaceId: string,
-    mcpServerId: string,
-    authentication?: Record<string, string>,
+    workspaceId: UUID,
+    payload: WorkspaceMcpServerPayload,
   ): Promise<WorkspaceMcpServer> {
+    const { mcpServerId, authentication } = payload;
     await this.getWorkspaceOrThrow(workspaceId);
 
     const mcpServer = await this.prisma.mcpServer.findUnique({
@@ -76,7 +82,7 @@ export class WorkspaceMcpServerService {
     }
   }
 
-  async listWorkspaceMcpservers(workspaceId: string): Promise<WorkspaceMcpServer[]> {
+  async listWorkspaceMcpservers(workspaceId: UUID): Promise<WorkspaceMcpServer[]> {
     await this.getWorkspaceOrThrow(workspaceId);
     const servers = await this.prisma.workspaceMcpServer.findMany({
       where: { workspaceId },
@@ -121,7 +127,7 @@ export class WorkspaceMcpServerService {
     });
   }
 
-  async getWorkspaceMcpserverById(id: string, workspaceId: string): Promise<WorkspaceMcpServer> {
+  async getWorkspaceMcpserverById(id: UUID, workspaceId: UUID): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
     const mcpserver = await this.prisma.workspaceMcpServer.findUnique({
       where: { id },
@@ -136,10 +142,10 @@ export class WorkspaceMcpServerService {
   }
 
   async toggleWorkspaceMcpserver(
-    id: string,
-    workspaceId: string,
-    dto: { isActive: boolean },
-  ): Promise<{ id: string; workspaceId: string; message: string }> {
+    id: UUID,
+    workspaceId: UUID,
+    dto: ToggleWorkspaceMcpServerPayload,
+  ): Promise<ToggleResponse> {
     await this.getWorkspaceOrThrow(workspaceId);
 
     const server = await this.prisma.workspaceMcpServer.findUnique({
@@ -176,10 +182,11 @@ export class WorkspaceMcpServerService {
   }
 
   async updateWorkspaceMcpserver(
-    id: string,
-    workspaceId: string,
-    authentication: Record<string, string>,
+    id: UUID,
+    workspaceId: UUID,
+    payload: UpdateWorkspaceMcpServerPayload,
   ): Promise<WorkspaceMcpServer> {
+    const { authentication } = payload;
     await this.getWorkspaceOrThrow(workspaceId);
 
     const server = await this.prisma.workspaceMcpServer.findUnique({
@@ -230,7 +237,7 @@ export class WorkspaceMcpServerService {
     });
   }
 
-  async deleteWorkspaceMcpserver(id: string, workspaceId: string): Promise<WorkspaceMcpServer> {
+  async deleteWorkspaceMcpserver(id: UUID, workspaceId: UUID): Promise<WorkspaceMcpServer> {
     await this.getWorkspaceOrThrow(workspaceId);
 
     const server = await this.prisma.workspaceMcpServer.findUnique({

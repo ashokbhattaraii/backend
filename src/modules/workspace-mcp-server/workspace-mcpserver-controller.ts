@@ -29,11 +29,7 @@ export class WorkspaceMcpServerController {
     @Param('workspaceId', ParseUuidPipe) workspaceId: UUID,
     @Body() body: CreateWorkspaceMcpServerDto,
   ) {
-    return this.workspaceMcpserverservice.createWorkspaceMcpserver(
-      workspaceId,
-      body.mcpServerId,
-      body.authentication,
-    );
+    return this.workspaceMcpserverservice.createWorkspaceMcpserver(workspaceId, body);
   }
 
   @Get()
@@ -76,11 +72,7 @@ export class WorkspaceMcpServerController {
     @Param('id', ParseUuidPipe) id: UUID,
     @Body() dto: UpdateWorkspaceMcpServerDto,
   ) {
-    return this.workspaceMcpserverservice.updateWorkspaceMcpserver(
-      id,
-      workspaceId,
-      dto.authentication,
-    );
+    return this.workspaceMcpserverservice.updateWorkspaceMcpserver(id, workspaceId, dto);
   }
 
   @Delete(':id')

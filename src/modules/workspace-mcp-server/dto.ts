@@ -1,10 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsObject, IsOptional, IsUUID } from 'class-validator';
+import { UUID } from 'node:crypto';
 
 export class CreateWorkspaceMcpServerDto {
   @ApiProperty({ example: 'UUID of the MCP Server' })
   @IsUUID()
-  mcpServerId: string;
+  mcpServerId: UUID;
 
   @ApiProperty({
     required: false,
