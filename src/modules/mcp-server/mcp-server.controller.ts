@@ -25,8 +25,8 @@ export class McpServerController {
   @Post()
   @ApiCreateMcpServer()
   createMcpServer(@Body() dto: CreateMcpServerDto) {
-    const { name, url, authentication, sectorName } = dto;
-    return this.mcpServerService.createMcpServer(name, url, authentication ?? {}, sectorName);
+    const { name, url, type, authentication, sectorName } = dto;
+    return this.mcpServerService.createMcpServer(name, url, type, authentication ?? {}, sectorName);
   }
 
   @Get()
