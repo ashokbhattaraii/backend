@@ -95,6 +95,7 @@ export class WorkspaceMcpServerService {
           },
         },
       },
+      orderBy: { createdAt: 'asc' },
     });
 
     return servers.map((server) => {
