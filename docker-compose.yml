@@ -1,6 +1,7 @@
 volumes:
   qdrant_storage:
   uploads_data:
+  models_cache:
 
 networks:
   ai-network:
@@ -9,40 +10,41 @@ networks:
     external: true
 
 services:
-  # app:
-  #   # Turn this on for local development
-  #   build:
-  #     context: .
-  #     dockerfile: Dockerfile
-  #     target: production
-  #     args:
-  #       DATABASE_URL_BUILD: postgresql://dummy:dummy@localhost:5432/dummy
-  #   # Turn this on for production testing
-  #   # image: rumsan/ai-admin-backend:latest
-  #   ports:
-  #     - "5588:5588"
-  #   volumes:
-  #     - uploads_data:/app/uploads:Z
-  #   user: "1001:1001"
-  #   environment:
-  #     - NODE_ENV=development
-  #     - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
-  #     - UPLOADS_PATH=/app/uploads
-  #   env_file:
-  #     - .env
-  #   restart: unless-stopped
-  #   networks:
-  #     - ai-network
-  #   extra_hosts:
-  #     - "host.docker.internal:host-gateway"
+  app:
+    # Turn this on for local development
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
+    #   target: production
+    #   args:
+    #     DATABASE_URL_BUILD: postgresql://dummy:dummy@localhost:5432/dummy
+    # Turn this on for production testing
+    image: rumsan/ai-admin-backend:latest
+    ports:
+      - "5588:5588"
+    volumes:
+      - uploads_data:/app/uploads:Z
+      - models_cache:/app/models:Z
+    user: "1001:1001"
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
+      - UPLOADS_PATH=/app/uploads
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - ai-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   qdrant:
     image: qdrant/qdrant:latest
     container_name: qdrant-ai
     restart: always
     ports:
-      - '${QDRANT_PORT}:6333'
-      - '${QDRANT_GRPC_PORT}:6334'
+      - "${QDRANT_PORT}:6333"
+      - "${QDRANT_GRPC_PORT}:6334"
     volumes:
       - qdrant_storage:/qdrant/storage
     environment:
@@ -51,7 +53,7 @@ services:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
       QDRANT__LOG_LEVEL: INFO
     extra_hosts:
-      - 'host.docker.internal:host-gateway'
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test:
         - CMD-SHELL

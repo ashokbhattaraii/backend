@@ -1,92 +1,122 @@
-# Multi-stage build for optimized production image
-FROM node:24-alpine AS dependencies
+# ================================
+# Stage 1: Install dependencies
+# ================================
+FROM node:24-bookworm-slim AS dependencies
 
-# Build argument for DATABASE_URL (used only for prisma generate during build), Passed from docker-compose.yml
+# Build argument for DATABASE_URL (used for prisma generate during build)
 ARG DATABASE_URL_BUILD
 
-# Install pnpm globally
+# Install pnpm and OS dependencies needed for native modules
 RUN npm install -g pnpm@8.14.1 && \
-    apk add --no-cache libc6-compat openssl
+    apt-get update && apt-get install -y \
+    openssl \
+    ca-certificates \
+    build-essential \
+    libcairo2-dev \
+    libjpeg-dev \
+    libpango1.0-dev \
+    libgif-dev \
+    librsvg2-dev \
+    python3 \
+    curl \
+    git \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Copy pnpm files
+# Copy project files for dependencies
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Note: DATABASE_URL is not needed for prisma generate, but prisma.config.ts requires it
+# Install dependencies and generate Prisma client
 RUN pnpm install --frozen-lockfile && \
     DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate
 
-# Build stage
-FROM node:24-alpine AS build
+# ================================
+# Stage 2: Build application
+# ================================
+FROM node:24-bookworm-slim AS build
 
 # Install pnpm globally
 RUN npm install -g pnpm@8.14.1
 
 WORKDIR /app
 
-# Copy dependencies and generated Prisma client
+# Copy dependencies and Prisma client from previous stage
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=dependencies /app/prisma ./prisma
 COPY --from=dependencies /app/prisma.config.ts ./
 
-# Copy source code
+# Copy application source code
 COPY . .
 
 # Build the application
 RUN pnpm run build
 
-# Production stage
-FROM node:24-alpine AS production
+# ================================
+# Stage 3: Production
+# ================================
+FROM node:24-bookworm-slim AS production
 
-# Build argument for DATABASE_URL (used only for prisma generate during build) Passed from docker-compose.yml
 ARG DATABASE_URL_BUILD
 
-# Install pnpm globally
-RUN npm install -g pnpm@8.14.1
-
-# Install system dependencies for Prisma
-RUN apk add --no-cache libc6-compat openssl curl
+# Install pnpm globally and runtime dependencies for sharp & ONNX
+RUN npm install -g pnpm@8.14.1 && \
+    apt-get update && apt-get install -y \
+    openssl \
+    curl \
+    ca-certificates \
+    libgomp1 \
+    libcairo2-dev \
+    libjpeg-dev \
+    libpango1.0-dev \
+    libgif-dev \
+    librsvg2-dev \
+    python3 \
+    build-essential \
+    git \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Create non-root user early
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nestjs -u 1001
+# Create non-root user
+RUN groupadd -g 1001 nodejs && \
+    useradd -r -u 1001 -g nodejs nestjs
 
-# Copy pnpm files
+# Copy package files and Prisma
 COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Note: DATABASE_URL is not needed for prisma generate, but prisma.config.ts requires it
+# Install production dependencies and rebuild sharp
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
+    pnpm rebuild sharp && \
     pnpm add prisma@^7.0.1 --save-dev && \
     DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate && \
     pnpm store prune
 
-# Create uploads directory with proper permissions before copying files
-RUN mkdir -p /app/uploads && \
-    chown -R nestjs:nodejs /app/uploads && \
-    chmod -R 775 /app/uploads
+# Prepare directories with correct permissions
+RUN mkdir -p /app/uploads /app/models && \
+    chown -R nestjs:nodejs /app && \
+    chmod -R 775 /app/uploads /app/models
 
 # Copy built application from build stage and set ownership
 COPY --from=build --chown=nestjs:nodejs /app/dist ./dist
 
-# Ensure all app files have correct ownership
+# Ensure all files have correct ownership
 RUN chown -R nestjs:nodejs /app
 
 # Switch to non-root user
 USER nestjs
 
-# Expose the port
+# Expose application port
 EXPOSE 5588
 
-# Health check
+# Healthcheck
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
     CMD curl -f http://localhost:5588/api/v1/rag/health || exit 1
 
-# Start the application
+# Start application
 CMD ["node", "dist/src/main.js"]

@@ -12,6 +12,7 @@ import { WorkspaceMcpToolService } from '../workspace-mcp-tools/workspace-mcptoo
 import { MCPClientUtils } from '../mcp-tool/mcp-client.utils';
 import { MCPServerConfig } from '../mcp-tool/mcp-client.interface';
 import { decryptPayload } from '@utils/decrypt';
+import { createToolEmbeddings, searchTools, MCPTool } from '@utils/mcp-discovery';
 
 interface OllamaModel {
   name: string;
@@ -334,14 +335,10 @@ export class RAGService {
         });
 
         const routingPrompt = `Analyze this user query and determine if it requires external tools or can be answered from a knowledge base.
-
-User query: "${query}"
-
-Respond with only 'TOOLS' or 'CONTEXT'.
-
-- Use TOOLS if: query asks for current/real-time information, needs to perform actions, calculations, or requires data not typically in documents
-- Use CONTEXT if: query asks about information that would be in documents, manuals, or knowledge base`;
-
+        User query: "${query}"
+        Respond with only 'TOOLS' or 'CONTEXT'.
+        - Use TOOLS if: query asks for current/real-time information, needs to perform actions, calculations, or requires data not typically in documents
+        - Use CONTEXT if: query asks about information that would be in documents, manuals, or knowledge base`;
         try {
           const routingResponse = await model.invoke([new HumanMessage(routingPrompt)]);
           const decision = String(routingResponse.content).trim().toUpperCase();
@@ -599,6 +596,12 @@ Respond with only 'TOOLS' or 'CONTEXT'.
 
       // Tools mode: Load and use MCP tools
       const mcpTools: DynamicStructuredTool[] = [];
+      const allAvailableTools: MCPTool[] = []; // Store all tools for semantic search
+      const toolConfigMap = new Map<
+        string,
+        { config: MCPServerConfig; sessionId: string | null }
+      >(); // Map tool name to its config and session
+
       try {
         const disabledToolsResponse = useAllServers
           ? await this.workspaceMcpToolService._getAllServersFromApplication()
@@ -607,7 +610,7 @@ Respond with only 'TOOLS' or 'CONTEXT'.
         const serverContext = useAllServers ? 'application' : `workspace ${workspaceId}`;
         this.logger.debug(`Found ${disabledToolsResponse.length} MCP servers for ${serverContext}`);
 
-        // Create LangChain tools from MCP servers
+        // First pass: Collect all available tools for semantic search
         for (const server of disabledToolsResponse) {
           const config: MCPServerConfig = {
             serverUrl: server.url,
@@ -631,35 +634,67 @@ Respond with only 'TOOLS' or 'CONTEXT'.
                 continue;
               }
 
-              const zodSchema = this.jsonSchemaToZod(mcpTool.inputSchema);
-
-              const tool = new DynamicStructuredTool({
+              // Store tool info for semantic search
+              allAvailableTools.push({
                 name: mcpTool.name,
                 description: mcpTool.description || 'No description provided',
-                schema: zodSchema,
-                func: async (args: Record<string, unknown>) => {
-                  try {
-                    const result = await this.mcpClientUtils.callMCPTool(
-                      config,
-                      mcpTool.name,
-                      args,
-                      sessionId || null,
-                    );
-                    return result;
-                  } catch (error) {
-                    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-                    return `Error calling tool ${mcpTool.name}: ${errorMessage}`;
-                  }
-                },
+                inputSchema: mcpTool.inputSchema as MCPTool['inputSchema'],
               });
-              mcpTools.push(tool);
+
+              // Store config and session for later use
+              toolConfigMap.set(mcpTool.name, { config, sessionId });
             }
           } catch (error) {
             this.logger.warn(`Failed to fetch tools from server ${server.url}, skipping:`, error);
           }
         }
 
-        this.logger.debug(`Created ${mcpTools.length} MCP tools`);
+        this.logger.debug(`Collected ${allAvailableTools.length} available tools`);
+
+        // Use semantic search to find relevant tools for the query
+        if (allAvailableTools.length > 0) {
+          // Create embeddings for all available tools
+          await createToolEmbeddings(allAvailableTools);
+
+          // Search for relevant tools (top 5 most relevant, minimum score 0.3)
+          const relevantTools = await searchTools(query);
+
+          this.logger.log(
+            `Semantic search selected ${relevantTools.length} relevant tools out of ${allAvailableTools.length}`,
+          );
+
+          // Create LangChain DynamicStructuredTool instances only for relevant tools
+          for (const relevantTool of relevantTools) {
+            const toolConfig = toolConfigMap.get(relevantTool.name);
+            if (!toolConfig) continue;
+
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-explicit-any
+            const zodSchema = this.jsonSchemaToZod(relevantTool.inputSchema as any);
+
+            const tool = new DynamicStructuredTool({
+              name: relevantTool.name,
+              description: relevantTool.description,
+              schema: zodSchema,
+              func: async (args: Record<string, unknown>) => {
+                try {
+                  const result = await this.mcpClientUtils.callMCPTool(
+                    toolConfig.config,
+                    relevantTool.name,
+                    args,
+                    toolConfig.sessionId,
+                  );
+                  return result;
+                } catch (error) {
+                  const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+                  return `Error calling tool ${relevantTool.name}: ${errorMessage}`;
+                }
+              },
+            });
+            mcpTools.push(tool);
+          }
+        }
+
+        this.logger.debug(`Created ${mcpTools.length} MCP tools for LLM`);
       } catch (error) {
         const context = useAllServers ? 'application' : `workspace ${workspaceId}`;
         this.logger.warn(

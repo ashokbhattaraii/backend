@@ -94,11 +94,9 @@ export class MCPClientUtils {
     success: boolean;
   }> {
     const { serverUrl, headers } = config;
-    const mcpEndpoint = `${serverUrl}`;
-
     try {
       // Initialize session
-      const initResponse = await fetch(mcpEndpoint, {
+      const initResponse = await fetch(serverUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -134,7 +132,7 @@ export class MCPClientUtils {
         initResponse.headers.get('mcp-session-id') || initData.result?.sessionId || null;
 
       // Now fetch tools list
-      const toolsResponse = await fetch(mcpEndpoint, {
+      const toolsResponse = await fetch(serverUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

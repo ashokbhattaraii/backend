@@ -14,6 +14,7 @@ out
 .env.development.local
 .env.test.local
 .env.production.local
+.env.prod
 
 # Logs
 logs
@@ -118,3 +119,4 @@ __tests__
 docs
 supabase
 playgrounds
+private_key.pem
