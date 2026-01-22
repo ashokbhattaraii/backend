@@ -1,8 +1,9 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { Workspace } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
-import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interfce';
+import { DisabledToolsResponse, ToggleResponse } from './workspace-mcptool.interface';
 import { decryptPayload } from '@utils/decrypt';
+import { ToggleWorkspaceMcpTool } from './workspace-mcptool.interface';
 
 @Injectable()
 export class WorkspaceMcpToolService {
@@ -57,7 +58,7 @@ export class WorkspaceMcpToolService {
   async toggleToolForWorkspace(
     workspaceId: string,
     toolId: string,
-    dto: { enabled: boolean },
+    dto: ToggleWorkspaceMcpTool,
   ): Promise<ToggleResponse> {
     await this.getWorkspaceOrThrow(workspaceId);
     const disabledRecord = await this.prisma.workspaceMcpTool.findUnique({
@@ -89,44 +90,68 @@ export class WorkspaceMcpToolService {
   }
 
   async _getDisabledToolsForWorkspace(workspaceId: string): Promise<DisabledToolsResponse[]> {
-    const workspace = await this.getWorkspaceOrThrow(workspaceId);
-    const servers = await this.prisma.mcpServer.findMany({
-      where: {
-        sectorName: workspace.sector ?? '',
-        isActive: true,
-      },
-      include: {
-        mcpTools: {
-          include: {
-            workspaceTools: {
-              where: { workspaceId },
+    try {
+      await this.getWorkspaceOrThrow(workspaceId);
+
+      // Get only selected servers (WorkspaceMcpServer) that are active
+      const selectedServers = await this.prisma.workspaceMcpServer.findMany({
+        where: {
+          workspaceId,
+          isActive: true,
+        },
+        include: {
+          mcpServer: {
+            include: {
+              mcpTools: {
+                include: {
+                  workspaceTools: {
+                    where: { workspaceId },
+                  },
+                },
+              },
             },
           },
         },
-      },
-    });
+      });
 
-    return servers.map((server) => {
-      const disabledToolNames = server.mcpTools
-        .filter((tool) => {
-          const isGloballyDisabled = !tool.isActive;
-          const isWorkspaceDisabled = tool.workspaceTools.some((wt) => !wt.enabled);
-          return isGloballyDisabled || isWorkspaceDisabled;
-        })
-        .map((tool) => tool.name);
+      return selectedServers.map((selectedServer) => {
+        const server = selectedServer.mcpServer;
+        const disabledToolNames = server.mcpTools
+          .filter((tool) => {
+            const isGloballyDisabled = !tool.isActive;
+            const isWorkspaceDisabled = tool.workspaceTools.some((wt) => !wt.enabled);
+            return isGloballyDisabled || isWorkspaceDisabled;
+          })
+          .map((tool) => tool.name);
 
-      // Decrypt authentication
-      const headers = this.decryptAuthentication(
-        server.authentication as Record<string, string> | null,
+        // Determine headers/credentials based on server type
+        let headers: Record<string, string> | null = null;
+        if (server.type === 'EXTERNAL') {
+          // Use workspace-specific credentials
+          headers = this.decryptAuthentication(
+            selectedServer.authentication as Record<string, string> | null,
+          );
+        } else {
+          // Use platform-managed authentication
+          headers = this.decryptAuthentication(
+            server.authentication as Record<string, string> | null,
+          );
+        }
+
+        return {
+          name: server.name,
+          url: server.url,
+          headers,
+          disabledTools: disabledToolNames,
+        };
+      });
+    } catch (error) {
+      this.logger.error('Error in _getDisabledToolsForWorkspace:', error);
+      throw new HttpException(
+        'Error in _getDisabledToolsForWorkspace: ' + error,
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
-
-      return {
-        name: server.name,
-        url: server.url,
-        headers,
-        disabledTools: disabledToolNames,
-      };
-    });
+    }
   }
 
   async _getAllServersFromApplication(): Promise<DisabledToolsResponse[]> {

@@ -1,5 +1,6 @@
 import { IsString, IsOptional, IsObject, IsUrl, IsBoolean } from 'class-validator';
 import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { McpServerType } from '@prisma-client';
 
 export class CreateMcpServerDto {
   @ApiProperty({ example: 'Banking MCP' })
@@ -23,6 +24,11 @@ export class CreateMcpServerDto {
   @IsOptional()
   @IsObject()
   authentication?: Record<string, string>;
+
+  @ApiProperty({ example: 'External', description: 'Type of MCP Server' })
+  @IsString()
+  @IsOptional()
+  type: McpServerType;
 
   @ApiProperty({ example: true, required: false, description: 'Server active status' })
   @IsOptional()

@@ -1,5 +1,5 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { McpTool, Prisma } from '@prisma-client';
+import { McpServerType, McpTool, Prisma } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { decryptPayload } from '../../utils/decrypt';
 import { MCPClientUtils } from '@modules/mcp-tool/mcp-client.utils';
@@ -115,6 +115,7 @@ export class McpServerService {
   async createMcpServer(
     name: string,
     url: string,
+    type: McpServerType,
     authentication: Record<string, string>,
     sectorName: string,
   ): Promise<McpServerWithToolsResponse> {
@@ -140,6 +141,7 @@ export class McpServerService {
       data: {
         name,
         url,
+        type,
         sectorName,
         authentication,
       },
