@@ -22,6 +22,8 @@ services:
     image: rumsan/ai-admin-backend:latest
     ports:
       - "5588:5588"
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
     volumes:
       - uploads_data:/app/uploads:Z
       - models_cache:/app/models:Z
