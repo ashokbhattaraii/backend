@@ -115,7 +115,6 @@ export class McpServerService {
   }
 
   async createMcpServer(payload: McpServerPayload): Promise<McpServerWithToolsResponse> {
-    console.log('Creating MCP server with payload:', payload);
     const { url, authentication, sectorName, name } = payload;
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { url },

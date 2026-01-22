@@ -26,7 +26,6 @@ export class McpServerController {
   @Post()
   @ApiCreateMcpServer()
   createMcpServer(@Body() dto: CreateMcpServerDto) {
-    console.log('Received DTO for creating MCP server:', dto);
     return this.mcpServerService.createMcpServer({
       ...dto,
       authentication: dto.authentication ?? {},
