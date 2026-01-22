@@ -47,9 +47,9 @@ export const MCP_SERVER_WITH_TOOLS_SELECT = {
 } satisfies Prisma.McpServerSelect;
 
 export interface McpServerPayload {
-  name: string;
-  url: string;
+  name: McpServer['name'];
+  url: McpServer['url'];
   type: McpServerType;
   authentication: Record<string, string>;
-  sectorName: string;
+  sectorName: McpServer['sectorName'];
 }
