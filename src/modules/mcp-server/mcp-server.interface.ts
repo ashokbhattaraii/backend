@@ -1,4 +1,4 @@
-import { McpServer, McpTool, Prisma } from '@prisma-client';
+import { McpServer, McpServerType, McpTool, Prisma } from '@prisma-client';
 
 export type McpServerResponse = Omit<McpServer, 'authentication'>;
 
@@ -45,3 +45,11 @@ export const MCP_SERVER_WITH_TOOLS_SELECT = {
     },
   },
 } satisfies Prisma.McpServerSelect;
+
+export interface McpServerPayload {
+  name: string;
+  url: string;
+  type: McpServerType;
+  authentication: Record<string, string>;
+  sectorName: string;
+}

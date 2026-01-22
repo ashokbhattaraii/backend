@@ -25,7 +25,7 @@ export class CreateMcpServerDto {
   @IsObject()
   authentication?: Record<string, string>;
 
-  @ApiProperty({ example: 'External', description: 'Type of MCP Server' })
+  @ApiProperty({ example: 'EXTERNAL', description: 'Type of MCP Server' })
   @IsString()
   @IsOptional()
   type: McpServerType;
