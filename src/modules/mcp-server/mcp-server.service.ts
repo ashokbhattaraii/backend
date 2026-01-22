@@ -1,17 +1,19 @@
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { McpServerType, McpTool, Prisma } from '@prisma-client';
+import { McpTool, Prisma } from '@prisma-client';
 import { PrismaService } from '@prisma/prisma.service';
 import { decryptPayload } from '../../utils/decrypt';
 import { MCPClientUtils } from '@modules/mcp-tool/mcp-client.utils';
 import {
   MCP_SERVER_PUBLIC_SELECT,
   MCP_SERVER_WITH_TOOLS_SELECT,
+  McpServerPayload,
   McpServerResponse,
   McpServerValidationResult,
   McpServerWithToolsResponse,
   McpToolWithWorkspaceState,
   SyncToolsResponse,
 } from './mcp-server.interface';
+import { UUID } from 'crypto';
 
 @Injectable()
 export class McpServerService {
@@ -112,13 +114,8 @@ export class McpServerService {
     }
   }
 
-  async createMcpServer(
-    name: string,
-    url: string,
-    type: McpServerType,
-    authentication: Record<string, string>,
-    sectorName: string,
-  ): Promise<McpServerWithToolsResponse> {
+  async createMcpServer(payload: McpServerPayload): Promise<McpServerWithToolsResponse> {
+    const { url, authentication, sectorName, name } = payload;
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { url },
     });
@@ -135,18 +132,12 @@ export class McpServerService {
         HttpStatus.BAD_REQUEST,
       );
     }
-
     // Server is valid, create it in the database
     const createdServer = await this.prisma.mcpServer.create({
       data: {
-        name,
-        url,
-        type,
-        sectorName,
-        authentication,
+        ...payload,
       },
     });
-
     // Sync tools from the validated server
     // This should always succeed since we validated above
     try {
@@ -183,7 +174,7 @@ export class McpServerService {
    * Sync tools from MCP server to database (by server ID)
    * Fetches server details, decrypts authentication, and syncs tools
    */
-  async syncServerTools(serverId: string): Promise<SyncToolsResponse> {
+  async syncServerTools(serverId: UUID): Promise<SyncToolsResponse> {
     const server = await this.prisma.mcpServer.findUnique({
       where: { id: serverId },
     });
@@ -292,7 +283,7 @@ export class McpServerService {
     });
   }
 
-  async getMcpServerById(id: string): Promise<McpServerResponse> {
+  async getMcpServerById(id: UUID): Promise<McpServerResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { id },
       select: MCP_SERVER_WITH_TOOLS_SELECT,
@@ -313,9 +304,7 @@ export class McpServerService {
     });
   }
 
-  async getMcpServerByWorkspaceId(
-    workspaceId: string,
-  ): Promise<McpToolWithWorkspaceState[] | null> {
+  async getMcpServerByWorkspaceId(workspaceId: UUID): Promise<McpToolWithWorkspaceState[] | null> {
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: workspaceId },
     });
@@ -355,7 +344,7 @@ export class McpServerService {
   }
 
   async updateMcpServer(
-    id: string,
+    id: UUID,
     data: Prisma.McpServerUpdateInput,
   ): Promise<McpServerResponse | McpServerWithToolsResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
@@ -417,7 +406,7 @@ export class McpServerService {
     });
   }
 
-  async deleteMcpServer(id: string): Promise<McpServerResponse> {
+  async deleteMcpServer(id: UUID): Promise<McpServerResponse> {
     const mcpServer = await this.prisma.mcpServer.findUnique({
       where: { id },
     });
@@ -438,8 +427,8 @@ export class McpServerService {
    * @returns Updated tool
    */
   async updateMcpTool(
-    serverId: string,
-    toolId: string,
+    serverId: UUID,
+    toolId: UUID,
     data: Prisma.McpToolUpdateInput,
   ): Promise<McpTool> {
     // Verify server exists

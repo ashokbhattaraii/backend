@@ -5,6 +5,7 @@ import * as WorkspaceDocs from '../workspace/workspace.docs';
 import { ApiGetToolsByWorkspaceId } from './workspace-mcptool-docs';
 import { McpServerService } from '@modules/mcp-server/mcp-server.service';
 import { ToggleWorkspaceMcpToolDto } from './dto';
+import { UUID } from 'crypto';
 
 @ApiTags('Workspace MCP Tools')
 @Controller('workspaces/:workspaceId/tools')
@@ -16,7 +17,7 @@ export class WorkspaceMcpToolsController {
 
   @Get('')
   @ApiGetToolsByWorkspaceId()
-  getMcpServersWithToolsByWorkspaceId(@Param('workspaceId') workspaceId: string) {
+  getMcpServersWithToolsByWorkspaceId(@Param('workspaceId') workspaceId: UUID) {
     return this.mcpServerService.getMcpServerByWorkspaceId(workspaceId);
   }
 
