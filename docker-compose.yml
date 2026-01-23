@@ -25,8 +25,8 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
     volumes:
-      - uploads_data:/app/uploads:Z
-      - models_cache:/app/models:Z
+      - uploads_data:/app/uploads
+      - models_cache:/app/models
     user: "1001:1001"
     environment:
       - NODE_ENV=development
