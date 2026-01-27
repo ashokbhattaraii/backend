@@ -42,6 +42,7 @@ export class DocumentController {
   ) {
     // Get workspace ID first
     const workspaceId = req.workspace?.id;
+    console.log('woekspaceid:', workspaceId);
     if (!workspaceId) {
       throw new HttpException('Workspace not found in request.', HttpStatus.BAD_REQUEST);
     }
