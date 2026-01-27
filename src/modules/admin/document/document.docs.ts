@@ -9,13 +9,22 @@ import {
   ApiResponse,
 } from '@nestjs/swagger';
 import { UploadResponseDto } from './document.interface';
-import { UploadFileDto } from './dto';
 
 export const ApiUploadFile = () =>
   applyDecorators(
     ApiOperation({ summary: 'Upload a PDF document (max 10MB)' }),
     ApiConsumes('multipart/form-data'),
-    ApiBody({ type: UploadFileDto }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          file: {
+            type: 'string',
+            format: 'binary',
+          },
+        },
+      },
+    }),
     ApiHeader({
       name: 'x-industry',
       description: 'Add Industry for categorizing the document',

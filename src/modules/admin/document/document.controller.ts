@@ -32,16 +32,10 @@ export class AdminDocumentController {
     @Req()
     req: {
       file: () => Promise<FastifyMultipartFile>;
-      industry: string;
     },
   ) {
     // Fastify file upload
-
     const mpFile = await req.file();
-
-    console.log('req industry', req?.industry);
-    console.log('mpfile industry:', mpFile.fields.industry);
-    console.log('mpfile:', mpFile);
     if (!mpFile) {
       throw new HttpException('File is required.', HttpStatus.BAD_REQUEST);
     }
@@ -61,12 +55,10 @@ export class AdminDocumentController {
     const slugifiedName = `${safeName}-${Date.now()}${ext}`;
 
     // Determine industry: prefer provided industry field, then header x-industry, then query param, then 'misc'
-    console.log(mpFile.fields.industry, typeof mpFile.fields.industry, 'type');
     const fieldIndustry =
       mpFile.fields && typeof mpFile.fields.industry === 'string'
         ? mpFile.fields.industry
         : undefined;
-    console.log('fieldIndudtry:', fieldIndustry);
     const headerIndustry = (() => {
       const h = (req as unknown as { headers?: Record<string, string | string[] | undefined> })
         .headers?.['x-industry'];
