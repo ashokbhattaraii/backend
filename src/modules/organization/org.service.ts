@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  HttpStatus,
+  HttpException,
+} from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
 import { removeOrgUploadDir } from '@common/utils/upload-path.util';
 import { UserRole } from '@prisma-client';
@@ -613,5 +619,54 @@ export class OrgService {
         pendingInvitations: pendingInvitationItems,
       };
     }
+  }
+
+  async getOrganizationsBySector(sectorName: string): Promise<Organization[]> {
+    const organizations = await this.prisma.organization.findMany({
+      where: {
+        sector: sectorName,
+        allowedDomains: {
+          equals: [],
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        sector: true,
+        url: true,
+        ownerId: true,
+        isVerified: true,
+        updatedAt: true,
+        createdAt: true,
+        workspaces: true,
+        allowedDomains: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!organizations.length) {
+      throw new HttpException(
+        'No organizations found for the specified sector',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    return organizations;
+  }
+
+  async claimOrganization(id: string, owner: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id },
+    });
+    if (!org) {
+      throw new HttpException('Organization not found', HttpStatus.NOT_FOUND);
+    }
+    if (org.allowedDomains.length > 0) {
+      throw new HttpException('Organization already claimed', HttpStatus.BAD_REQUEST);
+    }
+    return this.prisma.organization.update({
+      where: { id },
+      data: { allowedDomains: [owner] },
+    });
   }
 }

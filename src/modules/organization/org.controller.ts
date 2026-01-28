@@ -9,12 +9,14 @@ import {
   requestMultipartFile,
   validateMultipartFile,
 } from '@common/utils/multipart-upload.util';
-import { CreateOrganizationDto, UpdateOrganizationDto } from './dto';
+import { ClaimOrganizationDto, CreateOrganizationDto, UpdateOrganizationDto } from './dto';
 import { OrgService } from './org.service';
 import {
+  ApiClaimOrganization,
   ApiCreateOrganization,
   ApiDeleteOrganization,
   ApiGetOrganization,
+  ApiGetOrganizationsBySector,
   ApiGetRedirectionLogic,
   ApiListOrganizations,
   ApiListWorkspaces,
@@ -143,5 +145,17 @@ export class OrgController {
   @ApiGetRedirectionLogic()
   async getUserRedirectionLogic(@Req() req: { user: { id: string; email: string } }) {
     return this.orgService.getUserRedirectionLogic(req.user.id, req.user.email);
+  }
+
+  @Get('sector/:sectorName')
+  @ApiGetOrganizationsBySector()
+  async getOrganizationsBySector(@Param('sectorName') sectorName: string) {
+    return this.orgService.getOrganizationsBySector(sectorName);
+  }
+
+  @Patch(':orgId/claim')
+  @ApiClaimOrganization()
+  async claimOrganization(@Param('orgId') orgId: string, @Body() dto: ClaimOrganizationDto) {
+    return this.orgService.claimOrganization(orgId, dto.allowedDomains);
   }
 }

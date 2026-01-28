@@ -158,3 +158,11 @@ export class UserRedirectionResponseDto {
     url?: string;
   }>;
 }
+export class ClaimOrganizationDto {
+  @ApiProperty({
+    example: 'acme.com',
+    description: 'Email domain to claim the organization',
+  })
+  @IsString()
+  allowedDomains!: string;
+}
