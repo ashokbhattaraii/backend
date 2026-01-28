@@ -597,4 +597,21 @@ export class WorkspaceService {
 
     return updatedSettings;
   }
+
+  async updateBotName(tenantId: string, botName: string) {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { slug: tenantId },
+    });
+
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found');
+    }
+
+    const updated = await this.prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { botName },
+    });
+
+    return updated;
+  }
 }

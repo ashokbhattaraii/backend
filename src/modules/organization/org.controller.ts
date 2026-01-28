@@ -21,6 +21,7 @@ import {
   ApiListOrganizations,
   ApiListWorkspaces,
   ApiRemoveOrgLogo,
+  ApiUnclaimOrganization,
   ApiUpdateOrganization,
   ApiUploadOrgLogo,
 } from './org.docs';
@@ -157,5 +158,10 @@ export class OrgController {
   @ApiClaimOrganization()
   async claimOrganization(@Param('orgId') orgId: string, @Body() dto: ClaimOrganizationDto) {
     return this.orgService.claimOrganization(orgId, dto.allowedDomains);
+  }
+  @Patch(':orgId/unclaim')
+  @ApiUnclaimOrganization()
+  async unClaimOrganization(@Param('orgId') orgId: string) {
+    return this.orgService.unClaimOrganization(orgId);
   }
 }

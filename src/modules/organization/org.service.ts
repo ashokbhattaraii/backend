@@ -669,4 +669,20 @@ export class OrgService {
       data: { allowedDomains: [owner] },
     });
   }
+
+  async unClaimOrganization(id: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id },
+    });
+    if (!org) {
+      throw new HttpException('Organization not found', HttpStatus.NOT_FOUND);
+    }
+    if (!org.allowedDomains.length) {
+      throw new HttpException('Organization is not claimed', HttpStatus.BAD_REQUEST);
+    }
+    return this.prisma.organization.update({
+      where: { id },
+      data: { allowedDomains: [] },
+    });
+  }
 }

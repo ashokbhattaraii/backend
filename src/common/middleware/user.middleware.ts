@@ -9,7 +9,6 @@ interface CustomUserRequest extends FastifyRequest {
   user?: EnhancedUser;
   workspace?: {
     id: string;
-    'x-tenant-id'?: string;
   };
 }
 @Injectable()
@@ -54,14 +53,12 @@ export class UserMiddleware implements NestMiddleware {
       if (!apiKeyRow) {
         throw new UnauthorizedException('Invalid or expired API key');
       }
-      console.log(apiKey, '----->');
       const users = await this.prisma.$queryRaw<
         { id: string; email: string }[]
       >`SELECT id, email FROM auth.users WHERE id = ${apiKeyRow.workspace.ownerId} LIMIT 1`;
       const user = users[0];
       // ✅ Workspace resolved
       req.workspace = { id: apiKeyRow.workspaceId };
-      req.headers['x-tenant-id'] = apiKeyRow.workspace.slug;
       const organizationRoles = await this.prisma.userOrganizationRole.findMany({
         where: {
           userId: apiKeyRow.workspace.ownerId,

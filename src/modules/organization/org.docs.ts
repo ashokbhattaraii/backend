@@ -169,3 +169,25 @@ export const ApiClaimOrganization = () =>
       description: 'Organization not found.',
     }),
   );
+
+export const ApiUnclaimOrganization = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Unclaim an organization',
+      description: 'Allows the current owner to unclaim ownership of the organization.',
+    }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      required: true,
+      example: 'your-api-key-here',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Organization unclaimed successfully.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Organization not found.',
+    }),
+  );

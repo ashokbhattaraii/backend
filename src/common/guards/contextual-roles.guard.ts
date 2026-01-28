@@ -36,7 +36,6 @@ export class ContextualRolesGuard implements CanActivate {
     }
 
     const { roles: requiredRoles, orgId, workspaceId } = roleRequirement;
-    console.log('user:', user);
     // If orgId or workspaceId is specified in requirement, use that
     // Otherwise, try to extract from request params
     const contextOrgId =
