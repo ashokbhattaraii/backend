@@ -114,11 +114,6 @@ export class UserMiddleware implements NestMiddleware {
           workspace: wsRole.workspace,
         })),
       } as EnhancedUser;
-      // Optional: mark context
-      // req.user = {
-      //   id: apiKeyRow.workspace.ownerId,
-      //   isDemo: true,
-      // } as any;
 
       return next();
     }
