@@ -95,6 +95,10 @@ export class DocumentService {
   async createDocument(workspaceId: string, fileName: string, url: string, driveFileId?: string) {
     // Check if this is a personal workspace and enforce document limit
     await this.validateDocumentLimit(workspaceId);
+    const workspace = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
+    if (!workspace) {
+      throw new HttpException('Workspace not found', HttpStatus.NOT_FOUND);
+    }
 
     return this.prisma.document.create({
       data: {
@@ -102,6 +106,7 @@ export class DocumentService {
         fileName,
         url,
         driveFileId,
+        industry: workspace?.sector,
         status: DocumentStatus.PENDING,
       },
     });

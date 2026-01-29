@@ -2,7 +2,6 @@ import { applyDecorators } from '@nestjs/common';
 import {
   ApiBody,
   ApiConsumes,
-  ApiHeader,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -21,21 +20,23 @@ export const ApiUploadFile = () =>
           file: {
             type: 'string',
             format: 'binary',
+            description: 'PDF file to upload (max 10MB)',
+          },
+          industry: {
+            type: 'string',
+            description: 'Industry/sector name for categorizing the document',
+            example: 'banking',
+            maxLength: 100,
           },
         },
+        required: ['file', 'industry'],
       },
-    }),
-    ApiHeader({
-      name: 'x-industry',
-      description: 'Add Industry for categorizing the document',
-      required: true,
-      example: 'Banking',
     }),
     ApiCreatedResponse({
       description: 'File uploaded successfully.',
       type: UploadResponseDto,
     }),
-    ApiResponse({ status: 400, description: 'Invalid file type or size.' }),
+    ApiResponse({ status: 400, description: 'Invalid file type, size, or validation error.' }),
   );
 
 export const ApiUploadDrive = () =>
