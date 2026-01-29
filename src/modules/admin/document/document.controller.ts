@@ -3,8 +3,8 @@ import { Param, Post, HttpException, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiExtraModels } from '@nestjs/swagger';
 import { join, extname } from 'path';
 import slugify from 'slugify';
-import { createWriteStream, mkdirSync } from 'fs';
-import { unlink } from 'fs/promises';
+import { mkdirSync } from 'fs';
+import { unlink, writeFile } from 'fs/promises';
 import { RolesGuard } from '@common/guards/role.guard';
 import { AdminDocumentService } from './document.service';
 import {
@@ -19,9 +19,12 @@ import {
   ApiUploadDrive,
   ApiUploadFile,
 } from './document.docs';
+import { UploadDocumentDto } from './document.interface';
+import { validate } from 'class-validator';
+import { plainToInstance } from 'class-transformer';
 
 @ApiTags('Admin Document')
-@ApiExtraModels(DocumentDto, UploadResponseDto)
+@ApiExtraModels(DocumentDto, UploadResponseDto, UploadDocumentDto)
 @Controller('admin/docs')
 @UseGuards(RolesGuard)
 export class AdminDocumentController {
@@ -32,19 +35,80 @@ export class AdminDocumentController {
     @Req()
     req: {
       file: () => Promise<FastifyMultipartFile>;
+      parts: () => AsyncIterableIterator<FastifyMultipartFile>;
     },
   ) {
-    // Fastify file upload
-    const mpFile = await req.file();
+    let mpFile: FastifyMultipartFile | undefined;
+    let fieldIndustry: string | undefined;
+    let fileBuffer: Buffer | undefined;
+
+    // Iterate through all multipart parts (both files and fields)
+    for await (const part of req.parts()) {
+      if ('file' in part && part.file) {
+        // Check truncation before buffering
+        const filePart = part as FastifyMultipartFile;
+        if (filePart.file.truncated) {
+          throw new HttpException('File too large. Max 10MB.', HttpStatus.BAD_REQUEST);
+        }
+        // Buffer the file so we can use it later
+        try {
+          fileBuffer = await (part as unknown as { toBuffer: () => Promise<Buffer> }).toBuffer();
+          // Store the file metadata
+          mpFile = filePart;
+        } catch (error) {
+          throw new HttpException(
+            `Failed to read file: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            HttpStatus.INTERNAL_SERVER_ERROR,
+          );
+        }
+      } else if (part.fieldname === 'industry') {
+        try {
+          const partValue = (part as unknown as { value?: string | Buffer }).value;
+          if (typeof partValue === 'string') {
+            fieldIndustry = partValue;
+          } else if (Buffer.isBuffer(partValue)) {
+            fieldIndustry = partValue.toString('utf-8');
+          } else if (partValue === undefined && 'toBuffer' in part) {
+            const buffer = await (
+              part as unknown as { toBuffer: () => Promise<Buffer> }
+            ).toBuffer();
+            fieldIndustry = buffer.toString('utf-8');
+          }
+        } catch (error) {
+          // Log error but continue - we'll validate later
+          console.warn('Error reading industry field:', error);
+        }
+      }
+    }
+
+    // Validate file
     if (!mpFile) {
       throw new HttpException('File is required.', HttpStatus.BAD_REQUEST);
     }
     if (mpFile.mimetype !== 'application/pdf') {
       throw new HttpException('Only PDF files are allowed!', HttpStatus.BAD_REQUEST);
     }
-    if (mpFile.file.truncated) {
-      throw new HttpException('File too large. Max 10MB.', HttpStatus.BAD_REQUEST);
+
+    // Validate industry field
+    if (!fieldIndustry) {
+      throw new HttpException('Industry is required.', HttpStatus.BAD_REQUEST);
     }
+
+    // Validate industry using DTO
+    const dto = plainToInstance(UploadDocumentDto, { industry: fieldIndustry });
+    const errors = await validate(dto);
+    if (errors.length > 0) {
+      const errorMessages = errors.map((e) => Object.values(e.constraints || {}).join(', '));
+      throw new HttpException(
+        `Validation failed: ${errorMessages.join('; ')}`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    // Get validated industry from DTO
+    const rawindustry = dto.industry;
+    const industry = slugify(rawindustry, { lower: true, strict: true });
+
     // Sanitize and slugify filename
     const originalName = mpFile.filename || mpFile.fieldname || 'file';
     const name = originalName.replace(/\.[^/.]+$/, '');
@@ -53,25 +117,6 @@ export class AdminDocumentController {
       lower: true,
     });
     const slugifiedName = `${safeName}-${Date.now()}${ext}`;
-
-    // Determine industry: prefer provided industry field, then header x-industry, then query param, then 'misc'
-    const fieldIndustry =
-      mpFile.fields && typeof mpFile.fields.industry === 'string'
-        ? mpFile.fields.industry
-        : undefined;
-    const headerIndustry = (() => {
-      const h = (req as unknown as { headers?: Record<string, string | string[] | undefined> })
-        .headers?.['x-industry'];
-      if (Array.isArray(h)) return h[0];
-      return typeof h === 'string' ? h : undefined;
-    })();
-    const queryIndustry = (() => {
-      const q = (req as unknown as { query?: Record<string, unknown> }).query?.industry;
-      return typeof q === 'string' ? q : undefined;
-    })();
-    const providedindustry = fieldIndustry ?? headerIndustry ?? queryIndustry ?? undefined;
-    const rawindustry = providedindustry ?? 'misc';
-    const industry = slugify(rawindustry, { lower: true, strict: true });
 
     // Ensure uploads/<industry> directory exists
     const destDir = join(process.cwd(), 'uploads', industry);
@@ -86,12 +131,19 @@ export class AdminDocumentController {
 
     const filePath = `uploads/${industry}/${slugifiedName}`;
     const absPath = join(process.cwd(), filePath);
-    await new Promise((resolve, reject) => {
-      const ws = createWriteStream(absPath);
-      mpFile.file.pipe(ws);
-      mpFile.file.on('end', resolve);
-      mpFile.file.on('error', reject);
-    });
+
+    // Write the buffered file to disk
+    if (!fileBuffer) {
+      throw new HttpException('File buffer is missing.', HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+    try {
+      await writeFile(absPath, fileBuffer);
+    } catch (error) {
+      throw new HttpException(
+        `Failed to write file to disk: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
     // Store document record
     const doc = await this.documentService.createDocument(originalName, filePath, industry);
     return {

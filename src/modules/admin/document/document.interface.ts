@@ -1,4 +1,6 @@
 import { FastifyRequest } from 'fastify/types/request';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsString, IsNotEmpty, MaxLength } from 'class-validator';
 
 export class DocumentDto {
   id: string;
@@ -29,9 +31,24 @@ export interface FastifyMultipartFile {
   _bufIndex?: number;
   value?: unknown;
 }
-
 export interface GDriveRequest extends FastifyRequest {
   fileName: string;
   driveFileId: string;
   industry?: string;
+}
+
+/**
+ * DTO for file upload via multipart/form-data
+ * Both file and industry are required
+ */
+export class UploadDocumentDto {
+  @ApiProperty({
+    description: 'Industry/sector name for categorizing the document',
+    example: 'banking',
+    required: true,
+  })
+  @IsNotEmpty({ message: 'Industry is required' })
+  @IsString()
+  @MaxLength(100, { message: 'Industry name must not exceed 100 characters' })
+  industry: string;
 }
