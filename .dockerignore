@@ -120,3 +120,8 @@ docs
 supabase
 playgrounds
 private_key.pem
+
+# backup files
+**/backups/
+backups/
+
