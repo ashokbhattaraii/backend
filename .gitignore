@@ -65,3 +65,7 @@ uploads/*
 docker-compose.devmode.yaml
 models/
 private_key.pem
+
+# Backup Files
+**/backups/
+backups/
