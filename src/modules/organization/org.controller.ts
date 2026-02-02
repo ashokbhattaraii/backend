@@ -9,7 +9,12 @@ import {
   requestMultipartFile,
   validateMultipartFile,
 } from '@common/utils/multipart-upload.util';
-import { ClaimOrganizationDto, CreateOrganizationDto, UpdateOrganizationDto } from './dto';
+import {
+  ClaimOrganizationDto,
+  CreateOrganizationDto,
+  GetOrganizationsByApiKeysDto,
+  UpdateOrganizationDto,
+} from './dto';
 import { OrgService } from './org.service';
 import {
   ApiClaimOrganization,
@@ -17,6 +22,7 @@ import {
   ApiDeleteOrganization,
   ApiGetOrganization,
   ApiGetOrganizationsBySector,
+  ApiGetOrganizationsByApiKeys,
   ApiGetRedirectionLogic,
   ApiListOrganizations,
   ApiListWorkspaces,
@@ -152,6 +158,12 @@ export class OrgController {
   @ApiGetOrganizationsBySector()
   async getOrganizationsBySector(@Param('sectorName') sectorName: string) {
     return this.orgService.getOrganizationsBySector(sectorName);
+  }
+
+  @Post('by-api-keys')
+  @ApiGetOrganizationsByApiKeys()
+  async getOrganizationsByApiKeys(@Body() dto: GetOrganizationsByApiKeysDto) {
+    return this.orgService.getOrganizationsByApiKeys(dto.apiKeys);
   }
 
   @Patch(':orgId/claim')

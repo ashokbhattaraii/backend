@@ -654,6 +654,58 @@ export class OrgService {
     return organizations;
   }
 
+  async getOrganizationsByApiKeys(apiKeys: string[]): Promise<Organization[]> {
+    if (!apiKeys || apiKeys.length === 0) {
+      throw new HttpException('API keys array is required', HttpStatus.BAD_REQUEST);
+    }
+
+    // Find all API keys and get their workspaces
+    const apiKeyRecords = await this.prisma.workspaceApiKey.findMany({
+      where: {
+        keyHash: { in: apiKeys },
+        isActive: true,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      select: {
+        workspace: {
+          select: {
+            orgId: true,
+          },
+        },
+      },
+    });
+
+    if (!apiKeyRecords.length) {
+      throw new HttpException('No valid API keys found', HttpStatus.NOT_FOUND);
+    }
+
+    // Extract unique organization IDs
+    const orgIds = [...new Set(apiKeyRecords.map((record) => record.workspace.orgId))];
+
+    // Get all organizations using the same select as getOrganizationsBySector
+    const organizations = await this.prisma.organization.findMany({
+      where: {
+        id: { in: orgIds },
+      },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        sector: true,
+        url: true,
+        ownerId: true,
+        isVerified: true,
+        updatedAt: true,
+        createdAt: true,
+        workspaces: true,
+        allowedDomains: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return organizations;
+  }
+
   async claimOrganization(id: string, owner: string) {
     const org = await this.prisma.organization.findUnique({
       where: { id },

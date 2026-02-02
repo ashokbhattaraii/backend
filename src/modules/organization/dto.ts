@@ -1,4 +1,4 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsArray, IsOptional, IsString } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateOrganizationDto {
@@ -165,4 +165,16 @@ export class ClaimOrganizationDto {
   })
   @IsString()
   allowedDomains!: string;
+}
+
+export class GetOrganizationsByApiKeysDto {
+  @ApiProperty({
+    example: ['rk_abc123...', 'rk_def456...', 'rk_ghi789...'],
+    description: 'Array of workspace API keys',
+    type: [String],
+    isArray: true,
+  })
+  @IsArray({ message: 'apiKeys must be an array' })
+  @IsString({ each: true, message: 'Each API key must be a string' })
+  apiKeys!: string[];
 }
