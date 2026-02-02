@@ -1,15 +1,14 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # ---------------- CONFIG ----------------
-CONTAINER="supabase_db_rumsan-ai-admin"
-DB="postgres"
-DB_USER="postgres"
-
-ORG_ID="$1"   # organization UUID
+ORG_ID="${1:-}"
+CONTAINER="${2:-supabase_container_name}"
+DB="${3:-db_name}"
+DB_USER="${4:-db_user}"
 
 if [ -z "$ORG_ID" ]; then
-  echo "Usage: ./backup_org.sh <organization_id>"
+  echo "Usage: ./backup_org.sh <organization_id> [container] [db] [db_user]"
   exit 1
 fi
 
@@ -44,7 +43,7 @@ echo "✅ Backing up organization ID: $ORG_ID"
 
 # ---------------- FOLDER SETUP ----------------
 DATE=$(date +%Y-%m-%d_%H-%M-%S)
-BACKUP_DIR="backups/org_${ORG_ID}_${DATE}"
+BACKUP_DIR="../backups/org_${ORG_ID}_${DATE}"
 
 mkdir -p "$BACKUP_DIR"
 

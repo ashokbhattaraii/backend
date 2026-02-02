@@ -2,14 +2,15 @@
 set -euo pipefail
 
 # ---------------- CONFIG ----------------
-CONTAINER="supabase_db_rumsan-ai-admin"
-DB="postgres"
-DB_USER="postgres"
-BACKUP_DIR="${1%/}"
+BACKUP_DIR="${1:-}"
+
+CONTAINER="${2:-supabase_container_name}"
+DB="${3:-db_name}"
+DB_USER="${4:-db_user}"
 CONTAINER_STAGING_DIR="/tmp/restore_staging"
 
 if [[ ! -d "$BACKUP_DIR" ]]; then
-  echo "Usage: ./organization-restore.sh <backup_dir>"
+  echo "Usage: ./organization-restore.sh <backup_dir> [container] [db] [db_user]"
   exit 1
 fi
 
