@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiConsumes, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { CreateOrganizationDto, UpdateOrganizationDto, UserRedirectionResponseDto } from './dto';
 
 export const ApiCreateOrganization = () =>
@@ -127,5 +127,67 @@ export const ApiGetRedirectionLogic = () =>
       status: 200,
       description: 'User redirection information with organization and workspace details.',
       type: UserRedirectionResponseDto,
+    }),
+  );
+export const ApiGetOrganizationsBySector = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Get organizations by sector',
+      description: 'Returns a list of organizations that belong to the specified sector.',
+    }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      required: true,
+      example: 'your-api-key-here',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'List of organizations in the specified sector.',
+      type: [CreateOrganizationDto],
+    }),
+  );
+
+export const ApiClaimOrganization = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Claim an organization',
+      description: 'Allows a user to claim ownership of an unclaimed organization.',
+    }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      required: true,
+      example: 'your-api-key-here',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Organization claimed successfully.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Organization not found.',
+    }),
+  );
+
+export const ApiUnclaimOrganization = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Unclaim an organization',
+      description: 'Allows the current owner to unclaim ownership of the organization.',
+    }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      required: true,
+      example: 'your-api-key-here',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'Organization unclaimed successfully.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Organization not found.',
     }),
   );

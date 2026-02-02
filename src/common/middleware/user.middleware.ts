@@ -35,6 +35,85 @@ export class UserMiddleware implements NestMiddleware {
     if (SKIP_PATHS.some((path) => url.startsWith(path))) {
       return next();
     }
+    const apiKey = req.headers['x-api-key'] as string;
+
+    if (apiKey) {
+      const apiKeyRow = await this.prisma.workspaceApiKey.findFirst({
+        where: {
+          keyHash: apiKey,
+          isActive: true,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+        },
+        select: {
+          workspaceId: true,
+          workspace: true,
+        },
+      });
+
+      if (!apiKeyRow) {
+        throw new UnauthorizedException('Invalid or expired API key');
+      }
+      const users = await this.prisma.$queryRaw<
+        { id: string; email: string }[]
+      >`SELECT id, email FROM auth.users WHERE id = ${apiKeyRow.workspace.ownerId} LIMIT 1`;
+      const user = users[0];
+      // ✅ Workspace resolved
+      req.workspace = { id: apiKeyRow.workspaceId };
+      const organizationRoles = await this.prisma.userOrganizationRole.findMany({
+        where: {
+          userId: apiKeyRow.workspace.ownerId,
+          isActive: true,
+        },
+        select: {
+          orgId: true,
+          role: true,
+          organization: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      });
+      // Get user's workspace roles
+      const workspaceRoles = await this.prisma.userWorkspaceRole.findMany({
+        where: {
+          userId: apiKeyRow.workspace.ownerId,
+          isActive: true,
+        },
+        select: {
+          workspaceId: true,
+          orgId: true,
+          role: true,
+          workspace: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
+        },
+      });
+
+      req.user = {
+        id: apiKeyRow.workspace.ownerId,
+        email: user.email,
+        organizationRoles: organizationRoles.map((orgRole) => ({
+          orgId: orgRole.orgId,
+          role: orgRole.role,
+          organization: orgRole.organization,
+        })),
+        workspaceRoles: workspaceRoles.map((wsRole) => ({
+          workspaceId: wsRole.workspaceId,
+          orgId: wsRole.orgId,
+          role: wsRole.role,
+          workspace: wsRole.workspace,
+        })),
+      } as EnhancedUser;
+
+      return next();
+    }
     const token = req.headers['access_token'] as string;
     const workspaceSlug = req.headers['x-tenant-id'] as string; // Now expecting workspace slug instead of ID
 
@@ -55,8 +134,8 @@ export class UserMiddleware implements NestMiddleware {
         { id: string; email: string }[]
       >`SELECT id, email FROM auth.users WHERE email = ${payload.email} LIMIT 1`;
       const user = users[0];
-      if (!user) throw new UnauthorizedException('User not found in Supabase');
 
+      if (!user) throw new UnauthorizedException('User not found in Supabase');
       // Get user's organization roles
       const organizationRoles = await this.prisma.userOrganizationRole.findMany({
         where: {

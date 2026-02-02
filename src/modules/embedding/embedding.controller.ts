@@ -30,8 +30,14 @@ export class EmbeddingController {
   @ApiHeader({
     name: 'x-tenant-id',
     description: 'Workspace Slug Only',
-    required: true,
+    // required: true,
     example: 'workspace-123',
+  })
+  @ApiHeader({
+    name: 'x-api-key',
+    description: 'API Key for authentication',
+    // required: false,
+    example: 'your-api-key-here',
   })
   @ApiBody({ type: EmbedPdfDto })
   @ApiResponse({
@@ -106,6 +112,12 @@ export class EmbeddingController {
     description: 'Workspace Slug Only',
     required: true,
     example: 'workspace-123',
+  })
+  @ApiHeader({
+    name: 'x-api-key',
+    description: 'API Key for authentication',
+    // required: false,
+    example: 'your-api-key-here',
   })
   @ApiBody({ type: UnembedDocumentDto })
   @ApiResponse({

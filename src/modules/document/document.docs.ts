@@ -85,6 +85,12 @@ export const ApiAllFiles = () =>
       required: true,
       example: 'workspace-123',
     }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      // required: false,
+      example: 'your-api-key-here',
+    }),
     ApiOkResponse({
       description: 'List of files for the workspace.',
       schema: {

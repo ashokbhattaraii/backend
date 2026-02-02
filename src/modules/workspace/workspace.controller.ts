@@ -252,4 +252,11 @@ export class WorkspaceController {
   ) {
     return this.workspaceService.setSystemPrompt(req.workspace.id, dto.systemPrompt);
   }
+
+  @Patch('/bot-name')
+  @WorkspaceDocs.ApiUpdateBotName()
+  updateBotName(@Headers('x-tenant-id') tenantId: string, @Body('botName') botName: string) {
+    console.log(tenantId, 'tenantId');
+    return this.workspaceService.updateBotName(tenantId, botName);
+  }
 }

@@ -14,6 +14,12 @@ export const ApiGetMyWorkspaces = () =>
       summary: 'List all workspaces for current user',
       description: 'Returns workspaces user has access to, used for dashboard navigation',
     }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      // required: false,
+      example: 'your-api-key-here',
+    }),
     ApiResponse({
       status: 200,
       description: 'User workspaces and organizations.',
@@ -60,6 +66,13 @@ export const ApiGetWorkspaceSettings = () =>
       required: true,
       example: 'workspace-123',
     }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      // required: false,
+      example: 'your-api-key-here',
+    }),
+    // ApiHe
     ApiResponse({
       status: 200,
       description: 'Workspace settings retrieved successfully.',
@@ -245,4 +258,31 @@ export const ApiWorkspaceToolsToggle = () =>
       example: 'workspace-123',
     }),
     ApiResponse({ status: 200, description: 'Workspace MCP tool settings updated.' }),
+  );
+
+export const ApiUpdateBotName = () =>
+  applyDecorators(
+    ApiOperation({ summary: 'Update the bot name for the workspace' }),
+    ApiBody({
+      schema: {
+        type: 'object',
+        properties: {
+          botName: { type: 'string', description: 'New bot name for the workspace' },
+        },
+        example: { botName: 'HelperBot' },
+      },
+    }),
+    ApiHeader({
+      name: 'x-tenant-id',
+      description: 'Workspace Slug Only',
+      required: true,
+      example: 'workspace-123',
+    }),
+    ApiHeader({
+      name: 'x-api-key',
+      description: 'API Key for authentication',
+      required: true,
+      example: 'your-api-key-here',
+    }),
+    ApiResponse({ status: 200, description: 'Workspace bot name updated successfully.' }),
   );

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { UserRole } from '@prisma-client';
+import { UserRole, Workspace } from '@prisma-client';
 import { removeWorkspaceUploadDir } from '@common/utils/upload-path.util';
 import { PrismaService } from '@prisma/prisma.service';
 import { EmbeddingService } from '@modules/embedding/embedding.service';
@@ -596,5 +596,22 @@ export class WorkspaceService {
     });
 
     return updatedSettings;
+  }
+
+  async updateBotName(tenantId: string, botName: string): Promise<Workspace> {
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { slug: tenantId },
+    });
+
+    if (!workspace) {
+      throw new NotFoundException('Workspace not found');
+    }
+
+    const updated = await this.prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { botName },
+    });
+
+    return updated;
   }
 }
