@@ -256,3 +256,77 @@ Expected response:
 ```
 
 All values should be `true` for the system to function correctly.
+
+
+# Organization Backup & Restore Scripts
+
+These scripts allow you to safely back up and restore all data for a single organization from a **Supabase/Postgres** database running inside a Docker container. 
+
+The workflow is strictly **Organization-ID based**, ensuring accuracy even when multiple organizations share the same name.
+
+---
+
+## 🛠 Prerequisites
+
+Before running the scripts, ensure your environment meets the following requirements:
+
+* **Docker:** Installed and currently running.
+* **Permissions:** You must have permission to execute `docker exec`.
+* **Environment:** The Supabase Postgres container must be active.
+* **Shell:** Bash shell (Linux / macOS).
+* **Tools:** `psql` must be available inside the container (default for Supabase).
+
+---
+
+## 📋 Scripts Overview
+
+| Script | Purpose |
+| :--- | :--- |
+| `organization-backup.sh` | Export all data belonging to one specific organization. |
+| `organization-restore.sh` | Merge a backup directory into an existing database. |
+
+---
+
+## 📤 Backup Script
+
+### What it does
+* Backs up only **one organization** (targeted by UUID).
+* Produces a timestamped backup directory containing CSV files for:
+    * `organizations` & `organization_members`
+    * `workspaces` & workspace-scoped data
+    * `MCP` servers & tools
+    * Related `auth.users`
+
+### Usage
+```bash
+./organization-backup.sh <organization_id> [container] [db] [db_user]
+```
+
+File Directory
+```
+backups/
+└── org_orgid_2026-02-02_14-30-01/
+    ├── organizations.csv
+    ├── organization_members.csv
+    ├── workspaces.csv
+    ├── documents.csv
+    ├── auth_users.csv
+    ├── mcp_servers.csv
+    ├── schema.sql
+    └── ...
+```
+---
+
+## 📤 Restore Script
+
+### Functionality
+*The restore script performs a Merge Operation. It uses temporary staging tables to move data into the production schema.
+
+*Uses ON CONFLICT (id) DO NOTHING to prevent primary key errors.
+
+*Safety First: It will never delete or overwrite existing records.
+
+### Usage
+```bash
+./organization-restore.sh <backup_dir> [container] [db] [db_user]
+```
