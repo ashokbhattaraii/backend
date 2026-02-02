@@ -1,6 +1,18 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiConsumes, ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
-import { CreateOrganizationDto, UpdateOrganizationDto, UserRedirectionResponseDto } from './dto';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiHeader,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+} from '@nestjs/swagger';
+import {
+  CreateOrganizationDto,
+  GetOrganizationsByApiKeysDto,
+  UpdateOrganizationDto,
+  UserRedirectionResponseDto,
+} from './dto';
 
 export const ApiCreateOrganization = () =>
   applyDecorators(
@@ -145,6 +157,32 @@ export const ApiGetOrganizationsBySector = () =>
       status: 200,
       description: 'List of organizations in the specified sector.',
       type: [CreateOrganizationDto],
+    }),
+  );
+
+export const ApiGetOrganizationsByApiKeys = () =>
+  applyDecorators(
+    ApiOperation({
+      summary: 'Get organizations by API keys',
+      description:
+        'Returns organization details for multiple workspace API keys. Accepts an array of API keys in the request body.',
+    }),
+    ApiBody({
+      type: GetOrganizationsByApiKeysDto,
+      description: 'Array of workspace API keys',
+    }),
+    ApiResponse({
+      status: 200,
+      description: 'List of organizations for the provided API keys.',
+      type: [CreateOrganizationDto],
+    }),
+    ApiResponse({
+      status: 400,
+      description: 'API keys array is required or invalid.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'No valid API keys found.',
     }),
   );
 
