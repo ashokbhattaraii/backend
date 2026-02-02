@@ -104,7 +104,6 @@ SQL
 # ---------------- 3. RESTORE REMAINING TABLES ----------------
 # These already use the helper function which has ON CONFLICT DO NOTHING
 restore_table invitations
-restore_table settings
 restore_table mcp_servers
 restore_table documents
 restore_table mcp_tools

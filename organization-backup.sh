@@ -6,35 +6,45 @@ CONTAINER="supabase_db_rumsan-ai-admin"
 DB="postgres"
 DB_USER="postgres"
 
-INPUT="$1"   # org name or user email
+ORG_ID="$1"   # organization UUID
 
-if [ -z "$INPUT" ]; then
-  echo "Usage: ./backup_org.sh <org_name_or_email>"
+if [ -z "$ORG_ID" ]; then
+  echo "Usage: ./backup_org.sh <organization_id>"
   exit 1
 fi
 
-# ---------------- FIND ORG ID ----------------
-ORG_ID=$(docker exec $CONTAINER \
-psql -U $DB_USER $DB -t -c "
-SELECT o.id
-FROM organizations o
-LEFT JOIN organization_members om ON om.\"orgId\" = o.id
-LEFT JOIN auth.users u ON u.id = om.\"userId\"
-WHERE o.name = '$INPUT' OR u.email = '$INPUT'
-LIMIT 1;
+# # ---------------- FIND ORG ID ----------------
+# ORG_ID=$(docker exec $CONTAINER \
+# psql -U $DB_USER $DB -t -c "
+# SELECT o.id
+# FROM organizations o
+# LEFT JOIN organization_members om ON om.\"orgId\" = o.id
+# LEFT JOIN auth.users u ON u.id = om.\"userId\"
+# WHERE o.name = '$INPUT' OR u.email = '$INPUT'
+# LIMIT 1;
+# " | xargs)
+
+# if [ -z "$ORG_ID" ]; then
+#   echo "Organization not found"
+#   exit 1
+# fi
+# ---------------- VALIDATE ORG EXISTS ----------------
+EXISTS=$(docker exec "$CONTAINER" \
+psql -U "$DB_USER" "$DB" -t -c "
+SELECT 1 FROM public.organizations WHERE id = '$ORG_ID';
 " | xargs)
 
-if [ -z "$ORG_ID" ]; then
-  echo "Organization not found"
+if [ -z "$EXISTS" ]; then
+  echo "❌ Organization not found for ID: $ORG_ID"
   exit 1
 fi
 
 echo "✅ Found organization ID: $ORG_ID"
+echo "✅ Backing up organization ID: $ORG_ID"
 
 # ---------------- FOLDER SETUP ----------------
-SAFE_NAME=$(echo "$INPUT" | tr ' ' '_' | tr '@.' '_')
 DATE=$(date +%Y-%m-%d_%H-%M-%S)
-BACKUP_DIR="backups/org_${SAFE_NAME}_${DATE}"
+BACKUP_DIR="backups/org_${ORG_ID}_${DATE}"
 
 mkdir -p "$BACKUP_DIR"
 
