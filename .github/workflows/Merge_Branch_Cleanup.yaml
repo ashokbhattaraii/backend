@@ -3,7 +3,7 @@ name: Cleanup Merged Branch
 on:
   pull_request:
     types: [closed]
-    branches: [main]
+    branches: [master]
 
 jobs:
   delete-branch:
