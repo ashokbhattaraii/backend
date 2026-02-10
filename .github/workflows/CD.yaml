@@ -6,7 +6,8 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
-
+ 
+ # environment variable   
 env:
   REGISTRY: docker.io
   IMAGE_NAME: ${{ github.repository }}
