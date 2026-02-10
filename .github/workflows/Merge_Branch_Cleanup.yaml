@@ -1,0 +1,52 @@
+name: Cleanup Merged Branch
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [master]
+
+jobs:
+  delete-branch:
+    name: Delete Merged Branch
+    runs-on: ubuntu-latest
+    # Only run if PR was actually merged (not just closed) and branch is in same repo
+    if: |
+      github.event.pull_request.merged == true && 
+      github.event.pull_request.head.repo.full_name == github.repository
+    
+    permissions:
+      contents: write
+
+    steps:
+      - name: Delete merged branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branchName = context.payload.pull_request.head.ref;
+            
+            // Don't delete protected branches
+            const protectedBranches = ['main', 'master', 'develop'];
+            if (protectedBranches.includes(branchName)) {
+              console.log(`Skipping deletion of protected branch: ${branchName}`);
+              return;
+            }
+            
+            console.log(`Attempting to delete branch: ${branchName}`);
+            
+            try {
+              await github.rest.git.deleteRef({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                ref: `heads/${branchName}`
+              });
+              console.log(`Successfully deleted branch: ${branchName}`);
+            } catch (error) {
+              if (error.status === 422) {
+                console.log(`Branch ${branchName} was already deleted`);
+              } else if (error.status === 404) {
+                console.log(`Branch ${branchName} not found (may have been deleted or is from a fork)`);
+              } else {
+                console.error(`Failed to delete branch ${branchName}: ${error.message}`);
+                console.error(`Status: ${error.status}`);
+              }
+            }
