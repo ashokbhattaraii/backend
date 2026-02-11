@@ -11,7 +11,7 @@ on:
 env:
   REGISTRY: docker.io
   DOCKER_NAMESPACE: rumsan
-  IMAGE_NAME: ${{ github.event.repository.name }}
+  IMAGE_NAME: ai-admin-backend
 
 jobs:
   auto-tag:
@@ -181,7 +181,7 @@ jobs:
             type=raw,value=${{ needs.auto-tag.outputs.version }},enable=${{ needs.auto-tag.outputs.version != '' }}
             type=ref,event=tag
             type=sha,prefix=sha-
-            type=raw,value=stable,enable={{is_default_branch}}
+            type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Import Secrets from Vault
         id: vault
