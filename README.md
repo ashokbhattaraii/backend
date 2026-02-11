@@ -327,7 +327,7 @@ backups/
 
 *Safety First: It will never delete or overwrite existing records.
 
-### Usage
+## Usage
 ```bash
 ./organization-restore.sh <backup_dir> [container] [db] [db_user]
 ```
