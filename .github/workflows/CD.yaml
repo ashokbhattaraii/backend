@@ -10,7 +10,8 @@ on:
  # environment variable   
 env:
   REGISTRY: docker.io
-  IMAGE_NAME: ${{ github.repository }}
+  DOCKER_NAMESPACE: rumsan
+  IMAGE_NAME: ${{ github.event.repository.name }}
 
 jobs:
   auto-tag:
@@ -25,7 +26,6 @@ jobs:
 
     outputs:
       version: ${{ steps.version.outputs.version }}
-      tag_created: ${{ steps.tag_check.outputs.exists == 'false' }}
 
     steps:
       - name: Checkout repository
@@ -97,6 +97,9 @@ jobs:
           context: .
           load: true
           tags: pr-${{ github.event.pull_request.number }}:${{ github.sha }}
+          build-args: |
+            DATABASE_URL_BUILD=postgresql://user:pass@localhost:5432/db
+            
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -173,7 +176,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=${{ needs.auto-tag.outputs.version }},enable=${{ needs.auto-tag.outputs.version != '' }}
             type=ref,event=tag
@@ -208,8 +211,8 @@ jobs:
             DATABASE_URL_BUILD=postgresql://user:pass@localhost:5432/db?schema=public
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache # Enabling registry caching for faster rebuilds
-          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:buildcache,mode=max
           provenance: false
           sbom: false
 
@@ -251,7 +254,7 @@ jobs:
       - name: Trivy vulnerability scan (image)
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}
           format: table
           output: trivy-vulnerability-report.txt
           severity: CRITICAL,HIGH,MEDIUM
@@ -264,7 +267,7 @@ jobs:
       - name: Trivy secret scan (image)
         uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}
+          image-ref: ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}
           scanners: secret
           format: table
           output: trivy-secret-report.txt
@@ -285,7 +288,7 @@ jobs:
         run: |
           echo "## 🔐 Container Image Security Scan" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Image:** ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Image:** ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ needs.build-and-push.outputs.image_tag }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Digest:** ${{ needs.build-and-push.outputs.image_digest }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Scan Date:** $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
