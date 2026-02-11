@@ -188,8 +188,8 @@ jobs:
           token: ${{ secrets.VAULT_TOKEN }}
           tlsSkipVerify: false
           secrets: |
-            secret/data/Docker DOCKER_USERNAME | DOCKER_USERNAME ;
-            secret/data/Docker DOCKER_PASSWORD | DOCKER_PASSWORD;
+            github/rumsan-ai/chatty-be/Docker DOCKER_USERNAME | DOCKER_USERNAME ;
+            github/rumsan-ai/chatty-be/Docker DOCKER_PASSWORD | DOCKER_PASSWORD;
 
       - name: Login to Docker Hub
         uses: docker/login-action@v3
