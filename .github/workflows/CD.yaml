@@ -311,7 +311,7 @@ jobs:
           
           echo "📌 Full reports are retained for **90 days** in artifacts" >> $GITHUB_STEP_SUMMARY
 
-#################### BUILD CACHE CLEAN UP #######################################
+#################### BUILD CACHE CLEAN-UP #######################################
   cleanup-cache: # Removes unused Buildx cache & prevents disk bloat
     name: Cleanup Build Cache
     runs-on: ubuntu-latest
