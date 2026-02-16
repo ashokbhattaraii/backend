@@ -25,4 +25,12 @@ export class OAuthCallbackQueryDto {
   @IsOptional()
   @IsString()
   error?: string;
+
+  @ApiPropertyOptional({
+    description: 'Error description from Slack when authorization is denied',
+    example: 'The user has denied access to the scopes requested by the client application.',
+  })
+  @IsOptional()
+  @IsString()
+  error_description?: string;
 }

@@ -80,10 +80,22 @@ export class SlackController {
   @ApiOAuthCallback()
   async callback(@Query() query: OAuthCallbackQueryDto, @Res() reply: FastifyReply): Promise<void> {
     if (query.error) {
-      reply.code(400).send({
-        error: 'OAuth authorization failed',
-        details: query.error,
-      });
+      const frontend = process.env.FRONTEND_URL ?? '';
+
+      let path = '/';
+      if (query.state) {
+        const slug = await this.slackService.getWorkspaceSlugById(query.state);
+        path = `/admin/workspaces/${slug}/integrations/slack`;
+      }
+
+      const params = new URLSearchParams();
+      params.set('error', query.error);
+      if (query.error_description) {
+        params.set('error_description', query.error_description);
+      }
+
+      const redirectUrl = `${frontend}${path}`;
+      reply.code(302).redirect(redirectUrl);
       return;
     }
 

@@ -99,6 +99,25 @@ export class SlackAdminService {
   }
 
   /**
+   * Resolve workspace slug from internal workspace id. Returns null if not found.
+   */
+  async getWorkspaceSlugById(workspaceId: string): Promise<string | null> {
+    if (!workspaceId) return null;
+    try {
+      const workspace = await this.prisma.workspace.findUnique({
+        where: { id: workspaceId },
+        select: { slug: true },
+      });
+      return workspace?.slug ?? null;
+    } catch (error) {
+      this.logger.warn(
+        `Failed to lookup workspace slug for id ${workspaceId}: ${error instanceof Error ? error.message : 'unknown'}`,
+      );
+      return null;
+    }
+  }
+
+  /**
    * Toggle Slack workspace status (active/inactive)
    * @param workspaceId - Workspace UUID
    */
