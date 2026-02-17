@@ -195,8 +195,16 @@ export class UserMiddleware implements NestMiddleware {
         const isUserAssocWorkspace = workspaceRoles.some(
           (ws) => ws.workspace.slug === workspaceSlug,
         );
-        if (!isUserAssocWorkspace)
+
+        if (!isUserAssocWorkspace) {
+          console.error('User workspace authorization failed:', {
+            userId: user.id,
+            requestedSlug: workspaceSlug,
+            userWorkspaceSlugs: workspaceRoles.map((ws) => ws.workspace.slug),
+            userWorkspaceIds: workspaceRoles.map((ws) => ws.workspaceId),
+          });
           throw new UnauthorizedException("User doesn't belong to the requested workspace");
+        }
 
         // Find the workspace ID from the slug for req.workspace
         const userWorkspace = workspaceRoles.find((ws) => ws.workspace.slug === workspaceSlug);

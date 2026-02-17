@@ -77,54 +77,67 @@ export class WorkspaceService {
     // Generate a slug for the team workspace
     const slug = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
 
-    // Create the workspace linked to the user's organization
-    const workspace = await this.prisma.workspace.create({
-      data: {
-        name,
-        description,
-        slug,
-        sector,
-        ownerId,
-        orgId: userOrgMembership.orgId, // Link to organization
-      },
+    // Use transaction to ensure workspace and membership are created together
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Create the workspace linked to the user's organization
+      const workspace = await tx.workspace.create({
+        data: {
+          name,
+          description,
+          slug,
+          sector,
+          ownerId,
+          orgId: userOrgMembership.orgId, // Link to organization
+        },
+      });
+
+      // Add the owner as WORKSPACE_ADMIN in workspace_members
+      await tx.userWorkspaceRole.create({
+        data: {
+          workspaceId: workspace.id,
+          userId: ownerId,
+          role: UserRole.WORKSPACE_ADMIN,
+          orgId: userOrgMembership.orgId, // Link to organization
+          isActive: true, // Explicitly set isActive
+        },
+      });
+
+      const adminSettings = await tx.settings.findFirst({
+        orderBy: { createdAt: 'asc' },
+      });
+
+      // Create default WorkspaceSettings
+      await tx.workspaceSettings.create({
+        data: {
+          workspaceId: workspace.id,
+          orgId: userOrgMembership.orgId, // Link to organization
+          systemPrompt: adminSettings?.workspacePrompt ? adminSettings.workspacePrompt : undefined,
+        },
+      });
+
+      const rawKey = generateApiKey();
+
+      await tx.workspaceApiKey.create({
+        data: {
+          workspaceId: workspace.id,
+          name: 'Default Key',
+          keyHash: rawKey,
+          prefix: API_KEY_PREFIX,
+          createdBy: ownerId,
+        },
+      });
+
+      return workspace;
     });
 
-    // Add the owner as WORKSPACE_ADMIN in workspace_members
-    await this.prisma.userWorkspaceRole.create({
-      data: {
-        workspaceId: workspace.id,
-        userId: ownerId,
-        role: UserRole.WORKSPACE_ADMIN,
-        orgId: userOrgMembership.orgId, // Link to organization
-      },
+    console.log('Workspace created with user membership:', {
+      workspaceId: result.id,
+      slug: result.slug,
+      ownerId,
+      orgId: userOrgMembership.orgId,
     });
 
-    const adminSettings = await this.prisma.settings.findFirst({
-      orderBy: { createdAt: 'asc' },
-    });
-
-    // Create default WorkspaceSettings
-    await this.prisma.workspaceSettings.create({
-      data: {
-        workspaceId: workspace.id,
-        orgId: userOrgMembership.orgId, // Link to organization
-        systemPrompt: adminSettings?.workspacePrompt ? adminSettings.workspacePrompt : undefined,
-      },
-    });
-
-    const rawKey = generateApiKey();
-
-    await this.prisma.workspaceApiKey.create({
-      data: {
-        workspaceId: workspace.id,
-        name: 'Default Key',
-        keyHash: rawKey,
-        prefix: API_KEY_PREFIX,
-        createdBy: ownerId,
-      },
-    });
-
-    return workspace;
+    return result;
   }
 
   async ensureWorkspaceAdminAccess(workspaceId: string, userId: string) {

@@ -135,6 +135,26 @@ model UserOrganizationRole {
 }
 
 // ---------------------
+// Onboarding Progress
+// ---------------------
+model OnboardingProgress {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid // references auth.users.id
+  currentStep    Int      @default(1)
+  formData       Json     @default("{}")
+  organizationId String?  @db.Uuid
+  workspaceId    String?  @db.Uuid
+  documentIds    String[] @default([])
+  status         OnboardingStatus @default(IN_PROGRESS)
+  createdAt      DateTime @default(now()) @db.Timestamptz
+  updatedAt      DateTime @updatedAt @db.Timestamptz
+
+  @@unique([userId])
+  @@index([userId, status])
+  @@map("onboarding_progress")
+}
+
+// ---------------------
 // API Keys
 // ---------------------
 model WorkspaceApiKey {
@@ -442,4 +462,10 @@ enum WidgetService {
 enum McpServerType {
   INTERNAL
   EXTERNAL
+}
+
+enum OnboardingStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
 }

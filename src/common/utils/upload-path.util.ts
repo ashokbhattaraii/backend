@@ -19,6 +19,10 @@ export function getWorkspaceFilesDirPath(orgId: string, workspaceId: string): st
   return join(UPLOADS_ROOT, orgId, 'workspaces', workspaceId, 'files');
 }
 
+export function getOnboardingFilesDirPath(userId: string): string {
+  return join(UPLOADS_ROOT, 'onboarding', userId, 'files');
+}
+
 export function getOrgRootDirPath(orgId: string): string {
   return join(UPLOADS_ROOT, orgId);
 }

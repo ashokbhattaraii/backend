@@ -53,8 +53,10 @@ export class UpdateWorkspaceDto {
   @ApiProperty({
     example: 'My Team Workspace',
     description: 'The display name of the workspace.',
+    required: false,
   })
   @IsString()
+  @IsOptional()
   name?: string;
 
   @ApiProperty({
