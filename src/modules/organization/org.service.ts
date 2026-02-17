@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
 import { removeOrgUploadDir } from '@common/utils/upload-path.util';
-import { UserRole } from '@prisma-client';
+import { UserRole, OnboardingStatus, Prisma } from '@prisma-client';
 import { UpdateOrganizationDto } from './dto';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
@@ -766,11 +766,11 @@ export class OrgService {
         where: { userId },
         data: {
           currentStep: data.currentStep,
-          formData: data.formData as Record<string, unknown>,
+          formData: data.formData as Prisma.InputJsonValue,
           organizationId: data.organizationId,
           workspaceId: data.workspaceId,
           documentIds: data.documentIds || existingProgress.documentIds,
-          status: data.status || existingProgress.status,
+          status: (data.status as OnboardingStatus) || existingProgress.status,
           updatedAt: new Date(),
         },
       });
@@ -780,11 +780,11 @@ export class OrgService {
       data: {
         userId,
         currentStep: data.currentStep,
-        formData: data.formData as Record<string, unknown>,
+        formData: data.formData as Prisma.InputJsonValue,
         organizationId: data.organizationId,
         workspaceId: data.workspaceId,
         documentIds: data.documentIds || [],
-        status: data.status || 'IN_PROGRESS',
+        status: (data.status as OnboardingStatus) || OnboardingStatus.IN_PROGRESS,
       },
     });
   }
