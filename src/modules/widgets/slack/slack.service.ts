@@ -41,6 +41,13 @@ export class SlackService {
     return this.oauthService.handleOAuthCallback(code, state);
   }
 
+  /**
+   * Resolve workspace slug by internal id (returns null if not found)
+   */
+  async getWorkspaceSlugById(workspaceId: string): Promise<string | null> {
+    return this.adminService.getWorkspaceSlugById(workspaceId);
+  }
+
   // ==================== OAuth Methods End ====================
   // ==================== Admin API Methods Start ====================
   /**
