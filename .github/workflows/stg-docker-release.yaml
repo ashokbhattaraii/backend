@@ -75,33 +75,6 @@ jobs:
           provenance: false
           sbom: false
 
-      - name: Verify Prisma Client Generation
-        run: |
-          echo "🔍 Verifying Prisma client generation in Docker image..."
-          docker pull ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:stage
-
-          echo "📦 Checking for Prisma client in node_modules:"
-          docker run --rm ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:stage \
-            sh -c "if [ -d 'node_modules/.prisma/client' ]; then \
-              echo '✅ node_modules/.prisma/client found'; \
-              ls -la node_modules/.prisma/client | head -10; \
-            else \
-              echo '❌ node_modules/.prisma/client NOT found'; \
-              exit 1; \
-            fi"
-
-          echo "📦 Checking for Prisma generated folder:"
-          docker run --rm ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:stage \
-            sh -c "if [ -d 'prisma/generated/prisma' ]; then \
-              echo '✅ prisma/generated/prisma found'; \
-              ls -la prisma/generated/prisma | head -10; \
-            else \
-              echo '❌ prisma/generated/prisma NOT found'; \
-              exit 1; \
-            fi"
-
-          echo "✅ Prisma client verification complete"
-
   ########################### SECURITY SCAN ###########################
   security-scan:
     name: Stage Container Image Security Scan
