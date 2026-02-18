@@ -90,7 +90,6 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=${{ needs.auto-tag.outputs.version }},enable=${{ needs.auto-tag.outputs.version != '' }}
-            type=ref,event=tag
             type=raw,value=main
 
       - name: Import Secrets from Vault
