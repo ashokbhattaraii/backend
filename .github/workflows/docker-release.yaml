@@ -2,16 +2,16 @@ name: Build and Push Docker Image
 on:
   push:
     branches: [master]
-    tags: ['v*']
+    tags: ["v*"]
   pull_request:
     branches: [master]
   workflow_dispatch:
- 
- # environment variable   
+
+  # environment variable
 env:
   REGISTRY: docker.io
   DOCKER_NAMESPACE: rumsan
-  IMAGE_NAME: ai-admin-backend
+  IMAGE_NAME: chatty-be
 
 jobs:
   auto-tag:
@@ -31,7 +31,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # required to read existing tags
+          fetch-depth: 0 # required to read existing tags
 
       - name: Read version from package.json
         id: version
@@ -78,7 +78,7 @@ jobs:
 
           git push origin v${{ steps.version.outputs.version }}
 
- # PR build and scan         
+  # PR build and scan
   build-pr:
     name: Build & Scan PR Image (No Push)
     runs-on: ubuntu-latest
@@ -99,7 +99,7 @@ jobs:
           tags: pr-${{ github.event.pull_request.number }}:${{ github.sha }}
           build-args: |
             DATABASE_URL_BUILD=postgresql://user:pass@localhost:5432/db
-            
+
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -118,7 +118,7 @@ jobs:
           image-ref: pr-${{ github.event.pull_request.number }}:${{ github.sha }}
           scanners: secret
           format: table
-          exit-code: 1   # FAIL if secrets found
+          exit-code: 1 # FAIL if secrets found
 
       - name: Comment scan results on PR
         if: always()
@@ -127,15 +127,15 @@ jobs:
           script: |
             const body = `
             ## 🔐 PR Image Security Scan
-            
+
             **Image:** \`pr-${{ github.event.pull_request.number }}:${{ github.sha }}\`
-            
+
             **Scans performed:**
             - Vulnerability scan (CRITICAL, HIGH, MEDIUM)
             - Secret detection
-            
+
             **Note:** Image built locally, not pushed to registry
-            
+
             ⏱ Scan time: ${new Date().toUTCString()}
             `;
 
@@ -146,7 +146,7 @@ jobs:
               body
             });
 
- #################### BUILD & PUSH ######################### 
+  #################### BUILD & PUSH #########################
   build-and-push:
     name: Build and Push Docker Image
     runs-on: ubuntu-latest
@@ -181,7 +181,7 @@ jobs:
             type=raw,value=${{ needs.auto-tag.outputs.version }},enable=${{ needs.auto-tag.outputs.version != '' }}
             type=ref,event=tag
             type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=main
 
       - name: Import Secrets from Vault
         id: vault
@@ -224,7 +224,7 @@ jobs:
           echo "tag=${PRIMARY_TAG}" >> $GITHUB_OUTPUT
           echo "Primary tag: ${PRIMARY_TAG}"
 
-################### TRIVY SECURITY SCAN ########################
+  ################### TRIVY SECURITY SCAN ########################
   security-scan:
     name: Container Image Security Scan
     runs-on: ubuntu-latest
@@ -259,7 +259,7 @@ jobs:
           output: trivy-vulnerability-report.txt
           severity: CRITICAL,HIGH,MEDIUM
           ignore-unfixed: true
-          exit-code: 0   # Change to 1 to fail on vulnerabilities
+          exit-code: 0 # Change to 1 to fail on vulnerabilities
 
       # --------------------------------
       # Trivy Secret Scan (FAIL ON HIT)
@@ -271,7 +271,7 @@ jobs:
           scanners: secret
           format: table
           output: trivy-secret-report.txt
-          exit-code: 1   # FAIL pipeline if secrets found
+          exit-code: 1 # FAIL pipeline if secrets found
 
       - name: Upload Trivy reports
         uses: actions/upload-artifact@v4
@@ -292,7 +292,7 @@ jobs:
           echo "- **Digest:** ${{ needs.build-and-push.outputs.image_digest }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Scan Date:** $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          
+
           # Display vulnerability scan results
           echo "### 🔍 Vulnerability Scan Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -300,7 +300,7 @@ jobs:
           cat trivy-vulnerability-report.txt >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          
+
           # Display secret scan results
           echo "### 🔒 Secret Scan Results" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -308,10 +308,10 @@ jobs:
           cat trivy-secret-report.txt >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          
+
           echo "📌 Full reports are retained for **90 days** in artifacts" >> $GITHUB_STEP_SUMMARY
 
-#################### BUILD CACHE CLEAN-UP #######################################
+  #################### BUILD CACHE CLEAN-UP #######################################
   cleanup-cache: # Removes unused Buildx cache & prevents disk bloat
     name: Cleanup Build Cache
     runs-on: ubuntu-latest
@@ -325,7 +325,7 @@ jobs:
           docker buildx prune -af --filter "until=24h" || true
           echo "Cache cleanup completed"
 
-##################### ARTIFACTS CLEAN UP ###################################
+  ##################### ARTIFACTS CLEAN UP ###################################
   cleanup-artifacts: # Deletes artifacts after workflow
     name: Cleanup Workflow Artifacts
     runs-on: ubuntu-latest
@@ -340,6 +340,5 @@ jobs:
       - name: Delete artifacts
         uses: geekyeggo/delete-artifact@v5
         with:
-          name: '*'
+          name: "*"
           failOnError: false
-

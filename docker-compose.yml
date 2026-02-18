@@ -19,7 +19,7 @@ services:
     #   args:
     #     DATABASE_URL_BUILD: postgresql://dummy:dummy@localhost:5432/dummy
     # Turn this on for production testing
-    image: rumsan/ai-admin-backend:latest
+    image: rumsan/chatty-be:main
     ports:
       - "5588:5588"
     labels:

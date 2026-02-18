@@ -7,7 +7,7 @@
 set -e  # Exit on error
 
 # Default values
-IMAGE_NAME="rumsan/ai-admin-backend"
+IMAGE_NAME="rumsan/chatty-be"
 TAG="${1:-latest}"
 PLATFORM="linux/amd64"
 
