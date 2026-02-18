@@ -30,9 +30,12 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
+# Set DATABASE_URL for Prisma generation
+ENV DATABASE_URL=${DATABASE_URL_BUILD}
+
 # Install dependencies and generate Prisma client
-RUN pnpm install --frozen-lockfile && \
-    DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate
+RUN pnpm install --frozen-lockfile --ignore-scripts && \
+    pnpm exec prisma generate
 
 # ================================
 # Stage 2: Build application
@@ -90,11 +93,14 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
+# Set DATABASE_URL for Prisma generation
+ENV DATABASE_URL=${DATABASE_URL_BUILD}
+
 # Install production dependencies and rebuild sharp
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
     pnpm rebuild sharp && \
     pnpm add prisma@^7.0.1 --save-dev && \
-    DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate && \
+    pnpm exec prisma generate && \
     pnpm store prune
 
 # Prepare directories with correct permissions

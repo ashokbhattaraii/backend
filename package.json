@@ -21,8 +21,7 @@
     "prisma:migrate": "prisma generate && prisma migrate dev --name init",
     "migrate:name": "prisma format && prisma migrate dev --name",
     "prisma:studio": "prisma studio --config ./prisma.config.ts",
-    "prepare": "husky",
-    "postinstall": "prisma generate"
+    "prepare": "husky"
   },
   "lint-staged": {
     "*.ts": [
