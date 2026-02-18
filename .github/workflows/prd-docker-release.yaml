@@ -13,6 +13,8 @@ env:
   DOCKER_NAMESPACE: rumsan
   IMAGE_NAME: chatty-be
   STAGE_CACHE_TAG: buildcache-stage
+  # Dummy DATABASE_URL for Prisma generation during build
+  DATABASE_URL_BUILD: postgresql://dummy:dummy@localhost:5432/dummy?schema=public
 
 jobs:
   auto-tag:
@@ -114,10 +116,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ./Dockerfile
           push: true
           platforms: linux/amd64
+          target: production
           build-args: |
-            DATABASE_URL_BUILD=postgresql://user:pass@localhost:5432/db?schema=public
+            DATABASE_URL_BUILD=${{ env.DATABASE_URL_BUILD }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           # Reuse stage cache only
@@ -125,6 +129,33 @@ jobs:
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ env.STAGE_CACHE_TAG }},mode=max
           provenance: false
           sbom: false
+
+      - name: Verify Prisma Client Generation
+        run: |
+          echo "🔍 Verifying Prisma client generation in Docker image..."
+          docker pull ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:main
+
+          echo "📦 Checking for Prisma client in node_modules:"
+          docker run --rm ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:main \
+            sh -c "if [ -d 'node_modules/.prisma/client' ]; then \
+              echo '✅ node_modules/.prisma/client found'; \
+              ls -la node_modules/.prisma/client | head -10; \
+            else \
+              echo '❌ node_modules/.prisma/client NOT found'; \
+              exit 1; \
+            fi"
+
+          echo "📦 Checking for Prisma generated folder:"
+          docker run --rm ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:main \
+            sh -c "if [ -d 'prisma/generated/prisma' ]; then \
+              echo '✅ prisma/generated/prisma found'; \
+              ls -la prisma/generated/prisma | head -10; \
+            else \
+              echo '❌ prisma/generated/prisma NOT found'; \
+              exit 1; \
+            fi"
+
+          echo "✅ Prisma client verification complete"
 
       - name: Extract primary tag for downstream jobs
         id: extract-tag

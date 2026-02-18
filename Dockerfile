@@ -105,6 +105,9 @@ RUN mkdir -p /app/uploads /app/models && \
 # Copy built application from build stage and set ownership
 COPY --from=build --chown=nestjs:nodejs /app/dist ./dist
 
+# Copy Prisma generated files from build stage for redundancy
+COPY --from=build --chown=nestjs:nodejs /app/prisma/generated ./prisma/generated
+
 # Ensure all files have correct ownership
 RUN chown -R nestjs:nodejs /app
 
