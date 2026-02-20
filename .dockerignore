@@ -125,3 +125,15 @@ private_key.pem
 **/backups/
 backups/
 
+# Docker & CI/CD
+Dockerfile
+docker-compose.yml
+.dockerignore
+.github
+
+# Local development
+qdrant_storage
+uploads
+models
+*.sh
+

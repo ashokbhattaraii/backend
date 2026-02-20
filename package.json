@@ -5,8 +5,10 @@
   "author": "rumsan",
   "private": true,
   "scripts": {
+    "prebuild": "rimraf dist",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\"",
     "lint": "eslint \"src/**/*.ts\"",
     "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "fix": "pnpm format && pnpm lint:fix",
@@ -88,6 +90,7 @@
     "lint-staged": "^16.2.7",
     "prettier": "^3.4.2",
     "prisma": "^7.0.1",
+    "rimraf": "^6.1.3",
     "source-map-support": "^0.5.21",
     "supabase": "^2.39.2",
     "ts-loader": "^9.5.2",

@@ -13,6 +13,8 @@ env:
   DOCKER_NAMESPACE: rumsan
   IMAGE_NAME: chatty-be
   STAGE_CACHE_TAG: buildcache-stage
+  # Dummy DATABASE_URL for Prisma generation during build
+  DATABASE_URL_BUILD: postgresql://dummy:dummy@localhost:5432/dummy?schema=public
 
 jobs:
   auto-tag:
@@ -90,7 +92,6 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=${{ needs.auto-tag.outputs.version }},enable=${{ needs.auto-tag.outputs.version != '' }}
-            type=ref,event=tag
             type=raw,value=main
 
       - name: Import Secrets from Vault
@@ -115,10 +116,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ./Dockerfile
           push: true
           platforms: linux/amd64
+          target: production
           build-args: |
-            DATABASE_URL_BUILD=postgresql://user:pass@localhost:5432/db?schema=public
+            DATABASE_URL_BUILD=${{ env.DATABASE_URL_BUILD }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           # Reuse stage cache only
@@ -126,7 +129,6 @@ jobs:
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ env.STAGE_CACHE_TAG }},mode=max
           provenance: false
           sbom: false
-
       - name: Extract primary tag for downstream jobs
         id: extract-tag
         run: |

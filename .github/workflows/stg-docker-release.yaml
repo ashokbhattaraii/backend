@@ -13,6 +13,7 @@ env:
   DOCKER_NAMESPACE: rumsan
   IMAGE_NAME: chatty-be
   STAGE_CACHE_TAG: buildcache-stage
+  DATABASE_URL_BUILD: postgresql://dummy:dummy@localhost:5432/dummy?schema=public
 
 ########################### BUILD & PUSH ###########################
 jobs:
@@ -61,10 +62,12 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          file: ./Dockerfile
           push: true
           platforms: linux/amd64
+          target: production
           build-args: |
-            DATABASE_URL_BUILD=postgresql://user:pass@localhost:5432/db?schema=public
+            DATABASE_URL_BUILD=${{ env.DATABASE_URL_BUILD }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.DOCKER_NAMESPACE }}/${{ env.IMAGE_NAME }}:${{ env.STAGE_CACHE_TAG }}
