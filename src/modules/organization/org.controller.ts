@@ -205,11 +205,6 @@ export class OrgController {
     return this.orgService.completeOnboarding(req.user.id);
   }
 
-  @Post('onboarding/finalize')
-  async finalizeOnboarding(@Req() req: { user: { id: string } }) {
-    return this.orgService.finalizeOnboarding(req.user.id);
-  }
-
   @Post('onboarding/upload')
   async uploadOnboardingDocument(
     @Req()

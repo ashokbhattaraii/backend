@@ -818,28 +818,11 @@ export class OrgService {
   }
 
   /**
-   * Mark onboarding as completed
+   * Mark onboarding as completed and finalize the setup
+   * Creates organization, workspace, and links documents
    */
   async completeOnboarding(userId: string) {
-    const progress = await this.prisma.onboardingProgress.findUnique({
-      where: { userId },
-    });
-
-    if (progress) {
-      return this.prisma.onboardingProgress.update({
-        where: { userId },
-        data: {
-          status: 'COMPLETED',
-          updatedAt: new Date(),
-        },
-      });
-    }
-
-    return null;
-  }
-
-  async finalizeOnboarding(userId: string) {
-    // Get onboarding progress
+    // First, mark onboarding as complete
     const progress = await this.prisma.onboardingProgress.findUnique({
       where: { userId },
     });
@@ -848,8 +831,39 @@ export class OrgService {
       throw new NotFoundException('No onboarding progress found');
     }
 
-    if (progress.status === 'COMPLETED') {
-      throw new BadRequestException('Onboarding already completed');
+    // Update status to COMPLETED first
+    await this.prisma.onboardingProgress.update({
+      where: { userId },
+      data: {
+        status: 'COMPLETED',
+        updatedAt: new Date(),
+      },
+    });
+
+    // Check if onboarding is complete, then finalize
+    const updatedProgress = await this.prisma.onboardingProgress.findUnique({
+      where: { userId },
+    });
+
+    if (updatedProgress && updatedProgress.status === 'COMPLETED') {
+      return this.finalizeOnboarding(userId);
+    }
+
+    throw new BadRequestException('Failed to complete onboarding');
+  }
+
+  /**
+   * Internal method to finalize onboarding
+   * Creates organization, workspace, and links uploaded documents
+   */
+  private async finalizeOnboarding(userId: string) {
+    // Get onboarding progress
+    const progress = await this.prisma.onboardingProgress.findUnique({
+      where: { userId },
+    });
+
+    if (!progress) {
+      throw new NotFoundException('No onboarding progress found');
     }
 
     const formData = progress.formData as Record<string, unknown>;
