@@ -2,10 +2,8 @@ name: Staging Build and Push Docker Image
 on:
   push:
     branches: [stage]
-    tags: ["v*"]
   pull_request:
     branches: [stage]
-  workflow_dispatch:
 
 env:
   REGISTRY: docker.io
