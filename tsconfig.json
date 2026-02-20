@@ -1,6 +1,9 @@
 {
   "compilerOptions": {
     "module": "commonjs",
+    "moduleResolution": "node",
+    "esModuleInterop": true,
+    "isolatedModules": true,
     "declaration": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
@@ -17,7 +20,7 @@
       "@prisma/*": ["./src/prisma/*"],
       "@prisma-client": ["./prisma/generated/prisma/client"],
       "@services/*": ["./src/services/*"],
-      "@utils/*": ["./src/utils/*"],
+      "@utils/*": ["./src/utils/*"]
     },
     "incremental": true,
     "skipLibCheck": true,
@@ -27,5 +30,5 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false
   },
-  "exclude": ["node_modules", "dist", "prisma/generated/**/*", "play/**/*"]
+  "exclude": ["node_modules", "dist", "prisma/generated/**/*", "play/**/*", "eslint.config.mts", "tsconfig.build.json"]
 }

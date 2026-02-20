@@ -46,11 +46,13 @@ WORKDIR /app
 
 # Copy dependencies and Prisma client from previous stage
 COPY --from=dependencies /app/node_modules ./node_modules
-COPY --from=dependencies /app/prisma ./prisma
 COPY --from=dependencies /app/prisma.config.ts ./
 
 # Copy application source code
 COPY . .
+
+# Copy Prisma generated client from dependencies (after source copy to prevent overwrite)
+COPY --from=dependencies /app/prisma/generated ./prisma/generated
 
 # Build the application
 RUN pnpm run build
@@ -59,8 +61,6 @@ RUN pnpm run build
 # Stage 3: Production
 # ================================
 FROM node:24-bookworm-slim AS production
-
-ARG DATABASE_URL_BUILD
 
 # Install pnpm globally and runtime dependencies for sharp & ONNX
 RUN npm install -g pnpm@8.14.1 && \
@@ -93,9 +93,10 @@ COPY prisma.config.ts ./
 # Install production dependencies and rebuild sharp
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
     pnpm rebuild sharp && \
-    pnpm add prisma@^7.0.1 --save-dev && \
-    DATABASE_URL="${DATABASE_URL_BUILD}" pnpm exec prisma generate && \
     pnpm store prune
+
+# Copy Prisma generated client from build stage (don't regenerate)
+COPY --from=build --chown=nestjs:nodejs /app/prisma/generated ./prisma/generated
 
 # Prepare directories with correct permissions
 RUN mkdir -p /app/uploads /app/models && \

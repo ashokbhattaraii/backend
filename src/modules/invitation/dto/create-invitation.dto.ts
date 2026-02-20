@@ -1,6 +1,6 @@
 import { IsEmail, IsString, IsEnum, IsOptional } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { UserRole } from '../../../../prisma/generated/prisma/client';
+import { UserRole } from '@prisma-client';
 
 export class CreateInvitationDto {
   @ApiProperty({

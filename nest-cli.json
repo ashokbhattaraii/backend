@@ -6,5 +6,6 @@
     "deleteOutDir": true,
     "assets": ["services/email/templates/**/*"],
     "watchAssets": true
-  }
+  },
+  "exclude": ["eslint.config.mts", "prisma.config.ts"]
 }

@@ -23,6 +23,7 @@ echo ""
 # Build the Docker image with build arguments
 docker buildx build \
   --platform="${PLATFORM}" \
+  --no-cache \
   --build-arg DATABASE_URL_BUILD="${DATABASE_URL_BUILD}" \
   -t "${IMAGE_NAME}:${TAG}" \
   --load \
