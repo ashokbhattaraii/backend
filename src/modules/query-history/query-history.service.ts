@@ -18,6 +18,26 @@ export interface CreateQueryHistoryDto {
   apiKeyId?: string;
 }
 
+export interface FormattedSource {
+  id: number;
+  score: number;
+  payload: {
+    documentId: string;
+    chunk: string;
+    fileName: string;
+  };
+}
+
+export interface FormattedQueryHistoryItem {
+  id: string;
+  question: string;
+  answer: string;
+  confidence: number | null;
+  processingTime: number | null;
+  sources: FormattedSource[];
+  createdAt: Date;
+}
+
 @Injectable()
 export class QueryHistoryService {
   private readonly logger = new Logger(QueryHistoryService.name);
@@ -93,11 +113,11 @@ export class QueryHistoryService {
   async getQueryHistoryByUser(
     workspaceId: string,
     userId: string,
-    limit: number = 50,
+    limit: number = 500,
     offset: number = 0,
   ): Promise<QueryHistory[]> {
     try {
-      return await this.prisma.queryHistory.findMany({
+      const records = await this.prisma.queryHistory.findMany({
         where: {
           workspaceId,
           userId,
@@ -106,15 +126,67 @@ export class QueryHistoryService {
         take: limit,
         skip: offset,
       });
+
+      return records;
     } catch (error) {
-      this.logger.error(
-        `Failed to get query history for user ${userId} in org ${workspaceId}:`,
-        error,
-      );
+      this.logger.error('Failed to get formatted history:', error);
       throw error;
     }
   }
 
+  /**
+   * Get formatted query history for a user including document file names in sources
+   */
+  async getFormattedQueryHistoryByUser(
+    workspaceId: string,
+    userId: string,
+    limit: number = 50,
+    offset: number = 0,
+  ): Promise<FormattedQueryHistoryItem[]> {
+    try {
+      const records = await this.prisma.queryHistory.findMany({
+        where: { workspaceId, userId },
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+        skip: offset,
+      });
+
+      const allDocIds = Array.from(new Set(records.flatMap((r) => r.sourceDocuments || [])));
+
+      const docs = allDocIds.length
+        ? await this.prisma.document.findMany({
+            where: { id: { in: allDocIds } },
+            select: { id: true, fileName: true },
+          })
+        : [];
+
+      const docMap: Record<string, string> = {};
+      docs.forEach((d) => {
+        docMap[d.id] = d.fileName;
+      });
+
+      return records.map((record) => ({
+        id: record.id,
+        question: record.question,
+        answer: record.answer || '',
+        confidence: record.confidence ?? null,
+        processingTime: record.processingTimeMs ?? null,
+        sources: (record.sourceDocuments || []).map((docId, index) => ({
+          id: index + 1,
+          score: 0,
+          payload: {
+            documentId: docId,
+            chunk: '',
+            fileName: docMap[docId] ?? docId,
+          },
+        })),
+        createdAt: record.createdAt,
+      }));
+    } catch (error) {
+      this.logger.error('Failed to get formatted history:', error);
+      throw error;
+    }
+  }
   /**
    * Update user feedback for a query
    * @param queryId Query history ID
