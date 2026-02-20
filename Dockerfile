@@ -90,8 +90,8 @@ COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Install production dependencies and rebuild sharp
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts && \
+# Install all dependencies (including Prisma CLI for migrations) and rebuild sharp
+RUN pnpm install --frozen-lockfile --ignore-scripts && \
     pnpm rebuild sharp && \
     pnpm store prune
 
