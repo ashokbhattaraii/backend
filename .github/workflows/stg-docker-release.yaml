@@ -1,5 +1,4 @@
-name: Build and Push Docker Image
-
+name: Staging Build and Push Docker Image
 on:
   push:
     branches: [stage]
