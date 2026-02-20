@@ -4,10 +4,11 @@ import {
   ForbiddenException,
   HttpStatus,
   HttpException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
 import { removeOrgUploadDir } from '@common/utils/upload-path.util';
-import { UserRole } from '@prisma-client';
+import { UserRole, OnboardingStatus, Prisma } from '@prisma-client';
 import { UpdateOrganizationDto } from './dto';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
@@ -735,6 +736,251 @@ export class OrgService {
     return this.prisma.organization.update({
       where: { id },
       data: { allowedDomains: [] },
+    });
+  }
+
+  // ---------------------
+  // Onboarding Progress Methods
+  // ---------------------
+
+  /**
+   * Save or update onboarding progress for a user
+   */
+  async saveOnboardingProgress(
+    userId: string,
+    data: {
+      currentStep: number;
+      formData: Record<string, unknown>;
+      organizationId?: string;
+      workspaceId?: string;
+      documentIds?: string[];
+      status?: string;
+    },
+  ) {
+    const existingProgress = await this.prisma.onboardingProgress.findUnique({
+      where: { userId },
+    });
+
+    if (existingProgress) {
+      return this.prisma.onboardingProgress.update({
+        where: { userId },
+        data: {
+          currentStep: data.currentStep,
+          formData: data.formData as Prisma.InputJsonValue,
+          organizationId: data.organizationId,
+          workspaceId: data.workspaceId,
+          documentIds: data.documentIds || existingProgress.documentIds,
+          status: (data.status as OnboardingStatus) || existingProgress.status,
+          updatedAt: new Date(),
+        },
+      });
+    }
+
+    return this.prisma.onboardingProgress.create({
+      data: {
+        userId,
+        currentStep: data.currentStep,
+        formData: data.formData as Prisma.InputJsonValue,
+        organizationId: data.organizationId,
+        workspaceId: data.workspaceId,
+        documentIds: data.documentIds || [],
+        status: (data.status as OnboardingStatus) || OnboardingStatus.IN_PROGRESS,
+      },
+    });
+  }
+
+  /**
+   * Get onboarding progress for a user
+   */
+  async getOnboardingProgress(userId: string) {
+    return this.prisma.onboardingProgress.findUnique({
+      where: { userId },
+    });
+  }
+
+  /**
+   * Clear onboarding progress for a user
+   */
+  async clearOnboardingProgress(userId: string) {
+    const progress = await this.prisma.onboardingProgress.findUnique({
+      where: { userId },
+    });
+
+    if (!progress) {
+      throw new NotFoundException('No onboarding progress found');
+    }
+
+    await this.prisma.onboardingProgress.delete({
+      where: { userId },
+    });
+
+    return { message: 'Onboarding progress cleared successfully' };
+  }
+
+  /**
+   * Mark onboarding as completed
+   */
+  async completeOnboarding(userId: string) {
+    const progress = await this.prisma.onboardingProgress.findUnique({
+      where: { userId },
+    });
+
+    if (progress) {
+      return this.prisma.onboardingProgress.update({
+        where: { userId },
+        data: {
+          status: 'COMPLETED',
+          updatedAt: new Date(),
+        },
+      });
+    }
+
+    return null;
+  }
+
+  async finalizeOnboarding(userId: string) {
+    // Get onboarding progress
+    const progress = await this.prisma.onboardingProgress.findUnique({
+      where: { userId },
+    });
+
+    if (!progress) {
+      throw new NotFoundException('No onboarding progress found');
+    }
+
+    if (progress.status === 'COMPLETED') {
+      throw new BadRequestException('Onboarding already completed');
+    }
+
+    const formData = progress.formData as Record<string, unknown>;
+
+    // Start transaction to create org + workspace atomically
+    return await this.prisma.$transaction(async (tx) => {
+      let orgId = progress.organizationId;
+      let workspaceId = progress.workspaceId;
+
+      // 1. Create organization if doesn't exist
+      if (!orgId) {
+        const organizationFullName = String(formData.organizationFullName || 'Organization');
+        const orgSlug = `${organizationFullName.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+
+        const org = await tx.organization.create({
+          data: {
+            name: organizationFullName,
+            slug: orgSlug,
+            sector: formData.sector ? String(formData.sector) : null,
+            ownerId: userId,
+            isVerified: true,
+          },
+        });
+        orgId = org.id;
+
+        // Add user as ORG_ADMIN
+        await tx.userOrganizationRole.create({
+          data: {
+            userId,
+            orgId: org.id,
+            role: 'ORG_ADMIN',
+            isActive: true,
+          },
+        });
+      }
+
+      // 2. Create workspace if doesn't exist
+      if (!workspaceId) {
+        const botName = String(formData.botName || 'AI Assistant');
+        const organizationFullName = String(formData.organizationFullName || 'Organization');
+        const workspaceSlug = `${botName.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+
+        const workspace = await tx.workspace.create({
+          data: {
+            name: botName,
+            slug: workspaceSlug,
+            description: `AI Assistant for ${organizationFullName}`,
+            sector: formData.sector ? String(formData.sector) : null,
+            orgId,
+            ownerId: userId,
+            botName,
+            isActive: true,
+          },
+        });
+        workspaceId = workspace.id;
+
+        // Add user as WORKSPACE_ADMIN
+        await tx.userWorkspaceRole.create({
+          data: {
+            userId,
+            workspaceId: workspace.id,
+            orgId,
+            role: 'WORKSPACE_ADMIN',
+            isActive: true,
+          },
+        });
+
+        // Create default workspace settings
+        const adminSettings = await tx.settings.findFirst({
+          orderBy: { createdAt: 'asc' },
+        });
+
+        await tx.workspaceSettings.create({
+          data: {
+            workspaceId: workspace.id,
+            orgId,
+            systemPrompt: adminSettings?.workspacePrompt || undefined,
+          },
+        });
+      }
+
+      // 3. Link uploaded documents to workspace
+      if (progress.documentIds && progress.documentIds.length > 0) {
+        await tx.document.updateMany({
+          where: {
+            id: { in: progress.documentIds },
+            workspaceId: null,
+          },
+          data: { workspaceId },
+        });
+      }
+
+      // 4. Update progress to COMPLETED
+      await tx.onboardingProgress.update({
+        where: { userId },
+        data: {
+          organizationId: orgId,
+          workspaceId,
+          status: 'COMPLETED',
+          updatedAt: new Date(),
+        },
+      });
+
+      // Get workspace details for frontend
+      const workspace = await tx.workspace.findUnique({
+        where: { id: workspaceId },
+        select: { slug: true },
+      });
+
+      return {
+        message: 'Onboarding finalized successfully',
+        organizationId: orgId,
+        workspaceId,
+        workspaceSlug: workspace?.slug,
+        documentIds: progress.documentIds || [],
+      };
+    });
+  }
+
+  /**
+   * Create document for onboarding (no workspace required yet)
+   * Document will be linked to workspace during finalize
+   */
+  async createOnboardingDocument(userId: string, fileName: string, url: string) {
+    return this.prisma.document.create({
+      data: {
+        workspaceId: null,
+        fileName,
+        url,
+        status: 'PENDING',
+      },
     });
   }
 }

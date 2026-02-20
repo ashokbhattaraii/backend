@@ -1,7 +1,7 @@
 import { FastifyMultipartOptions } from '@fastify/multipart';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { getOrgImagesDirPath } from '@common/utils/upload-path.util';
+import { getOrgImagesDirPath, getOnboardingFilesDirPath } from '@common/utils/upload-path.util';
 import { RolesGuard } from '@common/guards/role.guard';
 import { FastifyMultipartFile } from '@common/types/multipart';
 import {
@@ -15,6 +15,7 @@ import {
   GetOrganizationsByApiKeysDto,
   UpdateOrganizationDto,
 } from './dto';
+import { SaveOnboardingProgressDto } from './onboarding-progress.dto';
 import { OrgService } from './org.service';
 import {
   ApiClaimOrganization,
@@ -175,5 +176,79 @@ export class OrgController {
   @ApiUnclaimOrganization()
   async unClaimOrganization(@Param('orgId') orgId: string) {
     return this.orgService.unClaimOrganization(orgId);
+  }
+
+  // ---------------------
+  // Onboarding Progress Endpoints
+  // ---------------------
+
+  @Post('onboarding/progress')
+  async saveOnboardingProgress(
+    @Req() req: { user: { id: string } },
+    @Body() dto: SaveOnboardingProgressDto,
+  ) {
+    return this.orgService.saveOnboardingProgress(req.user.id, dto);
+  }
+
+  @Get('onboarding/progress')
+  async getOnboardingProgress(@Req() req: { user: { id: string } }) {
+    return this.orgService.getOnboardingProgress(req.user.id);
+  }
+
+  @Delete('onboarding/progress')
+  async clearOnboardingProgress(@Req() req: { user: { id: string } }) {
+    return this.orgService.clearOnboardingProgress(req.user.id);
+  }
+
+  @Post('onboarding/complete')
+  async completeOnboarding(@Req() req: { user: { id: string } }) {
+    return this.orgService.completeOnboarding(req.user.id);
+  }
+
+  @Post('onboarding/finalize')
+  async finalizeOnboarding(@Req() req: { user: { id: string } }) {
+    return this.orgService.finalizeOnboarding(req.user.id);
+  }
+
+  @Post('onboarding/upload')
+  async uploadOnboardingDocument(
+    @Req()
+    req: {
+      user: { id: string };
+      file: (options?: FastifyMultipartOptions) => Promise<FastifyMultipartFile | undefined>;
+    },
+  ) {
+    const userId = req.user.id;
+
+    // Request file
+    const mpFile = await requestMultipartFile({
+      fileRequestFn: (opts?: FastifyMultipartOptions) => req.file(opts),
+    });
+
+    // Validate file (presence and MIME type)
+    const file = validateMultipartFile({
+      file: mpFile,
+      allowedMimeTypes: ['application/pdf'],
+      resourceLabel: 'PDF document',
+    });
+
+    // Save file to onboarding directory
+    const destinationDir = getOnboardingFilesDirPath(userId);
+    const { relativePath, originalName } = await persistMultipartFile({
+      file,
+      destinationDir,
+      sizeLimitLabel: '10MB',
+      cleanupEmptyDirOnFailure: true,
+    });
+
+    // Store document record via service
+    const doc = await this.orgService.createOnboardingDocument(userId, originalName, relativePath);
+
+    return {
+      message: 'File uploaded successfully',
+      filename: originalName,
+      url: relativePath,
+      document: doc,
+    };
   }
 }
