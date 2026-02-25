@@ -2,7 +2,7 @@ import { Injectable, Logger, HttpException, HttpStatus } from '@nestjs/common';
 import { QdrantClient } from '@qdrant/js-client-rest';
 import axios, { AxiosResponse, AxiosError } from 'axios';
 import * as fs from 'fs';
-import * as pdfParse from 'pdf-parse';
+import pdfParse from 'pdf-parse';
 import { PrismaService } from '@prisma/prisma.service';
 import { chunkText } from '../../utils/chunking';
 import { createHash } from 'crypto';
@@ -81,6 +81,7 @@ export class EmbeddingService {
 
       let dataBuffer: Buffer;
       try {
+        this.logger.debug(`Reading PDF file: ${filePath}`);
         dataBuffer = fs.readFileSync(filePath);
       } catch (fileError) {
         const errorMessage = fileError instanceof Error ? fileError.message : 'Unknown file error';
@@ -92,11 +93,9 @@ export class EmbeddingService {
         throw error;
       }
 
-      const pdfParseFn = pdfParse as unknown as (input: Buffer) => Promise<{ text: string }>;
-
       let pdfData: { text: string };
       try {
-        pdfData = await pdfParseFn(dataBuffer);
+        pdfData = await pdfParse(dataBuffer);
         if (!pdfData || typeof pdfData.text !== 'string' || !pdfData.text.trim()) {
           const error = new HttpException(
             'PDF appears to be empty or contains no extractable text',
