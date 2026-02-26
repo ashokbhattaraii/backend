@@ -13,6 +13,7 @@ import { UpdateOrganizationDto } from './dto';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
 import { cleanupEmptyDirectory } from '@common/utils/multipart-upload.util';
+import { EmbeddingService } from '@modules/embedding/embedding.service';
 import {
   MemberOrganization,
   Organization,
@@ -26,7 +27,10 @@ import {
 
 @Injectable()
 export class OrgService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private embeddingService: EmbeddingService,
+  ) {}
 
   async createOrganization(name: string, ownerId: string, sector: string): Promise<Organization> {
     const baseSlug = name
@@ -954,6 +958,25 @@ export class OrgService {
           },
           data: { workspaceId },
         });
+      }
+
+      if (progress.documentIds && progress.documentIds.length > 0) {
+        const documents = await this.prisma.document.findMany({
+          where: { id: { in: progress.documentIds } },
+        });
+
+        for (const doc of documents) {
+          try {
+            // Use url as filePath and pass document metadata
+            await this.embeddingService.embedPdfAndStore(workspaceId, doc.url, doc.id, {
+              fileName: doc.fileName,
+            });
+          } catch (error) {
+            // Log error but continue with next document
+            const errorMsg = error instanceof Error ? error.message : 'Unknown embedding error';
+            console.error(`Embedding failed for document ${doc.id}:`, errorMsg);
+          }
+        }
       }
 
       // 4. Update progress to COMPLETED
