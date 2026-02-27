@@ -246,4 +246,12 @@ export class OrgController {
       document: doc,
     };
   }
+
+  @Delete('onboarding/documents/:documentId')
+  async deleteOnboardingDocument(
+    @Param('documentId') documentId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.orgService.deleteOnboardingDocument(req.user.id, documentId);
+  }
 }

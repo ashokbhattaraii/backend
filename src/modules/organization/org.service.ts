@@ -997,4 +997,41 @@ export class OrgService {
       },
     });
   }
+
+  /**
+   * Delete an onboarding document (before onboarding completion)
+   * Deletes the file from disk and removes the database record
+   */
+  async deleteOnboardingDocument(userId: string, documentId: string) {
+    // Get the document with workspaceId: null (onboarding phase)
+    const doc = await this.prisma.document.findFirst({
+      where: {
+        id: documentId,
+        workspaceId: null,
+      },
+    });
+
+    if (!doc) {
+      throw new NotFoundException('Onboarding document not found');
+    }
+
+    // Delete file from disk if it exists
+    if (doc.url) {
+      try {
+        await unlink(join(process.cwd(), doc.url));
+        // Cleanup empty directories up to uploads root
+        const parentDir = dirname(join(process.cwd(), doc.url));
+        await cleanupEmptyDirectory(parentDir).catch(() => undefined);
+      } catch {
+        // File may not exist, continue with database deletion
+      }
+    }
+
+    // Delete document from database
+    await this.prisma.document.delete({
+      where: { id: documentId },
+    });
+
+    return { message: 'Onboarding document deleted successfully' };
+  }
 }
