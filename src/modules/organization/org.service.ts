@@ -871,9 +871,10 @@ export class OrgService {
     }
 
     const formData = progress.formData as Record<string, unknown>;
+    const documentIds = progress.documentIds || [];
 
     // Start transaction to create org + workspace atomically
-    return await this.prisma.$transaction(async (tx) => {
+    const transactionResult = await this.prisma.$transaction(async (tx) => {
       let orgId = progress.organizationId;
       let workspaceId = progress.workspaceId;
 
@@ -950,33 +951,14 @@ export class OrgService {
       }
 
       // 3. Link uploaded documents to workspace
-      if (progress.documentIds && progress.documentIds.length > 0) {
+      if (documentIds.length > 0) {
         await tx.document.updateMany({
           where: {
-            id: { in: progress.documentIds },
+            id: { in: documentIds },
             workspaceId: null,
           },
           data: { workspaceId },
         });
-      }
-
-      if (progress.documentIds && progress.documentIds.length > 0) {
-        const documents = await this.prisma.document.findMany({
-          where: { id: { in: progress.documentIds } },
-        });
-
-        for (const doc of documents) {
-          try {
-            // Use url as filePath and pass document metadata
-            await this.embeddingService.embedPdfAndStore(workspaceId, doc.url, doc.id, {
-              fileName: doc.fileName,
-            });
-          } catch (error) {
-            // Log error but continue with next document
-            const errorMsg = error instanceof Error ? error.message : 'Unknown embedding error';
-            console.error(`Embedding failed for document ${doc.id}:`, errorMsg);
-          }
-        }
       }
 
       // 4. Update progress to COMPLETED
@@ -1001,9 +983,34 @@ export class OrgService {
         organizationId: orgId,
         workspaceId,
         workspaceSlug: workspace?.slug,
-        documentIds: progress.documentIds || [],
+        documentIds,
       };
     });
+
+    // 5. Trigger embedding AFTER transaction
+    if (documentIds.length > 0) {
+      const documents = await this.prisma.document.findMany({
+        where: { id: { in: documentIds } },
+      });
+
+      for (const doc of documents) {
+        try {
+          await this.embeddingService.embedPdfAndStore(
+            transactionResult.workspaceId,
+            doc.url,
+            doc.id,
+            {
+              fileName: doc.fileName,
+            },
+          );
+        } catch (error) {
+          const errorMsg = error instanceof Error ? error.message : 'Unknown embedding error';
+          console.error(`Embedding failed for document ${doc.id}:`, errorMsg);
+        }
+      }
+    }
+
+    return transactionResult;
   }
 
   /**
