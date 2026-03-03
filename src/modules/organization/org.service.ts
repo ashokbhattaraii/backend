@@ -821,7 +821,7 @@ export class OrgService {
    * Mark onboarding as completed and finalize the setup
    * Creates organization, workspace, and links documents
    */
-  async completeOnboarding(userId: string) {
+  async completeOnboarding(userId: string, userEmail: string) {
     // First, mark onboarding as complete
     const progress = await this.prisma.onboardingProgress.findUnique({
       where: { userId },
@@ -846,7 +846,7 @@ export class OrgService {
     });
 
     if (updatedProgress && updatedProgress.status === 'COMPLETED') {
-      return this.finalizeOnboarding(userId);
+      return this.finalizeOnboarding(userId, userEmail);
     }
 
     throw new BadRequestException('Failed to complete onboarding');
@@ -854,9 +854,11 @@ export class OrgService {
 
   /**
    * Internal method to finalize onboarding
-   * Creates organization, workspace, and links uploaded documents
+   * Creates organization (if doesn't exist), workspace, and links uploaded documents
+   * Organization name is derived from email prefix (one org per user)
+   * Workspace name is also derived from email prefix (same as organization name)
    */
-  private async finalizeOnboarding(userId: string) {
+  private async finalizeOnboarding(userId: string, userEmail: string) {
     // Get onboarding progress
     const progress = await this.prisma.onboardingProgress.findUnique({
       where: { userId },
@@ -866,55 +868,60 @@ export class OrgService {
       throw new NotFoundException('No onboarding progress found');
     }
 
-    const formData = progress.formData as Record<string, unknown>;
+    // const formData = progress.formData as Record<string, unknown>;
 
     // Start transaction to create org + workspace atomically
     return await this.prisma.$transaction(async (tx) => {
       let orgId = progress.organizationId;
       let workspaceId = progress.workspaceId;
 
-      // 1. Create organization if doesn't exist
+      // 1. Get or create organization (one org per user based on email)
       if (!orgId) {
-        const organizationFullName = String(formData.organizationFullName || 'Organization');
-        const orgSlug = `${organizationFullName.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+        const emailPrefix = userEmail.split('@')[0] || 'user';
 
-        const org = await tx.organization.create({
-          data: {
-            name: organizationFullName,
-            slug: orgSlug,
-            sector: formData.sector ? String(formData.sector) : null,
-            ownerId: userId,
-            isVerified: true,
-          },
+        // Check if organization already exists for this user
+        let org = await tx.organization.findFirst({
+          where: { ownerId: userId },
         });
+
+        // If not, create it
+        if (!org) {
+          const orgSlug = `${emailPrefix.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now()}`;
+          org = await tx.organization.create({
+            data: {
+              name: emailPrefix,
+              slug: orgSlug,
+              ownerId: userId,
+              isVerified: true,
+            },
+          });
+
+          // Add user as ORG_ADMIN
+          await tx.userOrganizationRole.create({
+            data: {
+              userId,
+              orgId: org.id,
+              role: 'ORG_ADMIN',
+              isActive: true,
+            },
+          });
+        }
         orgId = org.id;
-
-        // Add user as ORG_ADMIN
-        await tx.userOrganizationRole.create({
-          data: {
-            userId,
-            orgId: org.id,
-            role: 'ORG_ADMIN',
-            isActive: true,
-          },
-        });
       }
 
-      // 2. Create workspace if doesn't exist
+      // 2. Create workspace (always new - user can have multiple workspaces)
       if (!workspaceId) {
-        const botName = String(formData.botName || 'AI Assistant');
-        const organizationFullName = String(formData.organizationFullName || 'Organization');
-        const workspaceSlug = `${botName.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+        // Use email prefix for workspace name (same as organization)
+        const emailPrefix = userEmail.split('@')[0] || 'user';
+        const workspaceSlug = `${emailPrefix.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${Date.now()}`;
 
         const workspace = await tx.workspace.create({
           data: {
-            name: botName,
+            name: emailPrefix,
             slug: workspaceSlug,
-            description: `AI Assistant for ${organizationFullName}`,
-            sector: formData.sector ? String(formData.sector) : null,
+            description: `Workspace for ${userEmail}`,
             orgId,
             ownerId: userId,
-            botName,
             isActive: true,
           },
         });
