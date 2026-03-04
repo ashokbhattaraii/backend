@@ -201,8 +201,8 @@ export class OrgController {
   }
 
   @Post('onboarding/complete')
-  async completeOnboarding(@Req() req: { user: { id: string } }) {
-    return this.orgService.completeOnboarding(req.user.id);
+  async completeOnboarding(@Req() req: { user: { id: string; email: string } }) {
+    return this.orgService.completeOnboarding(req.user.id, req.user.email);
   }
 
   @Post('onboarding/upload')
@@ -245,5 +245,13 @@ export class OrgController {
       url: relativePath,
       document: doc,
     };
+  }
+
+  @Delete('onboarding/documents/:documentId')
+  async deleteOnboardingDocument(
+    @Param('documentId') documentId: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.orgService.deleteOnboardingDocument(req.user.id, documentId);
   }
 }
