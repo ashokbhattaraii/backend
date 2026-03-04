@@ -891,6 +891,7 @@ export class OrgService {
             data: {
               name: emailPrefix,
               slug: orgSlug,
+              sector: 'banking',
               ownerId: userId,
               isVerified: true,
             },
@@ -919,6 +920,7 @@ export class OrgService {
           data: {
             name: emailPrefix,
             slug: workspaceSlug,
+            sector: 'banking',
             description: `Workspace for ${userEmail}`,
             orgId,
             ownerId: userId,
