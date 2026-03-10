@@ -5,7 +5,8 @@ import { PrismaService } from '@prisma/prisma.service';
 import { SearchResultDto as SearchResult, RAGResponseDto as RAGResponse } from './dto';
 import { UUID } from 'node:crypto';
 import { ChatOpenAI } from '@langchain/openai';
-import { HumanMessage, ToolMessage, BaseMessage } from '@langchain/core/messages';
+
+import { HumanMessage, ToolMessage, BaseMessage, AIMessage } from '@langchain/core/messages';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { WorkspaceMcpToolService } from '../workspace-mcp-tools/workspace-mcptool-service';
@@ -384,6 +385,8 @@ export class RAGService {
           sources: includeMetadata ? toolSources : [],
           confidence: result.toolsUsed ? 100 : 0,
           processingTime,
+          totalTokensUsed: result.totalTokens ?? 0,
+          costUsd: result.costUsd,
         };
       } else {
         // Use document context without tools
@@ -439,6 +442,8 @@ export class RAGService {
               : [],
           confidence: +avgScore < 0.4 ? 0 : Math.round(confidence),
           processingTime,
+          totalTokensUsed: result.totalTokens ?? 0,
+          costUsd: result.costUsd,
         };
       }
     } catch (error) {
@@ -543,6 +548,8 @@ export class RAGService {
             })),
         confidence: Math.round(confidence),
         processingTime,
+        totalTokensUsed: result.totalTokens ?? 0,
+        costUsd: result.costUsd,
       };
     } catch (error) {
       this.logger.error('Failed to process RAG query:', error);
@@ -560,7 +567,14 @@ export class RAGService {
     apiKey: string,
     workspaceId?: string,
     useAllServers: boolean = false,
-  ): Promise<{ answer: string; toolsUsed?: string[] }> {
+  ): Promise<{
+    answer: string;
+    toolsUsed?: string[];
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+    costUsd?: number;
+  }> {
     try {
       const provider =
         llmProvider === 'ollama'
@@ -572,6 +586,9 @@ export class RAGService {
           : {};
 
       // Create model
+      this.logger.debug(
+        `Invoking LLM - provider=${llmProvider ?? 'default'} apiKeySet=${!!apiKey}`,
+      );
       const model = new ChatOpenAI({
         apiKey,
         model: chatModel,
@@ -590,8 +607,16 @@ export class RAGService {
             `${systemPrompt}\n\nContext:\n${context}\n\nQuestion: ${query}\n\nAnswer based on the context provided.`,
           ),
         ];
-        const response = await model.invoke(messages);
-        return { answer: String(response.content).trim() };
+
+        const { response, promptTokens, completionTokens, totalTokens, costUsd } =
+          await this.callModelWithUsage(model, messages, llmProvider, chatModel);
+        return {
+          answer: String(response.content).trim(),
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          costUsd,
+        };
       }
 
       // Tools mode: Load and use MCP tools
@@ -711,8 +736,15 @@ export class RAGService {
           ),
         ];
 
-        const response = await model.invoke(messages);
-        return { answer: String(response.content).trim() };
+        const { response, promptTokens, completionTokens, totalTokens, costUsd } =
+          await this.callModelWithUsage(model, messages, llmProvider, chatModel);
+        return {
+          answer: String(response.content).trim(),
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          costUsd,
+        };
       }
 
       // Use tools
@@ -769,6 +801,87 @@ export class RAGService {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`Answer generation failed: ${errorMessage}`);
     }
+  }
+
+  private estimateCost(prompt: number, completion: number, modelName: string): number {
+    const prices: Record<string, { prompt: number; completion: number }> = {
+      'gpt-4.1-2025-04-14': { prompt: 10.0, completion: 30.0 }, // using GPT-4-turbo rates
+      'gpt-4o-2024-11-20': { prompt: 5.0, completion: 15.0 },
+      'gpt-5-mini': { prompt: 0.15, completion: 0.6 }, // using GPT-4o-mini rates
+      'gpt-5': { prompt: 30.0, completion: 60.0 }, // using GPT-4 rates
+    };
+
+    const rate = prices[modelName.toLowerCase()] ?? { prompt: 0, completion: 0 };
+    return (prompt * rate.prompt + completion * rate.completion) / 1_000_000;
+  }
+
+  private async callModelWithUsage(
+    model: ChatOpenAI,
+    messages: BaseMessage[],
+    llmProvider: string,
+    modelName?: string,
+  ): Promise<{
+    response: AIMessage;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    costUsd: number;
+  }> {
+    const response = await model.invoke(messages);
+
+    let promptTokens = 0;
+    let completionTokens = 0;
+    let totalTokens = 0;
+    let costUsd = 0;
+
+    // ───────────────────────────────
+    // Try to read real usage stats
+    // ───────────────────────────────
+
+    // Most common locations in recent @langchain/openai versions
+    const usage = (response as AIMessage).usage_metadata as {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      total_tokens?: number;
+      input_tokens?: number;
+      [key: string]: unknown;
+    } | null;
+
+    this.logger.debug(
+      `OpenAI raw usage metadata: ${JSON.stringify(usage ?? response.response_metadata ?? {})}`,
+    );
+
+    if (usage && llmProvider.toLowerCase() === 'openai') {
+      promptTokens = Number(usage.input_tokens ?? usage.prompt_tokens ?? usage.prompt ?? 0);
+
+      completionTokens = Number(
+        usage.output_tokens ?? usage.completion_tokens ?? usage.completion ?? 0,
+      );
+
+      totalTokens = Number(usage.total_tokens ?? promptTokens + completionTokens);
+
+      // Get model name — prefer explicit param > model.model > fallback
+      const resolvedModelName = modelName ?? (model.model as string) ?? '';
+
+      costUsd = this.estimateCost(promptTokens, completionTokens, resolvedModelName);
+
+      this.logger.debug(
+        `OpenAI parsed usage: prompt=${promptTokens} completion=${completionTokens} total=${totalTokens} cost=${costUsd.toFixed(6)} model=${resolvedModelName}`,
+      );
+    }
+
+    // Warn when OpenAI response is missing usage (should be rare in 2025+)
+    if (llmProvider.toLowerCase() === 'openai' && !usage) {
+      this.logger.warn(`OpenAI response missing usage metadata`);
+    }
+
+    this.logger.debug(
+      `LLM usage | provider=${llmProvider} | ` +
+        `p=${promptTokens} c=${completionTokens} t=${totalTokens} | ` +
+        `${costUsd.toFixed(4)}`,
+    );
+
+    return { response, promptTokens, completionTokens, totalTokens, costUsd };
   }
 
   private async generateEmbedding(text: string, embeddingModel: string): Promise<number[]> {

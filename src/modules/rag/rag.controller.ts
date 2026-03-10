@@ -112,6 +112,8 @@ export class RAGController {
           response.sources.map((source) => source.payload.chunk).join(' '),
         );
         const answerTokens = this.estimateTokenCount(response.answer);
+        const totalTokensUsed = response.totalTokensUsed ?? contextTokens + answerTokens;
+        const cost = response.costUsd;
         await this.queryHistoryService.createQueryHistory({
           workspaceId,
           userId: req.user?.id,
@@ -121,7 +123,8 @@ export class RAGController {
           sourceDocuments: [...new Set(sourceDocuments)],
           contextTokens,
           processingTimeMs: response.processingTime,
-          totalTokensUsed: contextTokens + answerTokens,
+          totalTokensUsed,
+          cost,
           ipAddress: req.ip,
           userAgent: req.headers?.['user-agent'],
         });
@@ -163,6 +166,8 @@ export class RAGController {
           response.sources.map((source) => source.payload.chunk).join(' '),
         );
         const answerTokens = this.estimateTokenCount(response.answer);
+        const totalTokensUsed = response.totalTokensUsed ?? contextTokens + answerTokens;
+        const cost = response.costUsd;
 
         await this.queryHistoryService.createQueryHistory({
           workspaceId: null,
@@ -173,7 +178,8 @@ export class RAGController {
           sourceDocuments: [...new Set(sourceDocuments)],
           contextTokens,
           processingTimeMs: response.processingTime,
-          totalTokensUsed: contextTokens + answerTokens,
+          totalTokensUsed,
+          cost,
           ipAddress: req.ip,
           userAgent: req.headers?.['user-agent'],
         });
@@ -223,6 +229,8 @@ export class RAGController {
           response.sources.map((source) => source.payload.chunk).join(' '),
         );
         const answerTokens = this.estimateTokenCount(response.answer);
+        const totalTokensUsed = response.totalTokensUsed ?? contextTokens + answerTokens;
+        const cost = response.costUsd;
 
         await this.queryHistoryService.createQueryHistory({
           workspaceId,
@@ -233,7 +241,8 @@ export class RAGController {
           sourceDocuments: [...new Set(sourceDocuments)],
           contextTokens,
           processingTimeMs: response.processingTime,
-          totalTokensUsed: contextTokens + answerTokens,
+          totalTokensUsed,
+          cost,
           ipAddress: req.ip,
           userAgent: req.headers?.['user-agent'],
         });
