@@ -14,6 +14,7 @@ import { MCPClientUtils } from '../mcp-tool/mcp-client.utils';
 import { MCPServerConfig } from '../mcp-tool/mcp-client.interface';
 import { decryptPayload } from '@utils/decrypt';
 import { createToolEmbeddings, searchTools, MCPTool } from '@utils/mcp-discovery';
+import { estimateLLMCost } from '@utils/llmCostCalculator';
 
 interface OllamaModel {
   name: string;
@@ -803,18 +804,6 @@ export class RAGService {
     }
   }
 
-  private estimateCost(prompt: number, completion: number, modelName: string): number {
-    const prices: Record<string, { prompt: number; completion: number }> = {
-      'gpt-4.1-2025-04-14': { prompt: 10.0, completion: 30.0 }, // using GPT-4-turbo rates
-      'gpt-4o-2024-11-20': { prompt: 5.0, completion: 15.0 },
-      'gpt-5-mini': { prompt: 0.15, completion: 0.6 }, // using GPT-4o-mini rates
-      'gpt-5': { prompt: 30.0, completion: 60.0 }, // using GPT-4 rates
-    };
-
-    const rate = prices[modelName.toLowerCase()] ?? { prompt: 0, completion: 0 };
-    return (prompt * rate.prompt + completion * rate.completion) / 1_000_000;
-  }
-
   private async callModelWithUsage(
     model: ChatOpenAI,
     messages: BaseMessage[],
@@ -863,7 +852,7 @@ export class RAGService {
       // Get model name — prefer explicit param > model.model > fallback
       const resolvedModelName = modelName ?? (model.model as string) ?? '';
 
-      costUsd = this.estimateCost(promptTokens, completionTokens, resolvedModelName);
+      costUsd = estimateLLMCost(promptTokens, completionTokens, resolvedModelName);
 
       this.logger.debug(
         `OpenAI parsed usage: prompt=${promptTokens} completion=${completionTokens} total=${totalTokens} cost=${costUsd.toFixed(6)} model=${resolvedModelName}`,
