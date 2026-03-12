@@ -145,6 +145,17 @@ export class RAGResponseDto {
     example: 1247,
   })
   processingTime: number;
+  @ApiPropertyOptional({
+    description: 'Total tokens used in the query and response',
+    example: 350,
+  })
+  totalTokensUsed?: number;
+
+  @ApiPropertyOptional({
+    description: 'Estimated USD cost for the query',
+    example: 0.0123,
+  })
+  costUsd?: number;
 }
 export class SemanticSearchResponseDto {
   @ApiProperty({
