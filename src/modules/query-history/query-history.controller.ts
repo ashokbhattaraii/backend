@@ -69,12 +69,22 @@ export class QueryHistoryController {
   @ApiGetOrganizationUsageSummary()
   async getOrganizationUsageSummary(
     @Param('orgId') orgId: string,
-    // @Query('startDate') startDate?: string,
-    // @Query('endDate') endDate?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
   ) {
-    // const start_date = startDate ? new Date(startDate) : undefined;
-    // const end_date = endDate ? new Date(endDate) : undefined;
+    let start: Date | undefined;
+    let end: Date | undefined;
 
-    return this.queryHistoryService.getQueryStatisticsByOrg(orgId);
+    if (startDate) {
+      start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+    }
+
+    if (endDate) {
+      end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+    }
+
+    return this.queryHistoryService.getQueryStatisticsByOrg(orgId, start, end);
   }
 }

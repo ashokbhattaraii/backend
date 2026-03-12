@@ -310,7 +310,13 @@ export class QueryHistoryService {
     totalCost: number;
   }> {
     try {
-      const whereClause: Prisma.QueryHistoryWhereInput = { orgId };
+      const whereClause: {
+        orgId: string;
+        createdAt?: {
+          gte?: Date;
+          lte?: Date;
+        };
+      } = { orgId };
 
       if (startDate || endDate) {
         whereClause.createdAt = {};

@@ -241,8 +241,8 @@ model QueryHistory {
   createdAt        DateTime @default(now()) @db.Timestamptz
 
   // Relations
-  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  organization Organization? @relation(fields:  [orgId], references: [id], onDelete: Cascade)
+  workspace    Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   @@index([workspaceId, createdAt])
   @@index([orgId, createdAt])
