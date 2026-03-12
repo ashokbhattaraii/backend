@@ -24,7 +24,7 @@ export const ApiGetUserHistory = () =>
     ApiResponse({ status: 404, description: 'No history found for user' }),
   );
 
-export const ApiGetOrganizationUsageSummary = () =>
+export const ApiGetOrganizationUsageReport = () =>
   applyDecorators(
     ApiOperation({
       summary: 'Get aggregated AI usage statistics for an organization',
@@ -48,6 +48,25 @@ export const ApiGetOrganizationUsageSummary = () =>
       required: false,
       description: 'End date for filtering usage (YYYY-MM-DD)',
       example: '2026-03-12',
+    }),
+
+    // optional user filter + pagination for combined response
+    ApiQuery({
+      name: 'userId',
+      required: false,
+      description: 'Optional user ID to filter results',
+    }),
+    ApiQuery({
+      name: 'limit',
+      required: false,
+      description: 'Number of query records to return (when combined)',
+      example: 50,
+    }),
+    ApiQuery({
+      name: 'offset',
+      required: false,
+      description: 'Pagination offset (when combined)',
+      example: 0,
     }),
 
     ApiOkResponse({

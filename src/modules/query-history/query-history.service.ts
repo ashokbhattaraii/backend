@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
-import { Prisma, QueryHistory } from '@prisma-client';
+import { QueryHistory } from '@prisma-client';
 
 export interface CreateQueryHistoryDto {
   workspaceId?: string | null;
@@ -232,119 +232,70 @@ export class QueryHistoryService {
     }
   }
 
-  /**
-   * Get query statistics for an organization
-   * @param workspaceId Workspace ID
-   * @param startDate Start date for statistics
-   * @param endDate End date for statistics
-   * @returns Query statistics
-   */
-  async getQueryStatistics(
-    workspaceId: string,
-    startDate?: Date,
-    endDate?: Date,
-  ): Promise<{
-    totalQueries: number;
-    avgConfidence: number;
-    avgProcessingTime: number;
-    avgTokensUsed: number;
-    totalCost: number;
-  }> {
-    try {
-      const whereClause: {
-        workspaceId: string;
-        createdAt?: {
-          gte?: Date;
-          lte?: Date;
-        };
-      } = { workspaceId };
-
-      if (startDate || endDate) {
-        whereClause.createdAt = {};
-        if (startDate) whereClause.createdAt.gte = startDate;
-        if (endDate) whereClause.createdAt.lte = endDate;
-      }
-
-      const stats = await this.prisma.queryHistory.aggregate({
-        where: whereClause,
-        _count: { id: true },
-        _avg: {
-          confidence: true,
-          processingTimeMs: true,
-          totalTokensUsed: true,
-          cost: true,
-        },
-        _sum: {
-          cost: true,
-        },
-      });
-
-      return {
-        totalQueries: stats._count.id,
-        avgConfidence: stats._avg.confidence || 0,
-        avgProcessingTime: stats._avg.processingTimeMs || 0,
-        avgTokensUsed: stats._avg.totalTokensUsed || 0,
-        totalCost: Number(stats._sum.cost) || 0,
-      };
-    } catch (error) {
-      this.logger.error(`Failed to get query statistics for org ${workspaceId}:`, error);
-      throw error;
-    }
-  }
-
-  /**
-   * Get query statistics aggregated by organization
-   * @param orgId Organization ID
-   * @param startDate Start date for statistics
-   * @param endDate End date for statistics
-   */
-  async getQueryStatisticsByOrg(
+  async getOrgUsageCombined(
     orgId: string,
+    userId?: string,
     startDate?: Date,
     endDate?: Date,
+    limit: number = 50,
+    offset: number = 0,
   ): Promise<{
-    totalQueries: number;
-    avgConfidence: number;
-    avgProcessingTime: number;
-    avgTokensUsed: number;
-    totalCost: number;
+    stats: {
+      totalQueries: number;
+      avgConfidence: number;
+      avgProcessingTime: number;
+      avgTokensUsed: number;
+      totalCost: number;
+    };
+    queries: { items: QueryHistory[]; total: number };
   }> {
     try {
+      const MAX_LIMIT = 100;
+      const take = Math.min(limit, MAX_LIMIT);
+
       const whereClause: {
         orgId: string;
-        createdAt?: {
-          gte?: Date;
-          lte?: Date;
-        };
+        userId?: string;
+        createdAt?: { gte?: Date; lte?: Date };
       } = { orgId };
 
+      if (userId) whereClause.userId = userId;
       if (startDate || endDate) {
         whereClause.createdAt = {};
         if (startDate) whereClause.createdAt.gte = startDate;
         if (endDate) whereClause.createdAt.lte = endDate;
       }
 
-      const stats = await this.prisma.queryHistory.aggregate({
-        where: whereClause,
-        _count: { id: true },
-        _avg: {
-          confidence: true,
-          processingTimeMs: true,
-          totalTokensUsed: true,
-          cost: true,
-        },
-        _sum: {
-          cost: true,
-        },
-      });
+      const [agg, total, items] = await Promise.all([
+        this.prisma.queryHistory.aggregate({
+          where: whereClause,
+          _count: { id: true },
+          _avg: {
+            confidence: true,
+            processingTimeMs: true,
+            totalTokensUsed: true,
+            cost: true,
+          },
+          _sum: { cost: true },
+        }),
+        this.prisma.queryHistory.count({ where: whereClause }),
+        this.prisma.queryHistory.findMany({
+          where: whereClause,
+          orderBy: { createdAt: 'desc' },
+          take,
+          skip: offset,
+        }),
+      ]);
 
-      return {
-        totalQueries: stats._count.id,
-        avgConfidence: stats._avg.confidence || 0,
-        avgProcessingTime: stats._avg.processingTimeMs || 0,
-        avgTokensUsed: stats._avg.totalTokensUsed || 0,
-        totalCost: Number(stats._sum.cost) || 0,
+      const stats = {
+        totalQueries: agg._count.id,
+        avgConfidence: agg._avg.confidence || 0,
+        avgProcessingTime: agg._avg.processingTimeMs || 0,
+        avgTokensUsed: agg._avg.totalTokensUsed || 0,
+        totalCost: Number(agg._sum.cost) || 0,
       };
+
+      return { stats, queries: { items, total } };
     } catch (error) {
       this.logger.error(`Failed to get query statistics for org ${orgId}:`, error);
       throw error;
