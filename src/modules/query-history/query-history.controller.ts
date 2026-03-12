@@ -1,7 +1,16 @@
-import { Controller, Get, HttpException, HttpStatus, Query, Headers, Req } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpException,
+  HttpStatus,
+  Query,
+  Headers,
+  Req,
+  Param,
+} from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
-import { ApiGetUserHistory } from './query-history.docs';
+import { ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiGetOrganizationUsageSummary, ApiGetUserHistory } from './query-history.docs';
 import { RolesGuard } from '@common/guards/role.guard';
 import { QueryHistoryService } from './query-history.service';
 import { PrismaService } from '@prisma/prisma.service';
@@ -54,5 +63,18 @@ export class QueryHistoryController {
       limit,
       offset,
     );
+  }
+
+  @Get('org/:orgId/usage/summary')
+  @ApiGetOrganizationUsageSummary()
+  async getOrganizationUsageSummary(
+    @Param('orgId') orgId: string,
+    // @Query('startDate') startDate?: string,
+    // @Query('endDate') endDate?: string,
+  ) {
+    // const start_date = startDate ? new Date(startDate) : undefined;
+    // const end_date = endDate ? new Date(endDate) : undefined;
+
+    return this.queryHistoryService.getQueryStatisticsByOrg(orgId);
   }
 }
