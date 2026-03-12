@@ -42,6 +42,30 @@ export class RAGService {
     private readonly mcpClientUtils: MCPClientUtils,
   ) {}
 
+  private parseGenericUsage(usage: Record<string, unknown>): {
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  } {
+    const promptTokens = Number(usage?.input_tokens ?? usage?.prompt_tokens ?? usage?.prompt ?? 0);
+    const completionTokens = Number(
+      usage?.output_tokens ?? usage?.completion_tokens ?? usage?.completion ?? 0,
+    );
+    const totalTokens = Number(usage?.total_tokens ?? promptTokens + completionTokens);
+
+    return { promptTokens, completionTokens, totalTokens };
+  }
+
+  private extractUsageFromResponse(response: AIMessage): Record<string, unknown> | null {
+    // Try multiple locations for usage metadata
+    const metadata = (response as AIMessage).usage_metadata;
+    if (metadata) {
+      return metadata as Record<string, unknown>;
+    }
+    const tokenUsage = response.response_metadata?.tokenUsage;
+    return tokenUsage ? (tokenUsage as Record<string, unknown>) : null;
+  }
+
   private jsonSchemaToZod(schema: Record<string, unknown> | undefined): z.ZodTypeAny {
     if (!schema || !schema.properties) {
       return z.object({});
@@ -817,60 +841,59 @@ export class RAGService {
     costUsd: number;
   }> {
     const response = await model.invoke(messages);
+    const provider = llmProvider.toLowerCase();
 
-    let promptTokens = 0;
-    let completionTokens = 0;
-    let totalTokens = 0;
-    let costUsd = 0;
+    const usageStats = {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      costUsd: 0,
+    };
 
     // ───────────────────────────────
     // Try to read real usage stats
     // ───────────────────────────────
 
-    // Most common locations in recent @langchain/openai versions
-    const usage = (response as AIMessage).usage_metadata as {
-      prompt_tokens?: number;
-      completion_tokens?: number;
-      total_tokens?: number;
-      input_tokens?: number;
-      [key: string]: unknown;
-    } | null;
+    const usage = this.extractUsageFromResponse(response);
 
     this.logger.debug(
-      `OpenAI raw usage metadata: ${JSON.stringify(usage ?? response.response_metadata ?? {})}`,
+      `LLM raw usage metadata: ${JSON.stringify(usage ?? response.response_metadata ?? {})}`,
     );
 
-    if (usage && llmProvider.toLowerCase() === 'openai') {
-      promptTokens = Number(usage.input_tokens ?? usage.prompt_tokens ?? usage.prompt ?? 0);
+    if (usage) {
+      switch (provider) {
+        case 'openai': {
+          Object.assign(usageStats, this.parseGenericUsage(usage as Record<string, unknown>));
+          const resolvedModelName = modelName ?? (model.model as string) ?? '';
+          usageStats.costUsd = estimateLLMCost(
+            usageStats.promptTokens,
+            usageStats.completionTokens,
+            resolvedModelName,
+          );
 
-      completionTokens = Number(
-        usage.output_tokens ?? usage.completion_tokens ?? usage.completion ?? 0,
-      );
+          this.logger.debug(
+            `OpenAI parsed usage: prompt=${usageStats.promptTokens} completion=${usageStats.completionTokens} total=${usageStats.totalTokens} cost=${usageStats.costUsd.toFixed(6)} model=${resolvedModelName}`,
+          );
+          break;
+        }
 
-      totalTokens = Number(usage.total_tokens ?? promptTokens + completionTokens);
-
-      // Get model name — prefer explicit param > model.model > fallback
-      const resolvedModelName = modelName ?? (model.model as string) ?? '';
-
-      costUsd = estimateLLMCost(promptTokens, completionTokens, resolvedModelName);
-
-      this.logger.debug(
-        `OpenAI parsed usage: prompt=${promptTokens} completion=${completionTokens} total=${totalTokens} cost=${costUsd.toFixed(6)} model=${resolvedModelName}`,
-      );
+        default:
+          // For other providers, attempt generic parsing
+          break;
+      }
     }
 
-    // Warn when OpenAI response is missing usage (should be rare in 2025+)
-    if (llmProvider.toLowerCase() === 'openai' && !usage) {
-      this.logger.warn(`OpenAI response missing usage metadata`);
+    if (!usage && provider === 'openai') {
+      this.logger.warn(`${provider} response missing usage metadata`);
     }
 
     this.logger.debug(
-      `LLM usage | provider=${llmProvider} | ` +
-        `p=${promptTokens} c=${completionTokens} t=${totalTokens} | ` +
-        `${costUsd.toFixed(4)}`,
+      `LLM usage | provider=${provider} | ` +
+        `p=${usageStats.promptTokens} c=${usageStats.completionTokens} t=${usageStats.totalTokens} | ` +
+        `${usageStats.costUsd.toFixed(4)}`,
     );
 
-    return { response, promptTokens, completionTokens, totalTokens, costUsd };
+    return { response, ...usageStats };
   }
 
   private async generateEmbedding(text: string, embeddingModel: string): Promise<number[]> {
