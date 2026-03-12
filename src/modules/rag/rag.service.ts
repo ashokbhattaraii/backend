@@ -5,7 +5,8 @@ import { PrismaService } from '@prisma/prisma.service';
 import { SearchResultDto as SearchResult, RAGResponseDto as RAGResponse } from './dto';
 import { UUID } from 'node:crypto';
 import { ChatOpenAI } from '@langchain/openai';
-import { HumanMessage, ToolMessage, BaseMessage } from '@langchain/core/messages';
+
+import { HumanMessage, ToolMessage, BaseMessage, AIMessage } from '@langchain/core/messages';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { WorkspaceMcpToolService } from '../workspace-mcp-tools/workspace-mcptool-service';
@@ -13,6 +14,7 @@ import { MCPClientUtils } from '../mcp-tool/mcp-client.utils';
 import { MCPServerConfig } from '../mcp-tool/mcp-client.interface';
 import { decryptPayload } from '@utils/decrypt';
 import { createToolEmbeddings, searchTools, MCPTool } from '@utils/mcp-discovery';
+import { estimateLLMCost } from '@utils/llmCostCalculator';
 
 interface OllamaModel {
   name: string;
@@ -39,6 +41,30 @@ export class RAGService {
     private readonly workspaceMcpToolService: WorkspaceMcpToolService,
     private readonly mcpClientUtils: MCPClientUtils,
   ) {}
+
+  private parseGenericUsage(usage: Record<string, unknown>): {
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  } {
+    const promptTokens = Number(usage?.input_tokens ?? usage?.prompt_tokens ?? usage?.prompt ?? 0);
+    const completionTokens = Number(
+      usage?.output_tokens ?? usage?.completion_tokens ?? usage?.completion ?? 0,
+    );
+    const totalTokens = Number(usage?.total_tokens ?? promptTokens + completionTokens);
+
+    return { promptTokens, completionTokens, totalTokens };
+  }
+
+  private extractUsageFromResponse(response: AIMessage): Record<string, unknown> | null {
+    // Try multiple locations for usage metadata
+    const metadata = (response as AIMessage).usage_metadata;
+    if (metadata) {
+      return metadata as Record<string, unknown>;
+    }
+    const tokenUsage = response.response_metadata?.tokenUsage;
+    return tokenUsage ? (tokenUsage as Record<string, unknown>) : null;
+  }
 
   private jsonSchemaToZod(schema: Record<string, unknown> | undefined): z.ZodTypeAny {
     if (!schema || !schema.properties) {
@@ -384,6 +410,8 @@ export class RAGService {
           sources: includeMetadata ? toolSources : [],
           confidence: result.toolsUsed ? 100 : 0,
           processingTime,
+          totalTokensUsed: result.totalTokens ?? 0,
+          costUsd: result.costUsd,
         };
       } else {
         // Use document context without tools
@@ -439,6 +467,8 @@ export class RAGService {
               : [],
           confidence: +avgScore < 0.4 ? 0 : Math.round(confidence),
           processingTime,
+          totalTokensUsed: result.totalTokens ?? 0,
+          costUsd: result.costUsd,
         };
       }
     } catch (error) {
@@ -543,6 +573,8 @@ export class RAGService {
             })),
         confidence: Math.round(confidence),
         processingTime,
+        totalTokensUsed: result.totalTokens ?? 0,
+        costUsd: result.costUsd,
       };
     } catch (error) {
       this.logger.error('Failed to process RAG query:', error);
@@ -560,7 +592,14 @@ export class RAGService {
     apiKey: string,
     workspaceId?: string,
     useAllServers: boolean = false,
-  ): Promise<{ answer: string; toolsUsed?: string[] }> {
+  ): Promise<{
+    answer: string;
+    toolsUsed?: string[];
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+    costUsd?: number;
+  }> {
     try {
       const provider =
         llmProvider === 'ollama'
@@ -572,6 +611,9 @@ export class RAGService {
           : {};
 
       // Create model
+      this.logger.debug(
+        `Invoking LLM - provider=${llmProvider ?? 'default'} apiKeySet=${!!apiKey}`,
+      );
       const model = new ChatOpenAI({
         apiKey,
         model: chatModel,
@@ -590,8 +632,16 @@ export class RAGService {
             `${systemPrompt}\n\nContext:\n${context}\n\nQuestion: ${query}\n\nAnswer based on the context provided.`,
           ),
         ];
-        const response = await model.invoke(messages);
-        return { answer: String(response.content).trim() };
+
+        const { response, promptTokens, completionTokens, totalTokens, costUsd } =
+          await this.callModelWithUsage(model, messages, llmProvider, chatModel);
+        return {
+          answer: String(response.content).trim(),
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          costUsd,
+        };
       }
 
       // Tools mode: Load and use MCP tools
@@ -711,8 +761,15 @@ export class RAGService {
           ),
         ];
 
-        const response = await model.invoke(messages);
-        return { answer: String(response.content).trim() };
+        const { response, promptTokens, completionTokens, totalTokens, costUsd } =
+          await this.callModelWithUsage(model, messages, llmProvider, chatModel);
+        return {
+          answer: String(response.content).trim(),
+          promptTokens,
+          completionTokens,
+          totalTokens,
+          costUsd,
+        };
       }
 
       // Use tools
@@ -769,6 +826,74 @@ export class RAGService {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       throw new Error(`Answer generation failed: ${errorMessage}`);
     }
+  }
+
+  private async callModelWithUsage(
+    model: ChatOpenAI,
+    messages: BaseMessage[],
+    llmProvider: string,
+    modelName?: string,
+  ): Promise<{
+    response: AIMessage;
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+    costUsd: number;
+  }> {
+    const response = await model.invoke(messages);
+    const provider = llmProvider.toLowerCase();
+
+    const usageStats = {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      costUsd: 0,
+    };
+
+    // ───────────────────────────────
+    // Try to read real usage stats
+    // ───────────────────────────────
+
+    const usage = this.extractUsageFromResponse(response);
+
+    this.logger.debug(
+      `LLM raw usage metadata: ${JSON.stringify(usage ?? response.response_metadata ?? {})}`,
+    );
+
+    if (usage) {
+      switch (provider) {
+        case 'openai': {
+          Object.assign(usageStats, this.parseGenericUsage(usage as Record<string, unknown>));
+          const resolvedModelName = modelName ?? (model.model as string) ?? '';
+          usageStats.costUsd = estimateLLMCost(
+            usageStats.promptTokens,
+            usageStats.completionTokens,
+            resolvedModelName,
+          );
+
+          this.logger.debug(
+            `OpenAI parsed usage: prompt=${usageStats.promptTokens} completion=${usageStats.completionTokens} total=${usageStats.totalTokens} cost=${usageStats.costUsd.toFixed(6)} model=${resolvedModelName}`,
+          );
+          break;
+        }
+
+        default:
+          // For other providers, attempt generic parsing
+          break;
+      }
+    }
+
+    if (!usage && provider === 'openai') {
+      this.logger.warn(`${provider} response missing usage metadata`);
+    }
+
+    this.logger.debug(
+      `LLM usage | provider=${provider} | ` +
+        `p=${usageStats.promptTokens} c=${usageStats.completionTokens} t=${usageStats.totalTokens} | ` +
+        `${usageStats.costUsd.toFixed(4)}`,
+    );
+
+    return { response, ...usageStats };
   }
 
   private async generateEmbedding(text: string, embeddingModel: string): Promise<number[]> {
