@@ -10,7 +10,11 @@ import {
 } from '@nestjs/common';
 import { UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ApiGetOrganizationUsageReport, ApiGetUserHistory } from './query-history.docs';
+import {
+  ApiGetOrganizationUsageReport,
+  ApiGetUserHistory,
+  ApiGetWorkspaceQueryHistory,
+} from './query-history.docs';
 import { RolesGuard } from '@common/guards/role.guard';
 import { QueryHistoryService } from './query-history.service';
 import { PrismaService } from '@prisma/prisma.service';
@@ -63,6 +67,29 @@ export class QueryHistoryController {
       limit,
       offset,
     );
+  }
+
+  @Get('workspace/report')
+  @ApiGetWorkspaceQueryHistory()
+  async getWorkspaceHistory(
+    @Headers('x-tenant-id') tenantId?: string,
+    @Query('limit') limitStr?: string,
+    @Query('offset') offsetStr?: string,
+  ) {
+    if (!tenantId) {
+      throw new HttpException('Missing x-tenant-id', HttpStatus.BAD_REQUEST);
+    }
+
+    const limit = parseInt(limitStr || '50', 10);
+    const offset = parseInt(offsetStr || '0', 10);
+
+    const workspace = await this.prisma.workspace.findUnique({
+      where: { slug: tenantId },
+      select: { id: true },
+    });
+    if (!workspace) throw new HttpException('Workspace not found', HttpStatus.BAD_REQUEST);
+
+    return this.queryHistoryService.getQueryHistory(workspace.id, limit, offset);
   }
 
   @Get('org/:orgId/usage/report')
