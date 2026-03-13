@@ -24,6 +24,8 @@ import {
   UserRedirectionResult,
   Workspace,
 } from './org.interface';
+import { generateApiKey } from '@utils/api-key.util';
+import { API_KEY_PREFIX } from '@common/constants/api-key';
 
 @Injectable()
 export class OrgService {
@@ -933,6 +935,17 @@ export class OrgService {
           },
         });
         workspaceId = workspace.id;
+
+        const rawKey = generateApiKey();
+        await tx.workspaceApiKey.create({
+          data: {
+            workspaceId: workspace.id,
+            name: 'Default Key',
+            keyHash: rawKey,
+            prefix: API_KEY_PREFIX,
+            createdBy: userId,
+          },
+        });
 
         // Add user as WORKSPACE_ADMIN
         await tx.userWorkspaceRole.create({
