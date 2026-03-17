@@ -194,15 +194,23 @@ export class OrgController {
   async getOnboardingProgress(@Req() req: { user: { id: string } }) {
     return this.orgService.getOnboardingProgress(req.user.id);
   }
+  @Get('onboarding/kb-docs')
+  async getOnboardingKBDocs() {
+    return this.orgService.getOnboardingKBDocs();
+  }
 
   @Delete('onboarding/progress')
   async clearOnboardingProgress(@Req() req: { user: { id: string } }) {
     return this.orgService.clearOnboardingProgress(req.user.id);
   }
 
+  @Post('onboarding/finalize')
+  async finalizeOnboarding(@Req() req: { user: { id: string; email: string } }) {
+    return this.orgService.finalizeOnboarding(req.user.id, req.user.email);
+  }
   @Post('onboarding/complete')
-  async completeOnboarding(@Req() req: { user: { id: string; email: string } }) {
-    return this.orgService.completeOnboarding(req.user.id, req.user.email);
+  async completeOnboarding(@Req() req: { user: { id: string } }) {
+    return this.orgService.completeOnboarding(req.user.id);
   }
 
   @Post('onboarding/upload')
@@ -210,10 +218,12 @@ export class OrgController {
     @Req()
     req: {
       user: { id: string };
+      workspace?: { id?: string };
       file: (options?: FastifyMultipartOptions) => Promise<FastifyMultipartFile | undefined>;
     },
   ) {
     const userId = req.user.id;
+    const workspaceId = req.workspace?.id;
 
     // Request file
     const mpFile = await requestMultipartFile({
@@ -236,8 +246,12 @@ export class OrgController {
       cleanupEmptyDirOnFailure: true,
     });
 
-    // Store document record via service
-    const doc = await this.orgService.createOnboardingDocument(userId, originalName, relativePath);
+    // Store document record via service (fileName, url, optional workspaceId)
+    const doc = await this.orgService.createOnboardingDocument(
+      originalName,
+      relativePath,
+      workspaceId!,
+    );
 
     return {
       message: 'File uploaded successfully',
@@ -248,10 +262,7 @@ export class OrgController {
   }
 
   @Delete('onboarding/documents/:documentId')
-  async deleteOnboardingDocument(
-    @Param('documentId') documentId: string,
-    @Req() req: { user: { id: string } },
-  ) {
-    return this.orgService.deleteOnboardingDocument(req.user.id, documentId);
+  async deleteOnboardingDocument(@Param('documentId') documentId: string) {
+    return this.orgService.deleteOnboardingDocument(documentId);
   }
 }
