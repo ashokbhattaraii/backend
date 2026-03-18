@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '@prisma/prisma.service';
 import { removeOrgUploadDir } from '@common/utils/upload-path.util';
-import { UserRole, OnboardingStatus, Prisma } from '@prisma-client';
+import { UserRole, OnboardingStatus, Prisma, DocumentStatus } from '@prisma-client';
 import { UpdateOrganizationDto } from './dto';
 import { unlink } from 'fs/promises';
 import { dirname, join } from 'path';
@@ -661,6 +661,13 @@ export class OrgService {
     return organizations;
   }
 
+  async getOnboardingKBDocs() {
+    return this.prisma.document.findMany({
+      where: { workspaceId: null, status: DocumentStatus.PROCESSED },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async getOrganizationsByApiKeys(apiKeys: string[]): Promise<Organization[]> {
     if (!apiKeys || apiKeys.length === 0) {
       throw new HttpException('API keys array is required', HttpStatus.BAD_REQUEST);
@@ -799,9 +806,37 @@ export class OrgService {
    * Get onboarding progress for a user
    */
   async getOnboardingProgress(userId: string) {
-    return this.prisma.onboardingProgress.findUnique({
+    const progress = await this.prisma.onboardingProgress.findUnique({
       where: { userId },
     });
+
+    if (!progress) return null;
+    // Always include workspace slug (if workspaceId exists) even when no documents
+    let workspaceSlug: string | null = null;
+    if (progress.workspaceId) {
+      const ws = await this.prisma.workspace.findUnique({
+        where: { id: progress.workspaceId },
+        select: { slug: true },
+      });
+      workspaceSlug = ws?.slug || null;
+    }
+
+    const documentIds: string[] = progress.documentIds || [];
+    let documents: Array<Record<string, unknown>> = [];
+    if (documentIds.length) {
+      documents = await this.prisma.document.findMany({
+        where: { id: { in: documentIds } },
+        select: {
+          id: true,
+          fileName: true,
+          url: true,
+          status: true,
+          workspaceId: true,
+        },
+      });
+    }
+
+    return { ...progress, workspaceSlug, documents };
   }
 
   /**
@@ -827,8 +862,7 @@ export class OrgService {
    * Mark onboarding as completed and finalize the setup
    * Creates organization, workspace, and links documents
    */
-  async completeOnboarding(userId: string, userEmail: string) {
-    // First, mark onboarding as complete
+  async completeOnboarding(userId: string) {
     const progress = await this.prisma.onboardingProgress.findUnique({
       where: { userId },
     });
@@ -837,8 +871,7 @@ export class OrgService {
       throw new NotFoundException('No onboarding progress found');
     }
 
-    // Update status to COMPLETED first
-    await this.prisma.onboardingProgress.update({
+    const updated = await this.prisma.onboardingProgress.update({
       where: { userId },
       data: {
         status: 'COMPLETED',
@@ -846,16 +879,10 @@ export class OrgService {
       },
     });
 
-    // Check if onboarding is complete, then finalize
-    const updatedProgress = await this.prisma.onboardingProgress.findUnique({
-      where: { userId },
-    });
-
-    if (updatedProgress && updatedProgress.status === 'COMPLETED') {
-      return this.finalizeOnboarding(userId, userEmail);
-    }
-
-    throw new BadRequestException('Failed to complete onboarding');
+    return {
+      message: 'Onboarding completed successfully',
+      updatedProgress: updated,
+    };
   }
 
   /**
@@ -864,7 +891,7 @@ export class OrgService {
    * Organization name is derived from email prefix (one org per user)
    * Workspace name is also derived from email prefix (same as organization name)
    */
-  private async finalizeOnboarding(userId: string, userEmail: string) {
+  async finalizeOnboarding(userId: string, userEmail: string) {
     // Get onboarding progress
     const progress = await this.prisma.onboardingProgress.findUnique({
       where: { userId },
@@ -873,9 +900,6 @@ export class OrgService {
     if (!progress) {
       throw new NotFoundException('No onboarding progress found');
     }
-
-    const formData = progress.formData as Record<string, unknown>;
-    const documentIds = progress.documentIds || [];
 
     // Start transaction to create org + workspace atomically
     const transactionResult = await this.prisma.$transaction(async (tx) => {
@@ -972,24 +996,12 @@ export class OrgService {
         });
       }
 
-      // 3. Link uploaded documents to workspace
-      if (documentIds.length > 0) {
-        await tx.document.updateMany({
-          where: {
-            id: { in: documentIds },
-            workspaceId: null,
-          },
-          data: { workspaceId },
-        });
-      }
-
       // 4. Update progress to COMPLETED
       await tx.onboardingProgress.update({
         where: { userId },
         data: {
           organizationId: orgId,
           workspaceId,
-          status: 'COMPLETED',
           updatedAt: new Date(),
         },
       });
@@ -1005,32 +1017,8 @@ export class OrgService {
         organizationId: orgId,
         workspaceId,
         workspaceSlug: workspace?.slug,
-        documentIds,
       };
     });
-
-    // 5. Trigger embedding AFTER transaction
-    if (documentIds.length > 0) {
-      const documents = await this.prisma.document.findMany({
-        where: { id: { in: documentIds } },
-      });
-
-      for (const doc of documents) {
-        try {
-          await this.embeddingService.embedPdfAndStore(
-            transactionResult.workspaceId,
-            doc.url,
-            doc.id,
-            {
-              fileName: doc.fileName,
-            },
-          );
-        } catch (error) {
-          const errorMsg = error instanceof Error ? error.message : 'Unknown embedding error';
-          console.error(`Embedding failed for document ${doc.id}:`, errorMsg);
-        }
-      }
-    }
 
     return transactionResult;
   }
@@ -1039,27 +1027,43 @@ export class OrgService {
    * Create document for onboarding (no workspace required yet)
    * Document will be linked to workspace during finalize
    */
-  async createOnboardingDocument(userId: string, fileName: string, url: string) {
-    return this.prisma.document.create({
+  async createOnboardingDocument(fileName: string, url: string, workspaceId: string) {
+    const doc = await this.prisma.document.create({
       data: {
-        workspaceId: null,
+        workspaceId: workspaceId,
         fileName,
         url,
-        status: 'PENDING',
+        status: DocumentStatus.PENDING,
       },
     });
+
+    try {
+      await this.embeddingService.embedPdfAndStore(workspaceId, url, doc.id, { fileName });
+      await this.prisma.document.update({
+        where: { id: doc.id },
+        data: { status: DocumentStatus.PROCESSED },
+      });
+    } catch (err) {
+      await this.prisma.document.update({
+        where: { id: doc.id },
+        data: { status: DocumentStatus.FAILED },
+      });
+      console.error('Embedding failed for', doc.id, err);
+    }
+
+    // Return the latest DB record (may have updated status after embedding)
+    return await this.prisma.document.findUnique({ where: { id: doc.id } });
   }
 
   /**
    * Delete an onboarding document (before onboarding completion)
    * Deletes the file from disk and removes the database record
    */
-  async deleteOnboardingDocument(userId: string, documentId: string) {
+  async deleteOnboardingDocument(documentId: string) {
     // Get the document with workspaceId: null (onboarding phase)
     const doc = await this.prisma.document.findFirst({
       where: {
         id: documentId,
-        workspaceId: null,
       },
     });
 
